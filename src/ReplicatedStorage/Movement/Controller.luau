@@ -225,7 +225,7 @@ function Controller:fireGrapple()
 	local line = Instance.new("Beam")
 	line.Attachment0 = from
 	line.Attachment1 = to
-	line.Width0 = 0.1
+	line.Width0 = 0.03
 	line.Width1 = 0.1
 	line.FaceCamera = true
 	line.LightInfluence = 0
@@ -529,6 +529,11 @@ function Controller:stepClimb(dt: number, wish: Vector3, look: Vector3, forward:
 	if self:tryMantle(-unit(flat(normal)), forward) then
 		return
 	end
+	-- Climbing down onto a floor lets go of the wall.
+	if forward < -0.1 and workspace:Raycast(self.root.Position, UP * -(C.HoverHeight + 0.4), self.params) then
+		self.state = "Ground"
+		return
+	end
 	local up = (UP - normal * normal.Y).Unit
 	local right = look:Cross(UP)
 	local side = right - normal * right:Dot(normal)
@@ -607,7 +612,7 @@ function Controller:step(frameTime: number)
 				end
 				self:hurt(Motion.fallDamage(impact))
 			end
-			if self.state ~= "Dead" and not self:tryClimb(look) then
+			if self.state ~= "Dead" and not (forward > 0.3 and self:tryClimb(look)) then
 				self:stepGround(dt, wish, height, normal, wantsJump)
 			end
 		elseif self.state == "WallRun" then

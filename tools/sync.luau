@@ -31,3 +31,7 @@ for _, item in items do
 	target.Parent = parent
 end
 return "updated: " .. table.concat(names, ", ")
+
+-- To rebuild the map after a sync, run this separately. The clone avoids Studio's cached modules:
+--   local s = game.ServerStorage.Build:Clone(); s.Parent = game.ServerStorage
+--   print(require(s.LayerOne)()); s:Destroy()

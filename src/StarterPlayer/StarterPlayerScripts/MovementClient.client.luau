@@ -46,6 +46,14 @@ local function onCharacter(character: Model)
 		new:teleport(checkpoint)
 	else
 		checkpoint = new.root.Position + Vector3.yAxis
+		-- Start out looking where the spawn points: down the avenue, towards the drop.
+		local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+		if spawn then
+			task.delay(0.2, function()
+				local camera = workspace.CurrentCamera
+				camera.CFrame = CFrame.lookAlong(camera.CFrame.Position, spawn.CFrame.LookVector)
+			end)
+		end
 	end
 end
 

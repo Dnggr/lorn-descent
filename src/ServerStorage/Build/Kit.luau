@@ -4,11 +4,11 @@
 local CollectionService = game:GetService("CollectionService")
 local MaterialService = game:GetService("MaterialService")
 
-local LIGHT = Color3.fromRGB(232, 240, 255)
+local WHITE = Color3.fromRGB(232, 240, 255)
 local SURFACES = {
-	Mega = { base = Enum.Material.Concrete, variant = "MegaSlab", map = 84579314070040, tile = 80, color = Color3.fromRGB(205, 210, 218), smooth = true },
-	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 99848873496362, tile = 18, color = Color3.fromRGB(225, 224, 220) },
-	Rust = { base = Enum.Material.CorrodedMetal, variant = "RustSteel", map = 73518309619420, tile = 12, color = Color3.fromRGB(225, 215, 205) },
+	Mega = { base = Enum.Material.Concrete, variant = "MegaSlab", map = 74863571694744, tile = 96, color = Color3.fromRGB(240, 240, 242), smooth = true },
+	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 108910769152348, tile = 10, color = Color3.fromRGB(225, 224, 220) },
+	Rust = { base = Enum.Material.CorrodedMetal, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
 	Deck = { base = Enum.Material.DiamondPlate, variant = "DeckPlate", map = 113838764983615, tile = 8, color = Color3.fromRGB(215, 217, 220) },
 }
 
@@ -28,8 +28,9 @@ function Kit.prepareMaterials()
 	end
 end
 
-function Kit.new(parent: Instance, frame: CFrame)
-	return setmetatable({ parent = parent, frame = frame }, Kit)
+-- colors: { main = lamps, accent = everything else that glows }
+function Kit.new(parent: Instance, frame: CFrame, colors)
+	return setmetatable({ parent = parent, frame = frame, colors = colors or { main = WHITE, accent = WHITE } }, Kit)
 end
 
 function Kit:part(name: string, surface: string, position: Vector3, size: Vector3, rotation: CFrame?): Part
@@ -63,16 +64,16 @@ function Kit:trim(name: string, surface: string, position: Vector3, size: Vector
 	return part
 end
 
-function Kit:glow(position: Vector3, size: Vector3, range: number?): Part
+function Kit:glow(position: Vector3, size: Vector3, range: number?, color: Color3?): Part
 	local part = self:trim("Glow", "Deck", position, size)
 	part.Material = Enum.Material.Neon
 	part.MaterialVariant = ""
-	part.Color = LIGHT
+	part.Color = color or self.colors.accent
 	if range then
 		local light = Instance.new("PointLight")
 		light.Range = range
-		light.Brightness = 1.5
-		light.Color = LIGHT
+		light.Brightness = 2.2
+		light.Color = part.Color
 		light.Parent = part
 	end
 	return part
@@ -87,7 +88,7 @@ end
 function Kit:lamp(x: number, y: number)
 	self:trim("LampArm", "Rust", Vector3.new(x, y + 13, 23), Vector3.new(0.5, 0.5, 8))
 	self:trim("LampPost", "Rust", Vector3.new(x, y + 6.5, 25.5), Vector3.new(0.5, 13, 0.5))
-	self:glow(Vector3.new(x, y + 12.6, 27), Vector3.new(0.8, 0.3, 2.4), 46)
+	self:glow(Vector3.new(x, y + 12.6, 27), Vector3.new(0.8, 0.3, 2.4), 52, self.colors.main)
 end
 
 function Kit:rail(x: number, y: number, length: number, z: number)
@@ -137,7 +138,7 @@ function Kit:abseil(x: number, y: number): (number, number)
 	self:part("AbseilArm", "Rust", Vector3.new(x + 17, y + 11, 8), Vector3.new(3, 3, 76))
 	self:glow(Vector3.new(x + 17, y + 9.2, 30), Vector3.new(0.6, 0.3, 6), 40)
 	local floor = y - 78
-	self:part("AbseilFloor", "Broken", Vector3.new(x + 24, floor - 2, 24), Vector3.new(32, 4, 36))
+	self:part("AbseilFloor", "Broken", Vector3.new(x + 15, floor - 2, 24), Vector3.new(50, 4, 36))
 	self:lamp(x + 34, floor)
 	return x + 40, floor
 end
@@ -145,10 +146,19 @@ end
 function Kit:stairs(x: number, y: number): (number, number)
 	for i = 1, 50 do
 		if i < 24 or i > 33 then -- a collapsed section
-			self:part("Step", "Deck", Vector3.new(x + i * 1.2 - 0.6, y - i * 0.8 + 0.4 - 0.2, Kit.WalkZ), Vector3.new(1.4, 0.4, 7))
+			self:trim("Step", "Deck", Vector3.new(x + i * 1.2 - 0.6, y - i * 0.8 + 0.4 - 0.2, Kit.WalkZ), Vector3.new(1.4, 0.4, 7))
 		end
 	end
 	local angle = -math.atan2(40, 60)
+	-- Players walk on hidden ramps, so running down the steps stays smooth.
+	for _, span in { { 0, 27.6 }, { 39.6, 60 } } do
+		local middle = (span[1] + span[2]) / 2
+		local surface = Vector3.new(x + middle, y - middle * 2 / 3, Kit.WalkZ)
+		local ramp = self:part("StairRamp", "Deck", surface + Vector3.new(math.sin(angle), -math.cos(angle), 0) * 0.25,
+			Vector3.new((span[2] - span[1]) / math.cos(angle), 0.5, 7), CFrame.Angles(0, 0, angle))
+		ramp.Transparency = 1
+		ramp.CastShadow = false
+	end
 	for _, z in { 26.2, 33.8 } do
 		self:trim("Stringer", "Rust", Vector3.new(x + 30, y - 20.5, z), Vector3.new(72, 1, 0.3), CFrame.Angles(0, 0, angle))
 		self:trim("StairRail", "Rust", Vector3.new(x + 30, y - 16.6, z), Vector3.new(72, 0.25, 0.25), CFrame.Angles(0, 0, angle))
@@ -165,6 +175,8 @@ function Kit:wallRun(x: number, y: number): (number, number)
 		self:part("PlateArm", "Rust", Vector3.new(x + offset, y + 12, -3), Vector3.new(3, 3, 54))
 	end
 	self:glow(Vector3.new(x + 42, y - 6, 25.5), Vector3.new(60, 0.4, 0.3), 44)
+	-- Wide enough to catch the sideways push of a wall-jump
+	self:part("RunLanding", "Broken", Vector3.new(x + 87.5, y - 14.1, 43), Vector3.new(17, 4, 38))
 	return x + 80, y - 12
 end
 
@@ -182,7 +194,37 @@ end
 function Kit:door(x: number, y: number, z: number)
 	self:trim("DoorFrame", "Rust", Vector3.new(x, y + 4.2, z), Vector3.new(6, 8.4, 0.6))
 	self:trim("Door", "Deck", Vector3.new(x, y + 3.8, z + 0.2), Vector3.new(4.4, 7.6, 0.6))
-	self:glow(Vector3.new(x, y + 9.2, z + 0.6), Vector3.new(2.4, 0.4, 0.6), 26)
+	self:glow(Vector3.new(x, y + 9.2, z + 0.6), Vector3.new(2.4, 0.4, 0.6), 26, self.colors.main)
+end
+
+-- Shacks welded to the wall beside a catwalk, with lit windows and strings of bulbs.
+function Kit:shanty(x: number, y: number, length: number, seed: number)
+	local random = Random.new(seed)
+	self:part("ShantyDeck", "Deck", Vector3.new(x + length / 2, y - 0.5, 4), Vector3.new(length, 1, 44))
+	local at = x + 2
+	while at < x + length - 9 do
+		local width = random:NextNumber(8, 13)
+		local base = y
+		for level = 1, random:NextInteger(1, 3) do
+			local height = random:NextNumber(8, 10)
+			local depth = random:NextNumber(12, 18)
+			local lean = random:NextNumber(-1.5, 1.5)
+			local middle = Vector3.new(at + width / 2 + lean, base + height / 2, -6 + lean)
+			self:part("Shack", if random:NextNumber() < 0.6 then "Rust" else "Deck", middle, Vector3.new(width, height, depth))
+			self:trim("ShackRoof", "Rust", middle + Vector3.new(0, height / 2 + 0.2, 1), Vector3.new(width + 2, 0.3, depth + 3),
+				CFrame.Angles(0.06, 0, 0))
+			local color = if random:NextNumber() < 0.5 then self.colors.main else self.colors.accent
+			self:glow(middle + Vector3.new(random:NextNumber(-2, 2), 0.5, depth / 2 + 0.1), Vector3.new(2.6, 2.2, 0.3),
+				if level == 1 then 30 else nil, color)
+			base += height
+		end
+		at += width + random:NextNumber(1, 3)
+	end
+	for i = 0, math.floor(length / 5) do
+		local sag = math.sin(i * 0.9) * 0.8
+		self:glow(Vector3.new(x + i * 5, y + 11 + sag, 18), Vector3.new(0.5, 0.5, 0.5), nil,
+			if i % 2 == 0 then self.colors.main else self.colors.accent)
+	end
 end
 
 function Kit:corner(y: number)

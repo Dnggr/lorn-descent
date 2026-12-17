@@ -39,3 +39,10 @@ VHOLUME (momentum parkour, ghosts).
 
 ## Build order
 1. Movement test area  2. Models and textures  3. Three layers  4. Story, sound, ghost runs
+
+## Changes after the first playtest (2026-12-17)
+- **Feedback:** descending was too easy, the player did not feel small, and it was too dark.
+- **Colour over darkness:** the game opens on a sunset roof and moves into coloured lights with depth.
+  This replaces the original "black fog, harsh white light, no visible sky".
+- **Chapters:** depth zones with their own title card, palette and mood.
+- **Surface language:** smooth megastructure rejects hook and picks; rust, decking and broken concrete hold.
