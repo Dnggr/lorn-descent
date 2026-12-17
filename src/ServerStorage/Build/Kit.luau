@@ -5,11 +5,14 @@ local CollectionService = game:GetService("CollectionService")
 local MaterialService = game:GetService("MaterialService")
 
 local WHITE = Color3.fromRGB(232, 240, 255)
+-- Bases are all non-metal: real metal renders black here, because it only shows reflections.
 local SURFACES = {
 	Mega = { base = Enum.Material.Concrete, variant = "MegaSlab", map = 74863571694744, tile = 96, color = Color3.fromRGB(240, 240, 242), smooth = true },
-	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 108910769152348, tile = 10, color = Color3.fromRGB(225, 224, 220) },
-	Rust = { base = Enum.Material.CorrodedMetal, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
-	Deck = { base = Enum.Material.DiamondPlate, variant = "DeckPlate", map = 113838764983615, tile = 8, color = Color3.fromRGB(215, 217, 220) },
+	-- Plain slab for floors: busy textures shimmer underfoot
+	Floor = { base = Enum.Material.Concrete, variant = "FloorSlab", map = 74863571694744, tile = 36, color = Color3.fromRGB(196, 194, 192) },
+	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 108910769152348, tile = 16, color = Color3.fromRGB(184, 180, 174) },
+	Rust = { base = Enum.Material.Slate, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
+	Deck = { base = Enum.Material.Concrete, variant = "DeckPlate", map = 113838764983615, tile = 14, color = Color3.fromRGB(215, 217, 220) },
 }
 
 local Kit = {}
@@ -72,7 +75,7 @@ function Kit:glow(position: Vector3, size: Vector3, range: number?, color: Color
 	if range then
 		local light = Instance.new("PointLight")
 		light.Range = range
-		light.Brightness = 2.2
+		light.Brightness = 1.4
 		light.Color = part.Color
 		light.Parent = part
 	end
@@ -138,7 +141,7 @@ function Kit:abseil(x: number, y: number): (number, number)
 	self:part("AbseilArm", "Rust", Vector3.new(x + 17, y + 11, 8), Vector3.new(3, 3, 76))
 	self:glow(Vector3.new(x + 17, y + 9.2, 30), Vector3.new(0.6, 0.3, 6), 40)
 	local floor = y - 78
-	self:part("AbseilFloor", "Broken", Vector3.new(x + 15, floor - 2, 24), Vector3.new(50, 4, 36))
+	self:part("AbseilFloor", "Floor", Vector3.new(x + 15, floor - 2, 24), Vector3.new(50, 4, 36))
 	self:lamp(x + 34, floor)
 	return x + 40, floor
 end
@@ -176,15 +179,15 @@ function Kit:wallRun(x: number, y: number): (number, number)
 	end
 	self:glow(Vector3.new(x + 42, y - 6, 25.5), Vector3.new(60, 0.4, 0.3), 44)
 	-- Wide enough to catch the sideways push of a wall-jump
-	self:part("RunLanding", "Broken", Vector3.new(x + 87.5, y - 14.1, 43), Vector3.new(17, 4, 38))
+	self:part("RunLanding", "Floor", Vector3.new(x + 87.7, y - 14.5, 43.3), Vector3.new(16.4, 4, 38))
 	return x + 80, y - 12
 end
 
 -- Turn around, drop off the edge and climb down the crumbling face.
 function Kit:climbDown(x: number, y: number): (number, number)
 	local drop = 70
-	self:part("ClimbBlock", "Broken", Vector3.new(x + 6, y - drop / 2 - 2, 20), Vector3.new(12, drop + 4, 32))
-	self:part("ClimbFloor", "Broken", Vector3.new(x + 26, y - drop - 2, 24), Vector3.new(30, 4, 36))
+	self:part("ClimbBlock", "Broken", Vector3.new(x + 6, y - drop / 2 - 1.7, 20), Vector3.new(12, drop + 3.4, 32))
+	self:part("ClimbFloor", "Floor", Vector3.new(x + 26, y - drop - 2, 24), Vector3.new(30, 4, 36))
 	self:lamp(x + 36, y - drop)
 	self:glow(Vector3.new(x + 12.1, y - drop / 2, 5), Vector3.new(0.3, 40, 0.6), 44)
 	return x + 41, y - drop
@@ -227,12 +230,52 @@ function Kit:shanty(x: number, y: number, length: number, seed: number)
 	end
 end
 
-function Kit:corner(y: number)
-	self:part("CornerDeck", "Broken", Vector3.new(35, y - 3, 25), Vector3.new(50, 6, 70))
+-- A hookable cable. Hook it and you roll downhill along it.
+function Kit:wire(from: Vector3, to: Vector3): Part
+	local a, b = self.frame * from, self.frame * to
+	local part = self:part("Wire", "Rust", Vector3.zero, Vector3.new(0.7, 0.7, (b - a).Magnitude))
+	part.CFrame = CFrame.lookAt((a + b) / 2, b)
+	part.CanCollide = false
+	part.CastShadow = false
+	part:SetAttribute("ZipWire", true)
+	return part
+end
+
+-- A long arm out of the wall for hanging things from.
+function Kit:arm(x: number, y: number, reach: number)
+	self:part("Arm", "Rust", Vector3.new(x, y, (Kit.WallZ + reach) / 2), Vector3.new(2.5, 2.5, reach - Kit.WallZ))
+end
+
+-- A lit weight hanging over the void: something to swing from away from the walls.
+function Kit:hangingHook(x: number, y: number, z: number, chain: number)
+	self:arm(x, y + chain, z + 2)
+	self:trim("Chain", "Rust", Vector3.new(x, y + chain / 2, z), Vector3.new(0.5, chain, 0.5))
+	self:part("HookWeight", "Rust", Vector3.new(x, y, z), Vector3.new(5, 5, 5))
+	self:glow(Vector3.new(x, y - 2.7, z), Vector3.new(3, 0.4, 3), 36)
+end
+
+function Kit:terminal(x: number, y: number, z: number, index: number)
+	local body = self:part("Terminal", "Rust", Vector3.new(x, y + 2, z), Vector3.new(3, 4, 2))
+	body:SetAttribute("Index", index)
+	self:glow(Vector3.new(x, y + 4.5, z + 0.3), Vector3.new(2.6, 1.6, 0.3), 22)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "TerminalPrompt"
+	prompt.ActionText = "Listen"
+	prompt.ObjectText = "Terminal"
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = body
+end
+
+function Kit:corner(y: number, index: number)
+	self:part("CornerDeck", "Floor", Vector3.new(35, y - 3, 25), Vector3.new(50, 6, 70))
 	self:part("DoorBlock", "Broken", Vector3.new(35, y + 8, -18), Vector3.new(40, 16, 16))
 	self:door(35, y, -9.8)
 	local pad = self:part("Checkpoint", "Deck", Vector3.new(35, y + 0.15, 28), Vector3.new(12, 0.3, 12))
 	CollectionService:AddTag(pad, "Checkpoint")
+	pad:SetAttribute("Index", index)
 	self:glow(Vector3.new(35, y + 0.35, 21.8), Vector3.new(12, 0.2, 0.3), 30)
 	self:lamp(54, y)
 end

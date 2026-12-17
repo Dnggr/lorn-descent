@@ -20,8 +20,8 @@ local Chapters = {
 		top = -200,
 		colors = { main = rgb(255, 164, 72), accent = rgb(72, 220, 205) },
 		mood = {
-			at = -420, ClockTime = 17.95, Brightness = 0.5, Ambient = rgb(122, 134, 136), OutdoorAmbient = rgb(122, 134, 136), Exposure = 0.25,
-			AirColor = rgb(78, 132, 130), AirDecay = rgb(110, 70, 60), Density = 0.36, Haze = 2, Glare = 0,
+			at = -420, ClockTime = 17.95, Brightness = 0.8, Ambient = rgb(182, 166, 152), OutdoorAmbient = rgb(182, 166, 152), Exposure = 0.3,
+			AirColor = rgb(112, 164, 156), AirDecay = rgb(110, 70, 60), Density = 0.36, Haze = 2, Glare = 0,
 			Tint = rgb(255, 246, 236), Saturation = 0.15, Contrast = 0.1,
 		},
 	},
@@ -30,7 +30,7 @@ local Chapters = {
 		top = -620,
 		colors = { main = rgb(255, 92, 178), accent = rgb(70, 214, 255) },
 		mood = {
-			at = -900, ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(132, 104, 172), OutdoorAmbient = rgb(132, 104, 172), Exposure = 0.4,
+			at = -900, ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(164, 130, 204), OutdoorAmbient = rgb(164, 130, 204), Exposure = 0.3,
 			AirColor = rgb(132, 88, 170), AirDecay = rgb(70, 50, 120), Density = 0.36, Haze = 2, Glare = 0,
 			Tint = rgb(250, 240, 255), Saturation = 0.25, Contrast = 0.1,
 		},
@@ -40,7 +40,7 @@ local Chapters = {
 		top = -1250,
 		colors = { main = rgb(150, 255, 214), accent = rgb(96, 170, 255) },
 		mood = {
-			at = -1480, ClockTime = 18.05, Brightness = 0.2, Ambient = rgb(88, 142, 148), OutdoorAmbient = rgb(88, 142, 148), Exposure = 0.35,
+			at = -1480, ClockTime = 18.05, Brightness = 0.2, Ambient = rgb(116, 176, 180), OutdoorAmbient = rgb(116, 176, 180), Exposure = 0.3,
 			AirColor = rgb(72, 150, 148), AirDecay = rgb(34, 72, 96), Density = 0.4, Haze = 2, Glare = 0,
 			Tint = rgb(238, 255, 250), Saturation = 0.1, Contrast = 0.12,
 		},

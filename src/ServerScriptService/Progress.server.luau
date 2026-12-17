@@ -1,0 +1,160 @@
+-- Saves how far each player has descended and which terminals they have heard.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LAST_CHECKPOINT = 9
+local SAVE_INTERVAL = 90
+
+local remotes = Instance.new("Folder")
+remotes.Name = "ProgressRemotes"
+local getProgress = Instance.new("RemoteFunction")
+getProgress.Name = "GetProgress"
+getProgress.Parent = remotes
+local reached = Instance.new("RemoteEvent")
+reached.Name = "Reached"
+reached.Parent = remotes
+local heard = Instance.new("RemoteEvent")
+heard.Name = "Heard"
+heard.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+local okStore, store = pcall(function()
+	return DataStoreService:GetDataStore("Progress_v1")
+end)
+if not okStore then
+	warn("Progress will not be saved: " .. tostring(store))
+end
+local states = {} -- player -> { checkpoint, heard, dirty, loaded, canSave }
+
+local function key(player: Player): string
+	return "User_" .. player.UserId
+end
+
+local function spotFor(index: number): Vector3?
+	local layer = workspace:FindFirstChild("LayerOne")
+	local spots = layer and layer:FindFirstChild("CheckpointSpots")
+	local spot = spots and spots:FindFirstChild(tostring(index))
+	return spot and spot.Value
+end
+
+local function load(player: Player)
+	local state = { checkpoint = 0, heard = {}, dirty = false, loaded = false, canSave = false }
+	states[player] = state
+	for attempt = 1, if okStore then 3 else 0 do
+		local ok, data = pcall(function()
+			return store:GetAsync(key(player))
+		end)
+		if ok then
+			if type(data) == "table" then
+				state.checkpoint = math.clamp(tonumber(data.checkpoint) or 0, 0, LAST_CHECKPOINT)
+				state.heard = if type(data.heard) == "table" then data.heard else {}
+			end
+			state.canSave = true -- never overwrite a save that could not be read
+			break
+		end
+		if attempt == 3 then
+			warn("Progress will not be saved this session: " .. tostring(data))
+		else
+			task.wait(attempt)
+		end
+	end
+	state.loaded = true
+end
+
+local function save(player: Player)
+	local state = states[player]
+	if not state or not state.canSave or not state.dirty then
+		return
+	end
+	state.dirty = false
+	local ok, err = pcall(function()
+		store:UpdateAsync(key(player), function()
+			return { checkpoint = state.checkpoint, heard = state.heard }, { player.UserId }
+		end)
+	end)
+	if not ok then
+		state.dirty = true
+		warn("Progress save failed: " .. tostring(err))
+	end
+end
+
+getProgress.OnServerInvoke = function(player: Player)
+	local waited = 0
+	while not (states[player] and states[player].loaded) and waited < 15 do
+		waited += task.wait()
+	end
+	local state = states[player]
+	if not state then
+		return { checkpoint = 0, heard = {} }
+	end
+	local spot = spotFor(state.checkpoint)
+	if spot then
+		pcall(function()
+			player:RequestStreamAroundAsync(spot, 5)
+		end)
+	end
+	return { checkpoint = state.checkpoint, spot = spot, heard = state.heard }
+end
+
+local function nearSpot(player: Player, index: number, distance: number): boolean
+	local spot = spotFor(index)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return spot ~= nil and root ~= nil and (root.Position - spot).Magnitude < distance
+end
+
+local function validIndex(index: any): boolean
+	return type(index) == "number" and index % 1 == 0 and index >= 1 and index <= LAST_CHECKPOINT
+end
+
+reached.OnServerEvent:Connect(function(player: Player, index: any)
+	local state = states[player]
+	if not state or not state.loaded then
+		return
+	end
+	if index == 0 then -- took the gate's way back to the roof: a new descent
+		state.checkpoint = 0
+		state.dirty = true
+	elseif validIndex(index) and index > state.checkpoint and nearSpot(player, index, 60) then
+		state.checkpoint = index
+		state.dirty = true
+	end
+end)
+
+heard.OnServerEvent:Connect(function(player: Player, index: any)
+	local state = states[player]
+	if state and state.loaded and validIndex(index) and nearSpot(player, index, 260)
+		and not table.find(state.heard, index) then
+		table.insert(state.heard, index)
+		state.dirty = true
+	end
+end)
+
+Players.PlayerAdded:Connect(load)
+for _, player in Players:GetPlayers() do
+	if not states[player] then
+		task.spawn(load, player)
+	end
+end
+Players.PlayerRemoving:Connect(function(player: Player)
+	save(player)
+	states[player] = nil
+end)
+game:BindToClose(function()
+	local waiting = 0
+	for _, player in Players:GetPlayers() do
+		waiting += 1
+		task.spawn(function()
+			save(player)
+			waiting -= 1
+		end)
+	end
+	while waiting > 0 do
+		task.wait()
+	end
+end)
+while task.wait(SAVE_INTERVAL) do
+	for player in states do
+		task.spawn(save, player)
+	end
+end

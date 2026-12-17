@@ -73,6 +73,8 @@ return {
 	RopeStiffness = 14,
 	RopeMaxCorrection = 40,
 	GrappleJumpBoost = 22,
+	ZipAccel = 110, -- rolling along a wire
+	ZipMaxSpeed = 52,
 
 	-- Falls (impact speed)
 	SafeImpact = 62,

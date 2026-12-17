@@ -100,6 +100,24 @@ return function(t)
 		end
 	end)
 
+	t.test("zip: rolls downhill, caps its speed and stops at the end", function()
+		local offset, speed = Motion.zip(0, 0, 0.5, 40, 1 / 60)
+		expect.truthy(offset > 0 and speed > 0)
+		local fastest = 0
+		for _ = 1, 600 do
+			offset, speed = Motion.zip(offset, speed, 0.5, 400, 1 / 60)
+			fastest = math.max(fastest, speed)
+		end
+		expect.truthy(fastest <= 52)
+		expect.near(offset, 399, 1e-3)
+		expect.equal(speed, 0)
+	end)
+
+	t.test("zip: a wire sloping the other way rolls the other way", function()
+		local offset = Motion.zip(0, 0, -0.5, 40, 1 / 60)
+		expect.truthy(offset < 0)
+	end)
+
 	t.test("wallRun: moves along the wall, never into it", function()
 		local v = Motion.wallRun(Vector3.new(10, 5, -20), Vector3.new(-1, 0, 0), DT)
 		expect.near(v.X, 0, 1e-3)

@@ -65,6 +65,18 @@ function Motion.rope(pos: Vector3, v: Vector3, anchor: Vector3, length: number, 
 	return v + dir * (allowed - radial), newLength, dir * -correction, true
 end
 
+-- A hook rolling along a wire. offset is measured from the wire's middle; slope is how steeply the
+-- wire drops in the +offset direction (-1 to 1). Returns the new offset and speed.
+function Motion.zip(offset: number, speed: number, slope: number, halfLength: number, dt: number): (number, number)
+	speed = math.clamp(speed + slope * C.ZipAccel * dt, -C.ZipMaxSpeed, C.ZipMaxSpeed)
+	offset += speed * dt
+	local limit = halfLength - 1
+	if math.abs(offset) >= limit then
+		return math.sign(offset) * limit, 0
+	end
+	return offset, speed
+end
+
 -- Velocity along a wall, keeping momentum, with weakened gravity.
 function Motion.wallRun(v: Vector3, normal: Vector3, dt: number): Vector3
 	local along = flat(v - normal * v:Dot(normal))

@@ -1,4 +1,4 @@
--- Runs the movement controller for the local character, plus camera feel, checkpoints and respawning.
+-- Runs the movement controller for the local character, plus camera feel, sound, checkpoints and respawning.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,24 +8,46 @@ local Movement = ReplicatedStorage:WaitForChild("Movement")
 local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
+local World = ReplicatedStorage:WaitForChild("World")
+local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
+local Chapters = require(World:WaitForChild("Chapters"))
+local Soundscape = require(World:WaitForChild("Soundscape"))
+local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 
 local BASE_FOV = 78
+local GATE_DEPTH = 1680
 
 local player = Players.LocalPlayer
 local actions = Inputs.create()
 local hud = Hud.create()
+local sound = Soundscape.create()
 local controller = nil
 local checkpoint: Vector3? = nil
+local deepest = 0
+local stride = 0
+local nextDistantNoise = 12
 local roll, fov, headOffset, dip = 0, BASE_FOV, 0, 0
 
 local function spawnPoint(part: BasePart): Vector3
 	return part.Position + Vector3.yAxis * (part.Size.Y / 2 + 4)
 end
 
+-- The floor at a distant checkpoint may still be streaming in, so hold the player until it exists.
+local function settle(target, position: Vector3)
+	target:teleport(position)
+	target.root.Anchored = true
+	local waited = 0
+	while waited < 8 and not workspace:Raycast(position, Vector3.yAxis * -12, target.params) do
+		waited += task.wait()
+	end
+	target.root.Anchored = false
+	target:teleport(position)
+end
+
 local function respawn(target)
 	hud.fade(0, 0.25)
 	if target == controller and checkpoint then
-		target:teleport(checkpoint)
+		settle(target, checkpoint)
 	end
 	hud.fade(1, 0.4)
 end
@@ -40,10 +62,16 @@ local function onCharacter(character: Model)
 	end
 	new.onLand = function(impact: number)
 		dip = math.clamp(impact / 60, 0, 1.6)
+		if impact > 12 then
+			sound.play("Land", math.clamp(impact / 70, 0.25, 1.4))
+		end
+	end
+	new.onEvent = function(name: string)
+		sound.play(name)
 	end
 	controller = new
 	if checkpoint then
-		new:teleport(checkpoint)
+		task.spawn(settle, new, checkpoint)
 	else
 		checkpoint = new.root.Position + Vector3.yAxis
 		-- Start out looking where the spawn points: down the avenue, towards the drop.
@@ -66,7 +94,36 @@ RunService.PreSimulation:Connect(function(dt: number)
 	if not controller then
 		return
 	end
+	local rope = controller.rope
+	local hooked = if rope and rope.length then rope.part else nil
+	if BuilderMotion.update(dt, workspace.CurrentCamera.CFrame.Position, hooked) then
+		controller:releaseGrapple()
+		controller.velocity += Vector3.yAxis * 45 - workspace.CurrentCamera.CFrame.LookVector * 30
+		sound.play("Creak", 2)
+	end
+	if controller.root.Anchored then
+		return
+	end
 	controller:step(dt)
+
+	local moving = controller.velocity.Magnitude
+	if (controller.state == "Ground" or controller.state == "WallRun") and moving > 4 then
+		stride += moving * dt
+		if stride > 7 then
+			stride = 0
+			sound.play("Step", math.clamp(moving / 24, 0.5, 1.3))
+		end
+	end
+	local height = controller.root.Position.Y
+	local depth = math.clamp(-height / GATE_DEPTH, 0, 1)
+	sound.update(dt, Chapters.indexAt(height), depth, moving)
+	nextDistantNoise -= dt
+	if nextDistantNoise <= 0 then
+		nextDistantNoise = 14 + math.random() * 22
+		if depth > 0.03 then
+			sound.play(if math.random() < 0.5 then "Clank" else "Creak", 0.5 + math.random() * 0.5)
+		end
+	end
 	local character = controller.character
 	character:SetAttribute("MoveState", controller.state)
 	character:SetAttribute("Speed", controller.velocity.Magnitude)
@@ -89,13 +146,21 @@ task.spawn(function()
 			if math.abs(offset.X) < part.Size.X / 2 + 1 and math.abs(offset.Z) < part.Size.Z / 2 + 1
 				and offset.Y > 0 and offset.Y < 8 then
 				checkpoint = spawnPoint(part)
+				local index = part:GetAttribute("Index") or 0
+				if index > deepest then
+					deepest = index
+					remotes.Reached:FireServer(index)
+				end
 			end
 		end
 		for _, part in CollectionService:GetTagged("ReturnPad") do
 			local destination = part:GetAttribute("ReturnTo")
 			if destination and (position - part.Position).Magnitude < part.Size.X / 2 + 3 then
 				hud.fade(0, 0.2)
-				controller:teleport(destination)
+				checkpoint = destination
+				deepest = 0
+				remotes.Reached:FireServer(0)
+				settle(controller, destination)
 				hud.fade(1, 0.3)
 			end
 		end
@@ -122,4 +187,27 @@ RunService:BindToRenderStep("MovementCamera", Enum.RenderPriority.Camera.Value +
 	camera.FieldOfView = fov
 	camera.CFrame = camera.CFrame * CFrame.new(0, headOffset - dip, 0) * CFrame.Angles(0, 0, roll)
 	hud.update(controller)
+end)
+
+workspace:GetAttributeChangedSignal("TerminalPing"):Connect(function()
+	sound.play("Terminal")
+end)
+workspace:GetAttributeChangedSignal("SignalMoved"):Connect(function()
+	sound.play("Signal")
+end)
+
+-- Returning players pick up at the deepest terminal they reached.
+task.spawn(function()
+	local ok, progress = pcall(function()
+		return remotes:WaitForChild("GetProgress"):InvokeServer()
+	end)
+	if not ok or not progress or progress.checkpoint == 0 or not progress.spot then
+		return
+	end
+	deepest = math.max(deepest, progress.checkpoint)
+	checkpoint = progress.spot
+	while not controller do
+		task.wait()
+	end
+	respawn(controller)
 end)

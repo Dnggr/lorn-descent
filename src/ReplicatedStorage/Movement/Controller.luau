@@ -27,6 +27,10 @@ function Controller.new(character: Model, actions)
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	params.RespectCanCollide = true
+	-- Wires are not solid, so the hook uses its own filter.
+	local hookParams = RaycastParams.new()
+	hookParams.FilterType = Enum.RaycastFilterType.Exclude
+	hookParams.FilterDescendantsInstances = { character }
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = { character }
@@ -38,6 +42,7 @@ function Controller.new(character: Model, actions)
 		humanoid = humanoid,
 		actions = actions,
 		params = params,
+		hookParams = hookParams,
 		overlap = overlap,
 		connections = {},
 		time = 0,
@@ -58,6 +63,7 @@ function Controller.new(character: Model, actions)
 		rope = nil,
 		onDeath = nil,
 		onLand = nil,
+		onEvent = nil, -- called with "Fire", "Hook" or "Jump"
 	}, Controller)
 
 	-- The Humanoid only supplies input direction and health; it must not move the body.
@@ -131,6 +137,12 @@ function Controller:destroy()
 	self:releaseGrapple()
 end
 
+function Controller:emit(name: string)
+	if self.onEvent then
+		self.onEvent(name)
+	end
+end
+
 function Controller:held(name: string): boolean
 	return self.actions[name]:GetState() == true
 end
@@ -188,11 +200,11 @@ end
 function Controller:aim(): RaycastResult?
 	local camera = workspace.CurrentCamera
 	local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector * C.GrappleRange
-	local hit = workspace:Raycast(origin, direction, self.params)
+	local hit = workspace:Raycast(origin, direction, self.hookParams)
 	if not hit or hit.Instance:GetAttribute("NoGrapple") then
-		hit = workspace:Spherecast(origin, C.AimAssist, direction, self.params)
+		hit = workspace:Spherecast(origin, C.AimAssist, direction, self.hookParams)
 	end
-	if hit and hit.Instance:GetAttribute("NoGrapple") then
+	if hit and (hit.Instance:GetAttribute("NoGrapple") or hit.Instance.Parent:FindFirstChildOfClass("Humanoid")) then
 		return nil
 	end
 	return hit
@@ -241,8 +253,12 @@ function Controller:fireGrapple()
 		firedAt = self.time,
 		travel = (hit.Position - self.root.Position).Magnitude / C.HookSpeed,
 		length = nil, -- set when the hook lands
+		zip = hit.Instance:GetAttribute("ZipWire") == true,
+		zipSpeed = 0,
+		anchor = nil,
 		taut = false,
 	}
+	self:emit("Fire")
 end
 
 function Controller:releaseGrapple()
@@ -273,7 +289,26 @@ function Controller:updateRope(dt: number)
 			return
 		end
 		rope.length = math.clamp((self.root.Position - anchor).Magnitude, C.MinRope, C.MaxRope)
+		rope.anchor = anchor
+		if rope.zip then
+			rope.zipSpeed = self.velocity:Dot(rope.part.CFrame.ZVector)
+		end
+		self:emit("Hook")
 	end
+	-- Rolls while the player hangs from it, even on the odd frame the rope goes slack mid-swing.
+	if rope.zip and self.state == "Air" and (self.root.Position - anchor).Magnitude > rope.length * 0.85 then
+		local wire = rope.part
+		local offset, speed = Motion.zip(rope.localPoint.Z, rope.zipSpeed, -wire.CFrame.ZVector.Y, wire.Size.Z / 2, dt)
+		rope.localPoint = Vector3.new(0, 0, offset)
+		rope.zipSpeed = speed
+		anchor = wire.CFrame:PointToWorldSpace(rope.localPoint)
+	end
+	-- Wires and Builders move the anchor, so the rope limits speed relative to it.
+	local drift = (anchor - rope.anchor) / dt
+	if drift.Magnitude > 150 then
+		drift = Vector3.zero
+	end
+	rope.anchor = anchor
 	rope.hook.Position = anchor
 
 	local reel = 0
@@ -283,15 +318,16 @@ function Controller:updateRope(dt: number)
 		reel = -C.ReelOutSpeed
 	end
 	local v, length, correction, taut =
-		Motion.rope(self.root.Position, self.velocity, anchor, rope.length, reel, dt)
+		Motion.rope(self.root.Position, self.velocity - drift, anchor, rope.length, reel, dt)
 	rope.length = length
 	rope.taut = taut
-	if taut and self.state == "Air" then
+	if taut and self.state == "Air" and (not rope.zip or reel > 0) then
 		self.stamina = Motion.stamina(self.stamina, if reel > 0 then "Reel" else "Rope", dt)
 		if self.stamina <= 0 then
 			self:releaseGrapple()
 		end
 	end
+	v += drift
 	self.velocity = v
 	self.correction += correction
 	if self.state ~= "Air" and v.Y > 5 then
@@ -374,6 +410,7 @@ function Controller:jump(velocity: Vector3)
 	self.lastGroundedAt = -10
 	self.noGroundUntil = self.time + 0.15
 	self.state = "Air"
+	self:emit("Jump")
 end
 
 function Controller:stepGround(dt: number, wish: Vector3, height: number, normal: Vector3, wantsJump: boolean)
