@@ -161,8 +161,8 @@ end
 -- Slatted vents, floor after floor.
 function Detail.louvres(kit, x: number, y: number, z: number, w: number, h: number, _random: Random)
 	kit:trim("VentDark", "Dark", V(x, y + h / 2, z + 0.2), V(w, h, 0.6))
-	for i = 0, math.floor((h - 2) / 7) do -- the last one stays clear of the opening's top edge
-		kit:trim("Slat", "Panel", V(x, y + i * 7, z + 2.35), V(w + 2, 3, 4.4))
+	for i = 0, math.floor(h / 7) do
+		kit:trim("Slat", "Panel", V(x, y + i * 7, z + 2.2), V(w + 2, 3, 4.4))
 	end
 end
 
