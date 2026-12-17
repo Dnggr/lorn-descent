@@ -1,11 +1,14 @@
--- Chapter IV, The Still: slanted giants and thin pillars standing in blue fog, with nothing below.
+-- Chapter IV, The Still: the yard where dead machines are hung, in blue fog with nothing below.
 -- The route spirals in on the tower that holds the gate.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Builders = require(script.Parent.Builders)
 local Chapters = require(ReplicatedStorage.World.Chapters)
+local Detail = require(script.Parent.Detail)
 local Kit = require(script.Parent.Kit)
+local Mover = require(script.Parent.Mover)
+local Quest = require(script.Parent.Quest)
 local RouteBuilder = require(script.Parent.RouteBuilder)
 local Routes = require(script.Parent.Routes)
 
@@ -14,6 +17,7 @@ local OUTER, INNER = 250, 138
 local PLAZA = 104
 local DEPTH = 600 -- how far the fog goes down past the plaza
 local RED = Color3.fromRGB(255, 60, 44)
+local GREEN = Color3.fromRGB(110, 255, 150)
 local GOLD = Color3.fromRGB(255, 206, 128)
 
 local style = {}
@@ -76,31 +80,43 @@ local function buildGate(layer: Instance, frame: CFrame, context)
 		kit:part("TowerLintel", "Panel", Vector3.new(0, 50 + i * 58, -30), Vector3.new(76, 7, 14))
 	end
 	for _, side in { -1, 1 } do
-		kit:part("GateLeaf", "Rust", Vector3.new(side * 9.2, 25.5, 12), Vector3.new(17.4, 52, 4))
+		local offset = frame:VectorToWorldSpace(Vector3.new(side * 15, 0, 0))
+		Quest.door(kit:part("GateLeaf", "Rust", Vector3.new(side * 8.9, 25.5, 11), Vector3.new(17.6, 52, 4)), 4, offset)
 		kit:glow(Vector3.new(side * 17.6, 26, -10), Vector3.new(0.4, 46, 1.4), 50)
 	end
-	kit:glow(Vector3.new(0, 26, 12), Vector3.new(0.9, 50, 3), 60)
+	kit:glow(Vector3.new(0, 26, 8.6), Vector3.new(0.9, 50, 0.6), 60).Name = "GateSeam"
+	-- What is behind it
+	kit:glow(Vector3.new(0, 25.5, 13.8), Vector3.new(35, 51, 0.3), 60, GREEN)
+	local arcades = Kit.new(model, frame * CFrame.Angles(0, math.pi, 0), { main = GOLD, accent = GOLD })
+	local random = Random.new(4)
+	for _, side in { -1, 1 } do
+		Detail.arcade(arcades, side * 31, 66, 30, 22, 250, random)
+	end
 	local number = context.checkpoint(frame * Vector3.new(0, 4, -66))
 	kit:checkpoint(Vector3.new(0, -0.6, -66), number)
 	kit:terminal(12, -0.6, -30, number)
-	-- The way back up, for another descent
-	local pad = kit:glow(Vector3.new(-40, -0.2, -60), Vector3.new(12, 0.8, 12), 30)
-	pad.Name = "ReturnPad"
+	Quest.panel(layer, frame * CFrame.new(-13, -0.6, -32) * CFrame.Angles(0, math.pi, 0), 4, 3, GREEN)
+	-- Through the open gate, and back to the roof for another descent
+	local pad = kit:trim("ReturnPad", "Dark", Vector3.new(0, 2, 9), Vector3.new(16, 1, 4))
+	pad.Transparency = 1
+	pad:SetAttribute("Needs", 4)
 	pad:SetAttribute("ReturnTo", Vector3.new(-285, 4, -760))
 	CollectionService:AddTag(pad, "ReturnPad")
 	model.Parent = layer
 end
 
--- A dead crane with one red eye, half lost in the fog.
+-- A crane with one red eye, half lost in the fog, still looking for something to lift.
 local function crane(kit, base: Vector3, reach: number, turn: number)
 	local yaw = CFrame.Angles(0, turn, 0)
 	local top = base + Vector3.yAxis * 150
 	kit:part("CraneMast", "Rust", base + Vector3.yAxis * 40, Vector3.new(16, 230, 16), yaw)
-	kit:part("CraneHead", "Rust", top, Vector3.new(34, 40, 30), yaw)
+	kit = Mover.new(kit, "CraneHead", top, { Sway = Vector3.new(0, 0.3, 0), Cycle = 26 + reach * 0.1 + turn * 2, Phase = turn % 1 }, true)
+	kit:trim("CraneHead", "Rust", top, Vector3.new(34, 40, 30), yaw)
+	Mover.searchlight(kit, top + yaw * Vector3.new(0, 4, -16), top + yaw * Vector3.new(0, -110, -330), 90, RED)
 	kit:glow(top + yaw * Vector3.new(0, 4, -15.2), Vector3.new(6, 6, 0.6), 60, RED)
 	for i, pitch in { 0.5, -0.35 } do
 		local arm = CFrame.new(top) * yaw * CFrame.Angles(0, (i - 1.5) * 1.2, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.new(0, 0, -reach / 2)
-		kit:part("CraneArm", "Rust", arm.Position, Vector3.new(9, 9, reach), arm.Rotation)
+		kit:trim("CraneArm", "Rust", arm.Position, Vector3.new(9, 9, reach), arm.Rotation)
 		kit:trim("CraneCable", "Rust", (arm * CFrame.new(0, 70, -reach / 2 + 4)).Position, Vector3.new(0.7, 160, 0.7))
 	end
 end
@@ -110,6 +126,7 @@ return function(layer: Instance, context, door: Vector3)
 	local frame = CFrame.new(door.X, 0, door.Z + HALF)
 	local length, drop = Routes.measure(Routes.Still)
 	local plazaY = door.Y - drop
+	context.chapter, context.kind = 4, "beacon"
 	local last = RouteBuilder.build(layer, "Still", frame, chapter.colors, style, RouteBuilder.spiral(OUTER, INNER, length),
 		Routes.Still, door.Y, context)
 	local top = door.Y + 420
@@ -130,18 +147,65 @@ return function(layer: Instance, context, door: Vector3)
 	buildGate(layer, frame * CFrame.lookAlong(Vector3.yAxis * plazaY, out), context)
 	context.addNode(frame * (out * 40 + Vector3.yAxis * (plazaY + 10)))
 
+	-- Dead machines, hung where they stopped
+	local giants = {}
+	for i, spot in { Vector3.new(350, door.Y - 40, -130), Vector3.new(-345, plazaY + 330, 150), Vector3.new(90, plazaY + 190, 355) } do
+		giants[i] = spot
+		local model = Instance.new("Model")
+		model.Name = "Giant" .. i
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		Detail.giant(Kit.new(model, frame, chapter.colors), CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0)), if i == 1 then 1.5 else 1.25, Random.new(i))
+		-- It swings on its cables, barely
+		local s = if i == 1 then 1.5 else 1.25
+		Mover.mark(model, frame * CFrame.new(spot + Vector3.yAxis * 230 * s), { Sway = Vector3.new(0.03, 0.05, 0.035), Cycle = 12 + i * 2, Phase = i * 0.3 })
+		model.Parent = layer
+	end
+	local function at(x: number, y: number, z: number): Vector3
+		return frame * Vector3.new(x, door.Y + y, z)
+	end
+	Quest.lookout(layer, frame * CFrame.new(-5, door.Y - 0.1, -300) * CFrame.Angles(0, math.pi, 0), "THE YARD",
+		"The Builders bring their dead here. Nobody ever taught them why.", chapter.colors.accent, {
+			{ at(40, 30, -300), at(350, 0, -130) },
+			{ at(190, 15, -225), at(350, 0, -130) },
+			{ at(262, 60, -60), at(0, -60, 40) },
+		})
+	-- Towers that grew down from the ceiling
+	local hanging = Random.new(14)
+	for i = 1, 24 do
+		local angle = i * 2.4
+		local radius = 60 + 320 * math.sqrt(i / 24)
+		local model = Instance.new("Model")
+		model.Name = "HangingTower" .. i
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		Detail.hangingTower(Kit.new(model, frame, chapter.colors), Vector3.new(math.sin(angle) * radius, top, math.cos(angle) * radius),
+			hanging:NextNumber(130, 300), hanging:NextNumber(26, 50), hanging)
+		if i % 3 == 0 then -- drawn up into the ceiling by one tremor, let down again by the next
+			Mover.mark(model, frame, { Shift = Vector3.yAxis * 55 })
+		end
+		model.Parent = layer
+	end
+
 	-- Slanted monoliths around the edge, taller than the fog
 	local random = Random.new(9)
 	for i = 1, 24 do
 		local angle = i / 24 * math.pi * 2 + random:NextNumber(-0.08, 0.08)
 		local radius = random:NextNumber(322, 385)
 		local x, z = math.sin(angle) * radius, math.cos(angle) * radius
-		if z > 0 or math.abs(x) > 80 then
+		local clear = z > 0 or math.abs(x) > 80
+		for _, spot in giants do
+			clear = clear and Vector3.new(x - spot.X, 0, z - spot.Z).Magnitude > 125
+		end
+		if clear then
+			local kit = if i % 4 == 0 then Mover.new(kit, "SinkingMonolith", Vector3.zero, { Shift = Vector3.yAxis * -80 }, true) else kit
 			local height = random:NextNumber(420, 760)
 			local position = Vector3.new(x, plazaY - 60 + random:NextNumber(0, 160), z)
 			local lean = CFrame.lookAt(position, Vector3.new(0, position.Y, 0)).Rotation * CFrame.Angles(random:NextNumber(0.02, 0.14), 0, random:NextNumber(-0.16, 0.16))
 			local width = random:NextNumber(50, 110)
 			kit:part("Monolith", if i % 2 == 0 then "Panel" else "Mega", position, Vector3.new(width, height, 24), lean)
+			for w = 1, 7 do
+				local at = CFrame.new(position) * lean * CFrame.new(0, (w - 3) * height / 9, -11.8)
+				kit:trim("MonolithStrip", "Dark", at.Position, Vector3.new(width * 0.8, 5, 1), at.Rotation)
+			end
 			for w = 1, 5 do
 				local at = CFrame.new(position) * lean * CFrame.new((w % 2 - 0.5) * width * 0.4, w * 26, -12.2)
 				kit:glow(at.Position, Vector3.new(2, 5, 0.5), nil, chapter.colors.accent).CFrame = frame * at
@@ -150,7 +214,7 @@ return function(layer: Instance, context, door: Vector3)
 	end
 	for i = 1, 5 do
 		local angle = i / 5 * math.pi * 2 + 0.5
-		crane(kit, Vector3.new(math.sin(angle) * 300, plazaY + 60 + i * 24, math.cos(angle) * 300), 90, angle)
+		crane(kit, Vector3.new(math.sin(angle) * 352, plazaY + 60 + i * 24, math.cos(angle) * 352), 90, angle)
 	end
 	-- Arches lean in on the tower from high on the walls
 	for i = 0, 3 do

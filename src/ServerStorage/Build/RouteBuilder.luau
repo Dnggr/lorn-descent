@@ -5,6 +5,7 @@
 --   anchor(kit, position)     a point to hook
 --   post(kit, position)       whatever holds the end of a wire
 local Kit = require(script.Parent.Kit)
+local Quest = require(script.Parent.Quest)
 local Routes = require(script.Parent.Routes)
 
 local UP = Vector3.yAxis
@@ -90,6 +91,7 @@ end
 HOPS.pillars = pads
 HOPS.ledges = pads
 
+-- A step's task is the index of the thing to switch on there; its remnant is who stands there.
 -- Builds steps starting at height y. Returns the last deck's frame in the kit's space.
 -- start is the edge to leave from when the first step is a hop.
 function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, colors, style, path, steps, y: number, context, start: CFrame?): CFrame
@@ -142,6 +144,15 @@ function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, color
 			local onDeck = Kit.new(model, frame * deck, colors)
 			onDeck:checkpoint(Vector3.zero, number)
 			onDeck:terminal(-step.width / 2 + 2.5, 0, 2, number)
+		end
+		if step.task then
+			local spot = frame * deck * CFrame.new(math.min(step.width / 2 - 2.5, 9), 0, 0)
+			Quest.item(parent, spot * CFrame.Angles(0, math.rad(-90), 0), context.kind, context.chapter, step.task, colors.accent,
+				frame * (deck.Position + UP * 4))
+		end
+		if step.remnant then
+			Quest.remnant(parent, frame * deck * CFrame.new(step.width / 2 - 4, 0, -step.len / 4) * CFrame.Angles(0, math.pi * 0.85, 0),
+				step.remnant, colors.accent)
 		end
 		context.addNode(frame * (deck.Position + UP * 6))
 		model.Parent = parent

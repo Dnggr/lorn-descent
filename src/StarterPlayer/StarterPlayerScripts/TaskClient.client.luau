@@ -1,0 +1,290 @@
+-- Each chapter's task: things to switch on, the exit they open, the lift, and the remnants who explain it.
+-- The map is moved locally, so every player has their own descent. The server only remembers what is done.
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local World = ReplicatedStorage:WaitForChild("World")
+local Chapters = require(World:WaitForChild("Chapters"))
+local Panel = require(World:WaitForChild("Panel"))
+local Tasks = require(World:WaitForChild("Tasks"))
+local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
+local layer = workspace:WaitForChild("LayerOne")
+
+local LIFT_SPEED = 14
+local DOOR_SPEED = 9
+local NOTICE = 45 -- how close a player has to be before a remnant looks up
+
+local player = Players.LocalPlayer
+local done: { [string]: boolean } = {}
+local descentStarted: number? = nil
+
+-- Objective, top left
+local gui = Instance.new("ScreenGui")
+gui.Name = "Objective"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 3
+local function line(y: number, size: number, transparency: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Position = UDim2.fromOffset(24, y)
+	label.Size = UDim2.new(0.7, 0, 0, size + 4)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.RobotoMono
+	label.TextSize = size
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextTransparency = transparency
+	label.TextStrokeTransparency = 0.8
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Parent = gui
+	return label
+end
+local title, counter = line(20, 16, 0.1), line(42, 14, 0.35)
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function rootPart(): BasePart?
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local shownChapter = 0
+local function showObjective(chapter: number)
+	shownChapter = chapter
+	local spec = Tasks[chapter]
+	local count = Tasks.count(done, chapter)
+	title.Text = spec.title
+	title.TextColor3 = Chapters[chapter].colors.main:Lerp(Color3.new(1, 1, 1), 0.5)
+	counter.Text = if count == spec.need then "done. go down." else `{spec.unit} {count} / {spec.need}`
+end
+
+-- Lights, wheels and prompts show whether a thing is on.
+local function paint(model: Instance, on: boolean, index: number?)
+	for _, part in model:GetDescendants() do
+		if part.Name == "TaskLight" and (index == nil or part:GetAttribute("Index") == index) then
+			part.Color = if on then part:GetAttribute("On") else Color3.fromRGB(255, 70, 50)
+			local light = part:FindFirstChildOfClass("PointLight")
+			if light then
+				light.Color = part.Color
+			end
+		elseif part.Name == "TaskPrompt" then
+			part.Enabled = not on
+		end
+	end
+end
+
+local function refreshItem(model: Instance)
+	paint(model, done[Tasks.key(model:GetAttribute("Chapter"), model:GetAttribute("Index"))] == true)
+end
+
+local function refreshPanel(model: Instance)
+	local chapter = model:GetAttribute("Chapter")
+	for i = 1, Tasks[chapter].need do
+		paint(model, done[Tasks.key(chapter, i)] == true, i)
+	end
+end
+
+local function refreshAll()
+	for _, model in CollectionService:GetTagged("TaskItem") do
+		refreshItem(model)
+	end
+	for _, model in CollectionService:GetTagged("TaskPanel") do
+		refreshPanel(model)
+	end
+	for chapter in ipairs(Tasks) do
+		workspace:SetAttribute("Open" .. chapter, Tasks.complete(done, chapter))
+	end
+	showObjective(math.max(shownChapter, 1))
+end
+
+CollectionService:GetInstanceAddedSignal("TaskItem"):Connect(refreshItem)
+CollectionService:GetInstanceAddedSignal("TaskPanel"):Connect(refreshPanel)
+
+-- Doors and the lift -----------------------------------------------------------------------------
+
+local doors = {} -- part -> { home, open }
+local function addDoor(part: BasePart)
+	doors[part] = doors[part] or { home = part.CFrame, open = 0 }
+end
+for _, part in CollectionService:GetTagged("TaskDoor") do
+	addDoor(part)
+end
+CollectionService:GetInstanceAddedSignal("TaskDoor"):Connect(addDoor)
+CollectionService:GetInstanceRemovedSignal("TaskDoor"):Connect(function(part)
+	doors[part] = nil
+end)
+
+local function moveDoors(dt: number)
+	for part, door in doors do
+		local goal = if workspace:GetAttribute("Open" .. part:GetAttribute("Chapter")) then 1 else 0
+		if door.open ~= goal then
+			local offset = part:GetAttribute("Offset")
+			local step = DOOR_SPEED * dt / offset.Magnitude
+			door.open = if goal == 1 then math.min(door.open + step, 1) else 0
+			part.CFrame = door.home + offset * door.open
+		end
+	end
+end
+
+local lift = { model = nil :: Model?, home = CFrame.identity, down = 0, direction = 0, waiting = 0 }
+local function moveLift(dt: number)
+	local model = CollectionService:GetTagged("TaskLift")[1]
+	if not model or not model.PrimaryPart then
+		return
+	end
+	if lift.model ~= model then
+		lift.model, lift.home, lift.down, lift.direction = model, model:GetPivot(), 0, 0
+	end
+	local drop = model:GetAttribute("Drop")
+	local root = rootPart()
+	if not root or not workspace:GetAttribute("Open" .. model:GetAttribute("Chapter")) then
+		if lift.down > 0 then
+			lift.down, lift.direction = 0, 0
+			model:PivotTo(lift.home)
+		end
+		return
+	end
+	local floor = model.PrimaryPart
+	local offset = floor.CFrame:PointToObjectSpace(root.Position)
+	local aboard = math.abs(offset.X) < floor.Size.X / 2 and math.abs(offset.Z) < floor.Size.Z / 2 and offset.Y > 0 and offset.Y < 9
+	if lift.direction == 0 then
+		local atTop = lift.down == 0
+		lift.waiting = if atTop and aboard then lift.waiting + dt else 0
+		if lift.waiting > 1 then
+			lift.direction, lift.waiting = 1, 0
+			workspace:SetAttribute("LiftMoved", os.clock())
+		elseif not atTop and not aboard and root.Position.Y > lift.home.Position.Y - 20 then
+			lift.direction = -1 -- someone is waiting at the top
+		end
+	end
+	if lift.direction ~= 0 then
+		lift.down = math.clamp(lift.down + lift.direction * LIFT_SPEED * dt, 0, drop)
+		model:PivotTo(lift.home - Vector3.yAxis * lift.down)
+		if lift.down == 0 or lift.down == drop then
+			lift.direction = 0
+			workspace:SetAttribute("LiftMoved", os.clock())
+		end
+	end
+end
+RunService.PreSimulation:Connect(function(dt: number)
+	moveDoors(dt)
+	moveLift(dt)
+end)
+
+-- Prompts ----------------------------------------------------------------------------------------
+
+local function switchOn(model: Instance)
+	local chapter, index = model:GetAttribute("Chapter"), model:GetAttribute("Index")
+	local key = Tasks.key(chapter, index)
+	if done[key] then
+		return
+	end
+	done[key] = true
+	remotes.Task:FireServer(chapter, index)
+	workspace:SetAttribute("TaskPing", os.clock())
+	for _, part in model:GetDescendants() do
+		if part.Name == "TaskSpin" then
+			TweenService:Create(part, TweenInfo.new(2.4, Enum.EasingStyle.Quad), {
+				CFrame = part.CFrame * CFrame.Angles(0, math.rad(170), 0),
+			}):Play()
+		end
+	end
+	refreshAll()
+	showObjective(chapter)
+	local finished = Tasks.complete(done, chapter)
+	Panel.say(if finished then Tasks[chapter].done else Tasks[chapter].progress)
+end
+
+local spoken = {} -- who -> lines heard
+local function talk(who: string)
+	local remnant = Tasks.Remnants[who]
+	local lines = if Tasks.complete(done, remnant.chapter) then remnant.after else remnant.before
+	local key = who .. #lines .. tostring(lines == remnant.after)
+	spoken[key] = (spoken[key] or 0) % #lines + 1
+	workspace:SetAttribute("TerminalPing", os.clock())
+	Panel.say(lines[spoken[key]], remnant.name)
+end
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
+	local part = prompt.Parent :: BasePart
+	local model = part.Parent :: Instance
+	if prompt.Name == "TaskPrompt" then
+		switchOn(model)
+	elseif prompt.Name == "TalkPrompt" then
+		talk(part:GetAttribute("Who"))
+	elseif prompt.Name == "TaskPanelPrompt" then
+		local chapter = model:GetAttribute("Chapter")
+		local _, missing = Tasks.count(done, chapter)
+		if not missing then
+			Panel.say(Tasks[chapter].done)
+			return
+		end
+		-- The route only goes down, so the board takes the player back up to what they missed
+		Panel.say(Tasks[chapter].missing .. " Taking you back to it.")
+		local spot = layer:WaitForChild("TaskSpots"):FindFirstChild(Tasks.key(chapter, missing))
+		if spot then
+			task.wait(1.6)
+			workspace:SetAttribute("GoTo", nil)
+			workspace:SetAttribute("GoTo", spot.Value)
+		end
+	end
+end)
+
+-- Every frame: the objective follows the chapter, and remnants look at the player ------------------
+
+RunService.Heartbeat:Connect(function(dt: number)
+	local root = rootPart()
+	if not root then
+		return
+	end
+	if not descentStarted and root.Position.Y < -20 then
+		descentStarted = os.clock()
+	end
+	local chapter = Chapters.indexAt(root.Position.Y)
+	if chapter ~= shownChapter then
+		showObjective(chapter)
+	end
+	for _, model in CollectionService:GetTagged("Remnant") do
+		local head = model:FindFirstChild("Head") :: Model?
+		if not head or not head.PrimaryPart or not model.PrimaryPart then
+			continue
+		end
+		local at = head.PrimaryPart.Position
+		local toPlayer = root.Position + Vector3.yAxis * 2 - at
+		if toPlayer.Magnitude > NOTICE or toPlayer.Magnitude < 1 then
+			continue
+		end
+		-- Turn as far as a neck goes
+		local facing = model.PrimaryPart.CFrame
+		local aim = facing:VectorToObjectSpace(toPlayer.Unit)
+		local yaw = math.clamp(math.atan2(-aim.X, -aim.Z), -1.2, 1.2)
+		local pitch = math.clamp(math.asin(aim.Y), -0.4, 0.4)
+		local goal = CFrame.new(at) * facing.Rotation * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+		head:PivotTo(head:GetPivot():Lerp(goal, 1 - math.exp(-4 * dt)))
+	end
+end)
+
+-- Walking through the gate ends the descent and starts a new one.
+workspace:GetAttributeChangedSignal("NewDescent"):Connect(function()
+	local ending = Tasks.ENDING
+	if descentStarted then
+		local seconds = math.floor(os.clock() - descentStarted)
+		ending ..= string.format(" Descent time %d:%02d.", seconds // 60, seconds % 60)
+	end
+	done, spoken, descentStarted = {}, {}, nil
+	refreshAll()
+	Panel.say(ending)
+end)
+
+task.spawn(function()
+	local ok, progress = pcall(function()
+		return remotes:WaitForChild("GetProgress"):InvokeServer()
+	end)
+	if ok and progress and progress.tasks then
+		for _, key in progress.tasks do
+			done[key] = true
+		end
+	end
+	refreshAll()
+end)
+refreshAll()

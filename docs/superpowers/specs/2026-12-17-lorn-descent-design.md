@@ -57,3 +57,16 @@ The whole game could be finished in three minutes by hooking bare walls on the w
 - The hook only bites lit steel (parts marked `Hook`), and tears out when falling faster than `HookTearSpeed`.
 - Chapters II to IV have about twice the route, with longer chains and one more checkpoint each.
 - Chapter I lost the wires that cut whole corners.
+
+## Changes after the fourth playtest (2026-12-18)
+The structures had no visible purpose, surfaces flickered, and nothing moved.
+
+- Every place has a use that can be read from afar: freight lift, coolant pumps, lived-in street, machine yard.
+- Every chapter has a task taken from that use. Tasks run per player; the server stores which are done.
+- Remnants talk, and say something else once their chapter's task is done.
+- Five viewing scopes fly the camera through a place, with the haze thinned so the far side shows.
+- Big machinery moves on the shared server clock: lifts, pistons, fans, freight trains, a street crane, hanging giants.
+- A tremor every 42 seconds shakes the camera, drops dust and shifts towers and collars. Shake never turns the
+  player's aim, and is cut to 15% when the device asks for reduced motion.
+- Moving parts never block the player, and their paths stay clear of the route.
+- The map builder separates overlapping surfaces, so nothing flickers.

@@ -1,4 +1,4 @@
--- Builds the whole descent: four places, each reached by the slide at the bottom of the one above.
+-- Builds the whole descent: four places, each reached through the exit at the bottom of the one above.
 -- Run in Edit mode: require(game.ServerStorage.Build.LayerOne)()
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -8,6 +8,7 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local Chapters = require(ReplicatedStorage.World.Chapters)
 local Kit = require(script.Parent.Kit)
+local settle = require(script.Parent.Settle)
 local buildShaft = require(script.Parent.Shaft)
 local PLACES = { require(script.Parent.Veins), require(script.Parent.Lanterns), require(script.Parent.Still) }
 
@@ -75,6 +76,11 @@ return function()
 	end
 	if math.abs(Chapters.gateDepth - gateDepth) > 1 then
 		table.insert(notes, `gateDepth should be {gateDepth}`)
+	end
+
+	local flicker, where = settle(layer)
+	if flicker > 0 then
+		table.insert(notes, `{flicker} surfaces still flicker: {where}`)
 	end
 
 	local hops = ServerStorage:FindFirstChild("RouteHops") or Instance.new("StringValue")

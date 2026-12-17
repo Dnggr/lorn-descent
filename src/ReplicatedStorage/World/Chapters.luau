@@ -62,6 +62,8 @@ function Chapters.at(y: number)
 end
 
 Chapters.gateDepth = 3251.8 -- studs from the roof to the gate; LayerOne checks these numbers
+Chapters.fog = 1 -- the weather thickens and thins the haze with this
+Chapters.clarity = 1 -- how thick the air is, 1 as designed; lookouts thin it so the far side can be seen
 local FADE = 120
 
 -- The mood at a height: a chapter's own, fading in over the first part of the slide that leads to it.
@@ -98,8 +100,8 @@ function Chapters.apply(y: number)
 	local air = ensure("Atmosphere") :: Atmosphere
 	air.Color = mood.AirColor
 	air.Decay = mood.AirDecay
-	air.Density = mood.Density
-	air.Haze = mood.Haze
+	air.Density = mood.Density * Chapters.clarity * Chapters.fog
+	air.Haze = mood.Haze * Chapters.clarity
 	air.Glare = mood.Glare
 	local grade = ensure("ColorCorrectionEffect") :: ColorCorrectionEffect
 	grade.TintColor = mood.Tint

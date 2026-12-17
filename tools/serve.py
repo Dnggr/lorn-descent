@@ -7,7 +7,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
-BOT = Path(__file__).resolve().parent / "bot.luau"
+HERE = Path(__file__).resolve().parent
+TOOLS = {"/bot": HERE / "bot.luau"}
 SUFFIXES = ((".server.luau", "Script"), (".client.luau", "LocalScript"), (".luau", "ModuleScript"))
 
 
@@ -24,8 +25,8 @@ def collect():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/bot":
-            body = json.dumps(BOT.read_text(encoding="utf-8")).encode()
+        if self.path in TOOLS:
+            body = json.dumps(TOOLS[self.path].read_text(encoding="utf-8")).encode()
         else:
             body = json.dumps(collect()).encode()
         self.send_response(200)

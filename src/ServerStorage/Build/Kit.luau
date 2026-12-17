@@ -14,6 +14,9 @@ local SURFACES = {
 	Siding = { base = Enum.Material.Concrete, variant = "CorrugatedSiding", map = 81625210211030, tile = 14, color = Color3.fromRGB(222, 218, 212) },
 	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 108910769152348, tile = 16, color = Color3.fromRGB(184, 180, 174) },
 	Rust = { base = Enum.Material.Slate, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
+	-- Openings and recesses, and what the remnants wear: plain engine materials
+	Dark = { base = Enum.Material.SmoothPlastic, color = Color3.fromRGB(24, 21, 26) },
+	Cloth = { base = Enum.Material.Fabric, color = Color3.fromRGB(62, 56, 60) },
 	Deck = { base = Enum.Material.Concrete, variant = "DeckPlate", map = 113838764983615, tile = 14, color = Color3.fromRGB(215, 217, 220) },
 }
 
@@ -27,6 +30,9 @@ Kit.WallZ = -30
 
 function Kit.prepareMaterials()
 	for _, surface in SURFACES do
+		if not surface.variant then
+			continue
+		end
 		local variant = MaterialService:FindFirstChild(surface.variant) or Instance.new("MaterialVariant")
 		variant.Name = surface.variant
 		variant.BaseMaterial = surface.base
@@ -50,7 +56,7 @@ function Kit:part(name: string, surface: string, position: Vector3, size: Vector
 	part.CFrame = self.frame * CFrame.new(position) * (rotation or CFrame.identity)
 	part.Color = look.color
 	part.Material = look.base
-	part.MaterialVariant = look.variant
+	part.MaterialVariant = look.variant or ""
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	if look.smooth then
@@ -81,7 +87,7 @@ function Kit:glow(position: Vector3, size: Vector3, range: number?, color: Color
 	if range then
 		local light = Instance.new("PointLight")
 		light.Range = range
-		light.Brightness = 1.4
+		light.Brightness = 0.9
 		light.Color = part.Color
 		light.Parent = part
 	end
@@ -243,6 +249,7 @@ function Kit:terminal(x: number, y: number, z: number, index: number)
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by PromptClient
 	prompt.Parent = body
 end
 
@@ -261,7 +268,8 @@ function Kit:sag(from: Vector3, to: Vector3, depth: number, thickness: number, s
 		local a = i / 8
 		local point = from:Lerp(to, a) - Vector3.yAxis * depth * 4 * a * (1 - a)
 		local middle = (last + point) / 2
-		local part = self:part("SagCable", surface or "Rust", middle, Vector3.new(thickness, thickness, (point - last).Magnitude + thickness * 0.4),
+		local girth = if i % 2 == 0 then thickness else thickness * 0.86 -- equal neighbours would flicker where they meet
+		local part = self:part("SagCable", surface or "Rust", middle, Vector3.new(girth, girth, (point - last).Magnitude + thickness * 0.4),
 			CFrame.lookAt(middle, point).Rotation)
 		part.CanCollide = false
 		part.CanQuery = false

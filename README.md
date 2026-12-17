@@ -5,14 +5,18 @@ Sprint, slide, wall-run and swing on a physics grapple.
 
 **Status:** four chapters, playable from the sunset roof to the sealed gate.
 
-Each chapter is its own place, and a slide at the bottom leads to the next:
+Each chapter is its own place, with a task that opens the way down:
 
-| Chapter | Place | Built by |
-| --- | --- | --- |
-| I Last Light | Sunset roof and shaft | `Build/Shaft.luau` |
-| II The Rust Veins | A hanging column in red haze | `Build/Veins.luau` |
-| III Lantern Rows | A canyon of stacked houses | `Build/Lanterns.luau` |
-| IV The Still | Pillars and giants in blue fog | `Build/Still.luau` |
+| Chapter | Place | Task | Built by |
+| --- | --- | --- | --- |
+| I Last Light | Sunset roof and a freight lift shaft | Set 3 fuses, ride the lift | `Build/Shaft.luau` |
+| II The Rust Veins | The city's coolant pumps | Open 3 valves, drain the hatch | `Build/Veins.luau` |
+| III Lantern Rows | The last street with people on it | Light 3 lamps for the remnants | `Build/Lanterns.luau` |
+| IV The Still | The yard where dead machines hang | Wake 3 beacons, open the gate | `Build/Still.luau` |
+
+Remnants along the way talk. A board at each exit sends players back to anything they missed.
+**Viewing scopes** fly the camera through a place, to take in its size.
+Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of the structure shift.
 
 The jumps, swings and difficulty of chapters II to IV are data in `Build/Routes.luau`.
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
@@ -24,7 +28,7 @@ Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 | Slide, crouch | C or Ctrl | B |
 | Grapple (hold) | Left mouse | R2 |
 | Reel in / out | E / Q | R1 / L1 |
-| Listen to a terminal | F | X |
+| Use, talk, look | F | X |
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
 Hook a **wire** and you roll downhill along it. Builders can be hooked too, until they lose patience.
@@ -33,8 +37,11 @@ Touch has on-screen buttons.
 
 ## Working on it
 1. Run `python tools/serve.py`.
-2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/sync.luau` in Edit mode.
-3. Rebuild the map with `require(game.ServerStorage.Build.LayerOne)()`.
+2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/rebuild.luau` in Edit mode. It syncs the scripts and rebuilds the map.
+
+Tasks and what remnants say are in `World/Tasks.luau`. What the structures look like is in `Build/Detail.luau`.
+Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau`; fog and dust are in `WeatherClient`.
+After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
 Progress is saved per player in the `Progress_v3` data store under `User_<id>`.

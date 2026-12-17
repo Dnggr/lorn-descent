@@ -11,6 +11,8 @@ local Inputs = require(Movement:WaitForChild("Inputs"))
 local World = ReplicatedStorage:WaitForChild("World")
 local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
 local Chapters = require(World:WaitForChild("Chapters"))
+local Movers = require(World:WaitForChild("Movers"))
+local Shake = require(World:WaitForChild("Shake"))
 local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 
@@ -25,6 +27,7 @@ local checkpoint: Vector3? = nil
 local deepest = 0
 local stride = 0
 local nextDistantNoise = 12
+local trembling = false
 local roll, fov, headOffset, dip = 0, BASE_FOV, 0, 0
 
 local function spawnPoint(part: BasePart): Vector3
@@ -61,12 +64,16 @@ local function onCharacter(character: Model)
 	end
 	new.onLand = function(impact: number)
 		dip = math.clamp(impact / 60, 0, 1.6)
+		if impact > 40 then
+			Shake.add(math.clamp(impact / 160, 0, 0.6))
+		end
 		if impact > 12 then
 			sound.play("Land", math.clamp(impact / 70, 0.25, 1.4))
 		end
 	end
 	new.onEvent = function(name: string)
 		if name == "Tear" then
+			Shake.add(0.45)
 			sound.play("Creak", 2)
 		else
 			sound.play(name)
@@ -119,7 +126,13 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	local height = controller.root.Position.Y
 	local depth = math.clamp(-height / Chapters.gateDepth, 0, 1)
-	sound.update(dt, Chapters.indexAt(height), depth, moving)
+	local _, _, tremor = Movers.tremor(workspace:GetServerTimeNow())
+	if (tremor > 0) ~= trembling then
+		trembling = tremor > 0
+		sound.play("Clank", if trembling then 4 else 2.5)
+		sound.play(if trembling then "Creak" else "Land", if trembling then 3 else 1)
+	end
+	sound.update(dt, Chapters.indexAt(height), depth, moving, tremor)
 	nextDistantNoise -= dt
 	if nextDistantNoise <= 0 then
 		nextDistantNoise = 14 + math.random() * 22
@@ -157,12 +170,13 @@ task.spawn(function()
 			end
 		end
 		for _, part in CollectionService:GetTagged("ReturnPad") do
-			local destination = part:GetAttribute("ReturnTo")
-			if destination and (position - part.Position).Magnitude < part.Size.X / 2 + 3 then
+			local destination, needs = part:GetAttribute("ReturnTo"), part:GetAttribute("Needs")
+			if destination and (not needs or workspace:GetAttribute("Open" .. needs)) and (position - part.Position).Magnitude < part.Size.X / 2 + 3 then
 				hud.fade(0, 0.2)
 				checkpoint = destination
 				deepest = 0
 				remotes.Reached:FireServer(0)
+				workspace:SetAttribute("NewDescent", os.clock())
 				settle(controller, destination)
 				hud.fade(1, 0.3)
 			end
@@ -188,7 +202,7 @@ RunService:BindToRenderStep("MovementCamera", Enum.RenderPriority.Camera.Value +
 	dip += (0 - dip) * blend * 0.7
 
 	camera.FieldOfView = fov
-	camera.CFrame = camera.CFrame * CFrame.new(0, headOffset - dip, 0) * CFrame.Angles(0, 0, roll)
+	camera.CFrame = camera.CFrame * CFrame.new(0, headOffset - dip, 0) * CFrame.Angles(0, 0, roll) * Shake.sample(dt)
 	hud.update(controller)
 end)
 
@@ -197,6 +211,27 @@ workspace:GetAttributeChangedSignal("TerminalPing"):Connect(function()
 end)
 workspace:GetAttributeChangedSignal("SignalMoved"):Connect(function()
 	sound.play("Signal")
+end)
+
+workspace:GetAttributeChangedSignal("TaskPing"):Connect(function()
+	sound.play("Clank", 4)
+	sound.play("Creak", 1.5)
+	Shake.add(0.35)
+end)
+workspace:GetAttributeChangedSignal("LiftMoved"):Connect(function()
+	sound.play("Creak", 2.5)
+	Shake.add(0.5)
+end)
+
+-- The board at an exit sends the player back to something they missed.
+workspace:GetAttributeChangedSignal("GoTo"):Connect(function()
+	local destination = workspace:GetAttribute("GoTo")
+	if destination and controller and controller.state ~= "Dead" then
+		hud.fade(0, 0.25)
+		checkpoint = destination
+		settle(controller, destination)
+		hud.fade(1, 0.4)
+	end
 end)
 
 -- Returning players pick up at the deepest terminal they reached.
