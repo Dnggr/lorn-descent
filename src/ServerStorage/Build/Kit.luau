@@ -1,6 +1,6 @@
 -- Modular megastructure pieces. Every piece is placed in the local space of a frame:
 --   +X along the wall, +Y up, +Z out from the wall into the void.
--- Surface language: MegaSlab is too smooth for the hook. Everything else holds it.
+-- Surface language: the hook only bites lit steel, the parts named in HOOKS. MegaSlab is too smooth to wall-run.
 local CollectionService = game:GetService("CollectionService")
 local MaterialService = game:GetService("MaterialService")
 
@@ -16,6 +16,9 @@ local SURFACES = {
 	Rust = { base = Enum.Material.Slate, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
 	Deck = { base = Enum.Material.Concrete, variant = "DeckPlate", map = 113838764983615, tile = 14, color = Color3.fromRGB(215, 217, 220) },
 }
+
+-- Each of these carries a light, so players can tell them from everything else.
+local HOOKS = { Anchor = true, Wire = true, SwingGirder = true, AbseilArm = true, HookWeight = true }
 
 local Kit = {}
 Kit.__index = Kit
@@ -51,8 +54,10 @@ function Kit:part(name: string, surface: string, position: Vector3, size: Vector
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	if look.smooth then
-		part:SetAttribute("NoGrapple", true)
 		part:SetAttribute("NoWallRun", true)
+	end
+	if HOOKS[name] then
+		part:SetAttribute("Hook", true)
 	end
 	part.Parent = self.parent
 	return part
@@ -249,7 +254,7 @@ function Kit:checkpoint(position: Vector3, index: number)
 	self:glow(position + Vector3.new(0, 0.35, -6.2), Vector3.new(12, 0.2, 0.3), 30)
 end
 
--- A cable or pipe that sags between two points. Hookable when thick.
+-- A cable or pipe that sags between two points. Dressing only.
 function Kit:sag(from: Vector3, to: Vector3, depth: number, thickness: number, surface: string?)
 	local last = from
 	for i = 1, 8 do
@@ -259,7 +264,7 @@ function Kit:sag(from: Vector3, to: Vector3, depth: number, thickness: number, s
 		local part = self:part("SagCable", surface or "Rust", middle, Vector3.new(thickness, thickness, (point - last).Magnitude + thickness * 0.4),
 			CFrame.lookAt(middle, point).Rotation)
 		part.CanCollide = false
-		part.CanQuery = thickness >= 2
+		part.CanQuery = false
 		last = point
 	end
 end

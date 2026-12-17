@@ -67,7 +67,7 @@ local function brainFor(hop)
 	local side = dir:Cross(Vector3.yAxis)
 	local function along(): number return flat(root.Position - from):Dot(dir) end
 	local length = flat(to - from).Magnitude
-	local landing = to + dir * math.min(hop.len / 2, 8)
+	local landing = to + flat(deck - to).Unit * math.min(hop.len / 2, 8)
 	local stage = 1
 
 	if hop.kind == "jump" or hop.kind == "pillars" or hop.kind == "ledges" then
@@ -84,7 +84,7 @@ local function brainFor(hop)
 			-- Ledges are close together and far down: run off them, don't jump
 			if hop.kind ~= "ledges" and grounded() and edgeAhead(flat(target - root.Position).Unit) then jump() end
 		end
-	elseif hop.kind == "swing" or hop.kind == "doubleSwing" then
+	elseif hop.kind == "swing" or hop.kind == "swings" then
 		return function()
 			local anchor = hop.anchors[stage] and vec(hop.anchors[stage])
 			steer(landing)
@@ -97,7 +97,7 @@ local function brainFor(hop)
 				if past > 14 and (controller.velocity.Y > 20 or past > 21) then
 					stage += 1
 					-- The last swing of a chain arrives fast enough without the extra jump
-					if hop.kind == "doubleSwing" and stage > #hop.anchors then controller:releaseGrapple() else jump() end
+					if hop.kind == "swings" and stage > #hop.anchors then controller:releaseGrapple() else jump() end
 				end
 			end
 		end
@@ -169,7 +169,7 @@ bot.finish = function() connection:Disconnect() end
 local function attempt(hop): (boolean, string)
 	local from, to = vec(hop.from), vec(hop.to)
 	local dir = flat(to - from).Unit
-	local start = from - dir * 11 + Vector3.yAxis * 3.1
+	local start = vec(hop.start) + Vector3.yAxis * 3.1
 	think = nil
 	move.MoveDirection = Vector3.zero
 	held.ReelOut = false

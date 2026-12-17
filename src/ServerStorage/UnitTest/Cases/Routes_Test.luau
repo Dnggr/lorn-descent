@@ -6,7 +6,7 @@ return function(t)
 	local expect = t.expect
 
 	local function eachStep(visit)
-		for _, steps in { Routes.Veins, Routes.Lanterns[1], Routes.Lanterns[2], Routes.Lanterns[3], Routes.Still } do
+		for _, steps in { Routes.Veins, Routes.Still, table.unpack(Routes.Lanterns) } do
 			for _, step in steps do
 				visit(step)
 			end

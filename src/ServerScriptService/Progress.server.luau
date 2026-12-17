@@ -20,7 +20,7 @@ heard.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local okStore, store = pcall(function()
-	return DataStoreService:GetDataStore("Progress_v2")
+	return DataStoreService:GetDataStore("Progress_v3")
 end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))

@@ -51,3 +51,9 @@ VHOLUME (momentum parkour, ghosts).
 - Every chapter is now a separate place with its own structure, joined by a slide at the bottom: shaft, hanging column, street canyon, fogbound pillars.
 - Climbing picks are gone. The game is grapple and parkour only.
 - Difficulty rises by chapter: wider gaps, smaller landings, chained swings and wall-runs, fewer checkpoints.
+
+## Changes after the third playtest
+The whole game could be finished in three minutes by hooking bare walls on the way down.
+- The hook only bites lit steel (parts marked `Hook`), and tears out when falling faster than `HookTearSpeed`.
+- Chapters II to IV have about twice the route, with longer chains and one more checkpoint each.
+- Chapter I lost the wires that cut whole corners.

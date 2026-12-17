@@ -45,9 +45,11 @@ function HOPS.swing(hop)
 	hop.anchor(hop.at(0, 40, hop.length / 2))
 end
 
-function HOPS.doubleSwing(hop)
-	hop.anchor(hop.at(0, 40, hop.length * 0.27))
-	hop.anchor(hop.at(0, 36, hop.length * 0.74))
+-- Let go of one anchor and catch the next before landing.
+function HOPS.swings(hop)
+	for i = 1, hop.step.count do
+		hop.anchor(hop.at(0, 44 - i * 4, 40 + (i - 1) * 71))
+	end
 end
 
 function HOPS.abseil(hop)
@@ -93,6 +95,7 @@ HOPS.ledges = pads
 function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, colors, style, path, steps, y: number, context, start: CFrame?): CFrame
 	local s = 0
 	local edge = start
+	local lastLength = 24 -- a given start is a crossing, which is this deep
 	local deck = nil
 	for index, step in steps do
 		local model = Instance.new("Model")
@@ -108,6 +111,7 @@ function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, color
 			local hopFrame = CFrame.lookAt(from, Vector3.new(near.X, from.Y, near.Z))
 			local record = {
 				place = name, kind = step.kind, anchors = {}, len = step.len,
+				start = context.list(frame * (edge * Vector3.new(0, 0, math.min(11, lastLength - 2.5)))), -- run-up for the bot
 				from = context.list(frame * from), to = context.list(frame * near), deck = context.list(frame * deck.Position),
 			}
 			local hop
@@ -142,6 +146,7 @@ function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, color
 		context.addNode(frame * (deck.Position + UP * 6))
 		model.Parent = parent
 		s += step.len
+		lastLength = step.len
 		y = top
 		edge = deck * CFrame.new(0, 0, -step.len / 2)
 		task.wait()

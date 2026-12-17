@@ -66,7 +66,11 @@ local function onCharacter(character: Model)
 		end
 	end
 	new.onEvent = function(name: string)
-		sound.play(name)
+		if name == "Tear" then
+			sound.play("Creak", 2)
+		else
+			sound.play(name)
+		end
 	end
 	controller = new
 	if checkpoint then

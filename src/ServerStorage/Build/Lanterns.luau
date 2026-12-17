@@ -119,16 +119,17 @@ end
 return function(layer: Instance, context, door: Vector3): Vector3
 	local chapter = Chapters[3]
 	local runs = Routes.Lanterns
-	local lengths = {}
+	-- Each run starts where the last one ended, on the other side of a crossing
+	local starts, farthest = { 0 }, 0
 	for i, steps in runs do
-		lengths[i] = Routes.measure(steps)
+		local length = Routes.measure(steps)
+		local stop = starts[i] + (if i % 2 == 1 then length else -length)
+		assert(i % 2 == 1 or stop > CROSSING, `run {i} would leave the canyon`)
+		farthest = math.max(farthest, stop + CROSSING)
+		starts[i + 1] = stop
 	end
-	-- Each run starts where the crossing at the end of the last one is
-	local secondEnd = lengths[1] - lengths[2]
-	assert(secondEnd > CROSSING, "the second run would leave the canyon")
-	local lastEnd = secondEnd + lengths[3]
-	local holeAt = lastEnd + 12
-	local halfZ = (math.max(lengths[1] + CROSSING, holeAt + Kit.HoleLength) + 12) / 2
+	local holeAt = starts[#starts] + 12
+	local halfZ = (math.max(farthest, holeAt + Kit.HoleLength) + 12) / 2
 	local frame = CFrame.new(door.X + LANE, 0, door.Z + halfZ)
 
 	local route = {}
@@ -145,19 +146,20 @@ return function(layer: Instance, context, door: Vector3): Vector3
 		model.Parent = folder
 		context.addNode(frame * Vector3.new(0, y + 6, z))
 	end
-	local forward, back = Vector3.zAxis, -Vector3.zAxis
 	local z0 = -halfZ
-	local deck = RouteBuilder.build(folder, "LanternsA", frame, chapter.colors, style,
-		RouteBuilder.line(Vector3.new(-LANE, 0, z0), forward), runs[1], door.Y, context)
-	crossing("CrossingA", deck.Y, z0 + lengths[1] + CROSSING / 2)
-	local edge = Vector3.new(LANE, 0, z0 + lengths[1])
-	deck = RouteBuilder.build(folder, "LanternsB", frame, chapter.colors, style,
-		RouteBuilder.line(edge, back), runs[2], deck.Y, context, CFrame.lookAlong(edge + Vector3.yAxis * deck.Y, back))
-	crossing("CrossingB", deck.Y, z0 + secondEnd - CROSSING / 2)
-	edge = Vector3.new(-LANE, 0, z0 + secondEnd)
-	deck = RouteBuilder.build(folder, "LanternsC", frame, chapter.colors, style,
-		RouteBuilder.line(edge, forward), runs[3], deck.Y, context, CFrame.lookAlong(edge + Vector3.yAxis * deck.Y, forward))
-	local floor = deck.Y - 0.4
+	local y = door.Y
+	for i, steps in runs do
+		local away = i % 2 == 1
+		local direction = if away then Vector3.zAxis else -Vector3.zAxis
+		local edge = Vector3.new(if away then -LANE else LANE, 0, z0 + starts[i])
+		local letter = string.char(64 + i)
+		y = RouteBuilder.build(folder, "Lanterns" .. letter, frame, chapter.colors, style, RouteBuilder.line(edge, direction),
+			steps, y, context, if i > 1 then CFrame.lookAlong(edge + Vector3.yAxis * y, direction) else nil).Y
+		if i < #runs then
+			crossing("Crossing" .. letter, y, z0 + starts[i + 1] + direction.Z * CROSSING / 2)
+		end
+	end
+	local floor = y - 0.4
 	local top = door.Y + 80
 
 	local shell = Instance.new("Model")

@@ -55,7 +55,7 @@ return {
 	MantleTime = 0.24,
 
 	-- Grapple
-	GrappleRange = 110,
+	GrappleRange = 85, -- shorter than the rope, so one level can't be hooked from the level above
 	AimAssist = 1.2,
 	HookSpeed = 420,
 	ReelInSpeed = 30,
@@ -65,6 +65,7 @@ return {
 	RopeStiffness = 14,
 	RopeMaxCorrection = 40,
 	GrappleJumpBoost = 22,
+	HookTearSpeed = 70, -- falling faster than this, the hook can't hold
 	ZipAccel = 110, -- rolling along a wire
 	ZipMaxSpeed = 52,
 

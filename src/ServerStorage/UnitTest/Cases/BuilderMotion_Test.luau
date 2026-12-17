@@ -36,6 +36,6 @@ return function(t)
 	end)
 
 	t.test("every terminal has something to say", function()
-		expect.equal(#require(World.Story), 12)
+		expect.equal(#require(World.Story), 15)
 	end)
 end

@@ -18,6 +18,7 @@ function Builders.add(parent: Instance, name: string, surface: CFrame, length: n
 	local function piece(pieceName: string, size: Vector3)
 		local part = kit:part(pieceName, "Rust", rest, size * scale)
 		part.CanCollide = false
+		part:SetAttribute("Hook", true)
 		part.Color = Color3.fromRGB(200, 192, 180)
 	end
 	piece("Body", Vector3.new(34, 18, 54))

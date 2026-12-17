@@ -26,6 +26,7 @@ Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 | Reel in / out | E / Q | R1 / L1 |
 | Listen to a terminal | F | X |
 
+The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
 Hook a **wire** and you roll downhill along it. Builders can be hooked too, until they lose patience.
 
 Touch has on-screen buttons.
@@ -33,10 +34,10 @@ Touch has on-screen buttons.
 ## Working on it
 1. Run `python tools/serve.py`.
 2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/sync.luau` in Edit mode.
-3. Rebuild the map with `require(game.ServerStorage.Build.LayerOne)()`. `Build.TestArea` is the grey movement test room.
+3. Rebuild the map with `require(game.ServerStorage.Build.LayerOne)()`.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
-Progress is saved per player in the `Progress_v2` data store under `User_<id>`.
+Progress is saved per player in the `Progress_v3` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
 `tools/bot.luau` plays every hop of chapters II to IV and reports the ones it can't land; its header says how to run it.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.

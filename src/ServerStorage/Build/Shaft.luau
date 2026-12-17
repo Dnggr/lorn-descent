@@ -252,15 +252,6 @@ local function buildRigging(parent: Instance, profiles: { any })
 		for _, x in { 90, 335 } do
 			kit:pipe(Vector3.new(x, heightAt(profile, x) - 10, 12), 130, 6, CFrame.Angles(0, 0, math.rad(90)))
 		end
-		-- The long way down: a wire that cuts the corner to the next stretch
-		local nextProfile = profiles[index + 1]
-		if nextProfile then
-			local from = Vector3.new(415, heightAt(profile, 415) + 26, 62)
-			local nextLocal = Vector3.new(250, heightAt(nextProfile, 250) + 22, 62)
-			kit:arm(415, from.Y + 1.6, 64)
-			Kit.new(model, sideFrame(side + 1)):arm(250, nextLocal.Y + 1.6, 64)
-			kit:wire(from, kit.frame:PointToObjectSpace(sideFrame(side + 1) * nextLocal))
-		end
 		model.Parent = parent
 		task.wait()
 	end

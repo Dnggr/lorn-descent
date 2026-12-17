@@ -6,8 +6,9 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(script.Parent.Config)
 
 local WHITE = Color3.new(1, 1, 1)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook   E/Q reel"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook   R1/L1 reel"
+local RED = Color3.fromRGB(255, 70, 50)
+local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel"
+local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel"
 
 local function make(class: string, props, parent: Instance?)
 	local instance = Instance.new(class)
@@ -83,6 +84,7 @@ function Hud.create()
 		local attached = controller.rope ~= nil
 		local inRange = attached or controller:aim() ~= nil
 		ring.Transparency = if inRange then 0.1 else 1
+		ring.Color = if not attached and controller:fallingTooFast() then RED else WHITE -- red: the hook would tear out
 		reticle.BackgroundTransparency = if inRange then 0 else 0.6
 		stamina.Size = UDim2.fromScale(controller.stamina / C.MaxStamina, 1)
 		stamina.Parent.Visible = controller.stamina < C.MaxStamina

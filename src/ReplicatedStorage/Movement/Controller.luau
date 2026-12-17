@@ -63,7 +63,7 @@ function Controller.new(character: Model, actions)
 		rope = nil,
 		onDeath = nil,
 		onLand = nil,
-		onEvent = nil, -- called with "Fire", "Hook" or "Jump"
+		onEvent = nil, -- called with "Fire", "Hook", "Tear" or "Jump"
 	}, Controller)
 
 	-- The Humanoid only supplies input direction and health; it must not move the body.
@@ -196,18 +196,19 @@ end
 
 -- Grapple ---------------------------------------------------------------------------------------
 
--- What the hook would hit right now. Falls back to a fat cast so near misses still count.
+-- What the hook would hold right now: only parts marked Hook. Falls back to a fat cast so near misses still count.
 function Controller:aim(): RaycastResult?
 	local camera = workspace.CurrentCamera
 	local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector * C.GrappleRange
 	local hit = workspace:Raycast(origin, direction, self.hookParams)
-	if not hit or hit.Instance:GetAttribute("NoGrapple") then
+	if not hit or not hit.Instance:GetAttribute("Hook") then
 		hit = workspace:Spherecast(origin, C.AimAssist, direction, self.hookParams)
 	end
-	if hit and (hit.Instance:GetAttribute("NoGrapple") or hit.Instance.Parent:FindFirstChildOfClass("Humanoid")) then
-		return nil
-	end
-	return hit
+	return if hit and hit.Instance:GetAttribute("Hook") then hit else nil
+end
+
+function Controller:fallingTooFast(): boolean
+	return self.velocity.Y < -C.HookTearSpeed
 end
 
 function Controller:fireGrapple()
@@ -286,6 +287,11 @@ function Controller:updateRope(dt: number)
 		local alpha = if rope.travel > 0 then (self.time - rope.firedAt) / rope.travel else 1
 		if alpha < 1 then
 			rope.hook.Position = self.root.Position:Lerp(anchor, alpha)
+			return
+		end
+		if self:fallingTooFast() then
+			self:releaseGrapple()
+			self:emit("Tear")
 			return
 		end
 		rope.length = math.clamp((self.root.Position - anchor).Magnitude, C.MinRope, C.MaxRope)

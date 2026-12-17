@@ -27,7 +27,7 @@ local Chapters = {
 	},
 	{
 		number = "III", name = "LANTERN ROWS", line = "Someone still keeps the lamps burning.",
-		top = -1390.4,
+		top = -1727.4,
 		colors = { main = rgb(255, 92, 178), accent = rgb(70, 214, 255) },
 		mood = {
 			ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(164, 130, 204), OutdoorAmbient = rgb(164, 130, 204), Exposure = 0.3,
@@ -37,7 +37,7 @@ local Chapters = {
 	},
 	{
 		number = "IV", name = "THE STILL", line = "No houses. No voices. Still, something is lit.",
-		top = -1909.8,
+		top = -2473.8,
 		colors = { main = rgb(255, 76, 56), accent = rgb(150, 196, 255) },
 		mood = {
 			ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(156, 170, 204), OutdoorAmbient = rgb(156, 170, 204), Exposure = 0.4,
@@ -61,7 +61,7 @@ function Chapters.at(y: number)
 	return Chapters[Chapters.indexAt(y)]
 end
 
-Chapters.gateDepth = 2390.8 -- studs from the roof to the gate; LayerOne checks these numbers
+Chapters.gateDepth = 3251.8 -- studs from the roof to the gate; LayerOne checks these numbers
 local FADE = 120
 
 -- The mood at a height: a chapter's own, fading in over the first part of the slide that leads to it.
