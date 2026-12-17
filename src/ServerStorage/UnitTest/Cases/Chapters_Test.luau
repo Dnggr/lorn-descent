@@ -13,17 +13,18 @@ return function(t)
 		expect.equal(Chapters.indexAt(-99999), 4)
 	end)
 
-	t.test("moods match their chapter at its own height and hold at both ends", function()
-		for i = 1, 4 do
-			local mood = Chapters[i].mood
-			expect.near(Chapters.moodAt(mood.at).Brightness, mood.Brightness, 1e-6)
+	t.test("a place keeps its own mood all the way down", function()
+		for i = 2, 4 do
+			local top = Chapters[i].top
+			expect.near(Chapters.moodAt(top - 120).Brightness, Chapters[i].mood.Brightness, 1e-6)
+			expect.near(Chapters.moodAt(top + 1).Brightness, Chapters[i - 1].mood.Brightness, 1e-6)
 		end
 		expect.near(Chapters.moodAt(900).Brightness, Chapters[1].mood.Brightness, 1e-6)
-		expect.near(Chapters.moodAt(-9000).Brightness, Chapters[4].mood.Brightness, 1e-6)
 	end)
 
-	t.test("moods blend halfway between chapters", function()
+	t.test("moods fade on the slide, without a jump at its top", function()
 		local a, b = Chapters[1].mood, Chapters[2].mood
-		expect.near(Chapters.moodAt((a.at + b.at) / 2).Brightness, (a.Brightness + b.Brightness) / 2, 1e-6)
+		expect.near(Chapters.moodAt(Chapters[2].top).Brightness, a.Brightness, 1e-6)
+		expect.near(Chapters.moodAt(Chapters[2].top - 60).Brightness, (a.Brightness + b.Brightness) / 2, 1e-6)
 	end)
 end

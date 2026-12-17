@@ -1,6 +1,6 @@
 -- Modular megastructure pieces. Every piece is placed in the local space of a frame:
 --   +X along the wall, +Y up, +Z out from the wall into the void.
--- Surface language: MegaSlab is too smooth for hook or picks. Rust and broken concrete hold both.
+-- Surface language: MegaSlab is too smooth for the hook. Everything else holds it.
 local CollectionService = game:GetService("CollectionService")
 local MaterialService = game:GetService("MaterialService")
 
@@ -10,6 +10,8 @@ local SURFACES = {
 	Mega = { base = Enum.Material.Concrete, variant = "MegaSlab", map = 74863571694744, tile = 96, color = Color3.fromRGB(240, 240, 242), smooth = true },
 	-- Plain slab for floors: busy textures shimmer underfoot
 	Floor = { base = Enum.Material.Concrete, variant = "FloorSlab", map = 74863571694744, tile = 36, color = Color3.fromRGB(196, 194, 192) },
+	Panel = { base = Enum.Material.Concrete, variant = "PanelConcrete", map = 135382098983169, tile = 44, color = Color3.fromRGB(206, 204, 196) },
+	Siding = { base = Enum.Material.Concrete, variant = "CorrugatedSiding", map = 81625210211030, tile = 14, color = Color3.fromRGB(222, 218, 212) },
 	Broken = { base = Enum.Material.Concrete, variant = "BrokenConcrete", map = 108910769152348, tile = 16, color = Color3.fromRGB(184, 180, 174) },
 	Rust = { base = Enum.Material.Slate, variant = "RustSteel", map = 125270231003705, tile = 12, color = Color3.fromRGB(225, 215, 205) },
 	Deck = { base = Enum.Material.Concrete, variant = "DeckPlate", map = 113838764983615, tile = 14, color = Color3.fromRGB(215, 217, 220) },
@@ -50,7 +52,6 @@ function Kit:part(name: string, surface: string, position: Vector3, size: Vector
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	if look.smooth then
 		part:SetAttribute("NoGrapple", true)
-		part:SetAttribute("NoClimb", true)
 		part:SetAttribute("NoWallRun", true)
 	end
 	part.Parent = self.parent
@@ -183,14 +184,15 @@ function Kit:wallRun(x: number, y: number): (number, number)
 	return x + 80, y - 12
 end
 
--- Turn around, drop off the edge and climb down the crumbling face.
-function Kit:climbDown(x: number, y: number): (number, number)
-	local drop = 70
-	self:part("ClimbBlock", "Broken", Vector3.new(x + 6, y - drop / 2 - 1.7, 20), Vector3.new(12, drop + 3.4, 32))
-	self:part("ClimbFloor", "Floor", Vector3.new(x + 26, y - drop - 2, 24), Vector3.new(30, 4, 36))
-	self:lamp(x + 36, y - drop)
-	self:glow(Vector3.new(x + 12.1, y - drop / 2, 5), Vector3.new(0.3, 40, 0.6), 44)
-	return x + 41, y - drop
+-- Broken ledges to drop and hop down.
+function Kit:ledges(x: number, y: number): (number, number)
+	for i = 1, 5 do
+		local at = Vector3.new(x + i * 16 - 8, y - i * 14 - 1.5, Kit.WalkZ + (i % 2) * 5 - 2)
+		self:part("Ledge", "Floor", at, Vector3.new(15, 3, 12))
+		self:part("LedgeArm", "Rust", Vector3.new(at.X, at.Y - 2.5, (Kit.WallZ + at.Z) / 2), Vector3.new(2, 2, at.Z - Kit.WallZ))
+		self:glow(at + Vector3.new(7.2, 1.6, 0), Vector3.new(0.3, 0.2, 10), if i % 2 == 1 then 24 else nil)
+	end
+	return x + 80, y - 70
 end
 
 -- A person-sized door: the main cue for how large everything else is.
@@ -198,36 +200,6 @@ function Kit:door(x: number, y: number, z: number)
 	self:trim("DoorFrame", "Rust", Vector3.new(x, y + 4.2, z), Vector3.new(6, 8.4, 0.6))
 	self:trim("Door", "Deck", Vector3.new(x, y + 3.8, z + 0.2), Vector3.new(4.4, 7.6, 0.6))
 	self:glow(Vector3.new(x, y + 9.2, z + 0.6), Vector3.new(2.4, 0.4, 0.6), 26, self.colors.main)
-end
-
--- Shacks welded to the wall beside a catwalk, with lit windows and strings of bulbs.
-function Kit:shanty(x: number, y: number, length: number, seed: number)
-	local random = Random.new(seed)
-	self:part("ShantyDeck", "Deck", Vector3.new(x + length / 2, y - 0.5, 4), Vector3.new(length, 1, 44))
-	local at = x + 2
-	while at < x + length - 9 do
-		local width = random:NextNumber(8, 13)
-		local base = y
-		for level = 1, random:NextInteger(1, 3) do
-			local height = random:NextNumber(8, 10)
-			local depth = random:NextNumber(12, 18)
-			local lean = random:NextNumber(-1.5, 1.5)
-			local middle = Vector3.new(at + width / 2 + lean, base + height / 2, -6 + lean)
-			self:part("Shack", if random:NextNumber() < 0.6 then "Rust" else "Deck", middle, Vector3.new(width, height, depth))
-			self:trim("ShackRoof", "Rust", middle + Vector3.new(0, height / 2 + 0.2, 1), Vector3.new(width + 2, 0.3, depth + 3),
-				CFrame.Angles(0.06, 0, 0))
-			local color = if random:NextNumber() < 0.5 then self.colors.main else self.colors.accent
-			self:glow(middle + Vector3.new(random:NextNumber(-2, 2), 0.5, depth / 2 + 0.1), Vector3.new(2.6, 2.2, 0.3),
-				if level == 1 then 30 else nil, color)
-			base += height
-		end
-		at += width + random:NextNumber(1, 3)
-	end
-	for i = 0, math.floor(length / 5) do
-		local sag = math.sin(i * 0.9) * 0.8
-		self:glow(Vector3.new(x + i * 5, y + 11 + sag, 18), Vector3.new(0.5, 0.5, 0.5), nil,
-			if i % 2 == 0 then self.colors.main else self.colors.accent)
-	end
 end
 
 -- A hookable cable. Hook it and you roll downhill along it.
@@ -269,14 +241,93 @@ function Kit:terminal(x: number, y: number, z: number, index: number)
 	prompt.Parent = body
 end
 
+-- A lit pad that saves progress, with its terminal. Returns nothing; position is on the floor.
+function Kit:checkpoint(position: Vector3, index: number)
+	local pad = self:part("Checkpoint", "Deck", position + Vector3.yAxis * 0.15, Vector3.new(12, 0.3, 12))
+	CollectionService:AddTag(pad, "Checkpoint")
+	pad:SetAttribute("Index", index)
+	self:glow(position + Vector3.new(0, 0.35, -6.2), Vector3.new(12, 0.2, 0.3), 30)
+end
+
+-- A cable or pipe that sags between two points. Hookable when thick.
+function Kit:sag(from: Vector3, to: Vector3, depth: number, thickness: number, surface: string?)
+	local last = from
+	for i = 1, 8 do
+		local a = i / 8
+		local point = from:Lerp(to, a) - Vector3.yAxis * depth * 4 * a * (1 - a)
+		local middle = (last + point) / 2
+		local part = self:part("SagCable", surface or "Rust", middle, Vector3.new(thickness, thickness, (point - last).Magnitude + thickness * 0.4),
+			CFrame.lookAt(middle, point).Rotation)
+		part.CanCollide = false
+		part.CanQuery = thickness >= 2
+		last = point
+	end
+end
+
+-- A floor with a rectangular hole. half and hole are in X and Z; hole = { x0, x1, z0, z1 }.
+function Kit:holedFloor(top: number, thickness: number, half: Vector2, hole: { number })
+	local function slab(x0, x1, z0, z1)
+		if x1 - x0 > 0.1 and z1 - z0 > 0.1 then
+			self:part("PlaceFloor", "Floor", Vector3.new((x0 + x1) / 2, top - thickness / 2, (z0 + z1) / 2), Vector3.new(x1 - x0, thickness, z1 - z0))
+		end
+	end
+	slab(-half.X, half.X, -half.Y, hole[3])
+	slab(-half.X, half.X, hole[4], half.Y)
+	slab(-half.X, hole[1], hole[3], hole[4])
+	slab(hole[2], half.X, hole[3], hole[4])
+end
+
+-- The slide between places: starts at the edge of a floor hole and runs down toward +Z.
+Kit.ChuteDrop = 150
+Kit.ChuteRun = 240
+Kit.HoleLength = 90
+function Kit:chute(edge: Vector3)
+	local angle = math.atan2(Kit.ChuteDrop, Kit.ChuteRun)
+	local length = Kit.ChuteRun / math.cos(angle)
+	local along = CFrame.new(edge) * CFrame.Angles(angle, 0, 0) -- local +Z runs down the slope
+	local function piece(name: string, surface: string, offset: Vector3, size: Vector3): Part
+		local at = along * CFrame.new(offset)
+		return self:part(name, surface, at.Position, size, at.Rotation)
+	end
+	piece("ChuteRamp", "Floor", Vector3.new(0, -2, length / 2), Vector3.new(30, 4, length))
+	for _, side in { -1, 1 } do
+		piece("ChuteWall", "Panel", Vector3.new(side * 17, 11, length / 2), Vector3.new(4, 30, length))
+	end
+	piece("ChuteRoof", "Panel", Vector3.new(0, 26, (length + 102) / 2), Vector3.new(38, 4, length - 102))
+	for i = 1, 9 do
+		for _, side in { -1, 1 } do
+			local at = along * CFrame.new(side * 14.8, 6, i * 30)
+			self:glow(at.Position, Vector3.new(0.4, 1, 12), if side == 1 and i % 2 == 1 then 46 else nil,
+				if i < 5 then self.colors.main else self.colors.accent).CFrame = self.frame * at
+		end
+	end
+end
+
+-- Four walls and a ceiling around the origin, with the chute's doorway in the -Z wall.
+function Kit:room(half: Vector2, top: number, bottom: number, doorX: number, doorY: number, surface: string)
+	local middle, height = (top + bottom) / 2, top - bottom
+	local function wall(position: Vector3, size: Vector3)
+		self:part("PlaceWall", surface, position, size)
+	end
+	for _, side in { -1, 1 } do
+		wall(Vector3.new(side * (half.X + 10), middle, 0), Vector3.new(20, height, half.Y * 2 + 40))
+	end
+	wall(Vector3.new(0, middle, half.Y + 10), Vector3.new(half.X * 2, height, 20))
+	local z = -half.Y - 10
+	local left, right = doorX - 17, doorX + 17
+	wall(Vector3.new((-half.X + left) / 2, middle, z), Vector3.new(left + half.X, height, 20))
+	wall(Vector3.new((half.X + right) / 2, middle, z), Vector3.new(half.X - right, height, 20))
+	wall(Vector3.new(doorX, (doorY + 34 + top) / 2, z), Vector3.new(34, top - doorY - 34, 20))
+	wall(Vector3.new(doorX, (doorY - 6 + bottom) / 2, z), Vector3.new(34, doorY - 6 - bottom, 20))
+	self:part("PlaceCeiling", surface, Vector3.new(0, top + 7, 0), Vector3.new(half.X * 2 + 40, 14, half.Y * 2 + 40))
+end
+
 function Kit:corner(y: number, index: number)
 	self:part("CornerDeck", "Floor", Vector3.new(35, y - 3, 25), Vector3.new(50, 6, 70))
 	self:part("DoorBlock", "Broken", Vector3.new(35, y + 8, -18), Vector3.new(40, 16, 16))
 	self:door(35, y, -9.8)
-	local pad = self:part("Checkpoint", "Deck", Vector3.new(35, y + 0.15, 28), Vector3.new(12, 0.3, 12))
-	CollectionService:AddTag(pad, "Checkpoint")
-	pad:SetAttribute("Index", index)
-	self:glow(Vector3.new(35, y + 0.35, 21.8), Vector3.new(12, 0.2, 0.3), 30)
+	self:checkpoint(Vector3.new(35, y, 28), index)
+	self:terminal(20, y, 14, index)
 	self:lamp(54, y)
 end
 

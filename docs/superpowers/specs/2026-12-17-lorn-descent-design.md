@@ -46,3 +46,8 @@ VHOLUME (momentum parkour, ghosts).
   This replaces the original "black fog, harsh white light, no visible sky".
 - **Chapters:** depth zones with their own title card, palette and mood.
 - **Surface language:** smooth megastructure rejects hook and picks; rust, decking and broken concrete hold.
+
+## Changes after the second playtest
+- Every chapter is now a separate place with its own structure, joined by a slide at the bottom: shaft, hanging column, street canyon, fogbound pillars.
+- Climbing picks are gone. The game is grapple and parkour only.
+- Difficulty rises by chapter: wider gaps, smaller landings, chained swings and wall-runs, fewer checkpoints.

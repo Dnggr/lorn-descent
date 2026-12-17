@@ -3,7 +3,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local LAST_CHECKPOINT = 9
+local LAST_CHECKPOINT = #require(ReplicatedStorage:WaitForChild("World"):WaitForChild("Story"))
 local SAVE_INTERVAL = 90
 
 local remotes = Instance.new("Folder")
@@ -20,7 +20,7 @@ heard.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local okStore, store = pcall(function()
-	return DataStoreService:GetDataStore("Progress_v1")
+	return DataStoreService:GetDataStore("Progress_v2")
 end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))

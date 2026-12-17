@@ -2,7 +2,6 @@
 -- same pose without any network traffic. Hooking one annoys it; hold on too long and it shakes you off.
 local CollectionService = game:GetService("CollectionService")
 
-local CALM = Color3.fromRGB(255, 244, 214)
 local ANGRY = Color3.fromRGB(255, 40, 30)
 local PATIENCE = 6 -- seconds a Builder tolerates a hook
 local VIEW_DISTANCE = 1100
@@ -101,7 +100,7 @@ function BuilderMotion.update(dt: number, viewer: Vector3, hookedPart: BasePart?
 			for i = 1, 3 do
 				local eye = model:FindFirstChild("Eye" .. i)
 				if eye then
-					eye.Color = CALM:Lerp(ANGRY, math.min(mood * 2, 1))
+					eye.Color = (model:GetAttribute("Calm") :: Color3):Lerp(ANGRY, math.min(mood * 2, 1))
 				end
 			end
 		end

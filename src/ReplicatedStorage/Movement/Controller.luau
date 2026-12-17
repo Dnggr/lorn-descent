@@ -1,5 +1,5 @@
 -- First-person movement state machine. Client only: the player owns their character's physics.
--- States: Ground, Air, Slide, WallRun, Climb, Mantle, Dead. The rope works alongside Ground and Air.
+-- States: Ground, Air, Slide, WallRun, Mantle, Dead. The rope works alongside Ground and Air.
 local UserInputService = game:GetService("UserInputService")
 
 local C = require(script.Parent.Config)
@@ -423,7 +423,8 @@ function Controller:stepGround(dt: number, wish: Vector3, height: number, normal
 	self.stamina = Motion.stamina(self.stamina, "Rest", dt)
 
 	local h = flat(self.velocity)
-	if low and h.Magnitude > C.SlideEndSpeed then
+	-- A steep floor starts a slide even from a standstill
+	if low and (h.Magnitude > C.SlideEndSpeed or normal.Y < C.SlideSlopeY) then
 		if h.Magnitude > C.SlideMinSpeed and not self.sliding then
 			self.sliding = true
 			if self.time - self.lastBoostAt > C.SlideBoostCooldown then
@@ -433,7 +434,7 @@ function Controller:stepGround(dt: number, wish: Vector3, height: number, normal
 		end
 		local speed = h.Magnitude
 		h += wish * 18 * dt
-		h = h.Unit * speed
+		h = unit(h) * speed
 		h = Motion.slide(h, normal, dt)
 	else
 		self.sliding = false
@@ -475,7 +476,7 @@ function Controller:stepAir(dt: number, wish: Vector3, look: Vector3, forward: n
 			return
 		end
 	end
-	if self:tryMantle(look, forward) or self:tryClimb(look) or self:tryWallRun(wish) then
+	if self:tryMantle(look, forward) or self:tryWallRun(wish) then
 		return
 	end
 	self.velocity = Motion.air(self.velocity, wish, dt)
@@ -517,67 +518,13 @@ function Controller:stepWallRun(dt: number, wish: Vector3, look: Vector3, forwar
 		self.state = "Air"
 		return
 	end
-	if self:tryMantle(look, forward) or self:tryClimb(look) then
+	if self:tryMantle(look, forward) then
 		return
 	end
 	self.wallNormal = hit.Normal
 	self.lastWallNormal = hit.Normal
 	self.velocity = Motion.wallRun(self.velocity, hit.Normal, dt)
 	self.correction += hit.Normal * math.clamp((1.5 - hit.Distance) * 10, -15, 15)
-end
-
-function Controller:tryClimb(look: Vector3): boolean
-	if not self:held("Climb") or self.time < self.noWallUntil then
-		return false
-	end
-	local hit = self:wallAt(look, C.ClimbReach)
-	if not hit or hit.Instance:GetAttribute("NoClimb") then
-		return false
-	end
-	-- Catching a wall at speed costs stamina; without enough, the picks slip.
-	local cost = math.max(0, -self.velocity.Y - 40) * 0.4
-	if self.stamina <= cost + 1 then
-		return false
-	end
-	self.stamina -= cost
-	self:releaseGrapple()
-	self.state = "Climb"
-	self.wallNormal = hit.Normal
-	self.velocity = Vector3.zero
-	return true
-end
-
-function Controller:stepClimb(dt: number, wish: Vector3, look: Vector3, forward: number, wantsJump: boolean)
-	local hit = self:wallAt(-self.wallNormal, C.ClimbReach * 1.2)
-	if not self:held("Climb") or not hit or self.stamina <= 0 or hit.Instance:GetAttribute("NoClimb") then
-		self.noWallUntil = self.time + 0.1
-		self.state = "Air"
-		return
-	end
-	local normal = hit.Normal
-	self.wallNormal = normal
-	if wantsJump and self.stamina > C.ClimbLeapCost then
-		self.stamina -= C.ClimbLeapCost
-		self.noWallUntil = self.time + 0.3
-		local away = look:Dot(normal) > 0.2
-		self:jump(if away then look * 32 + UP * 34 else normal * 4 + UP * C.ClimbLeapSpeed)
-		return
-	end
-	if self:tryMantle(-unit(flat(normal)), forward) then
-		return
-	end
-	-- Climbing down onto a floor lets go of the wall.
-	if forward < -0.1 and workspace:Raycast(self.root.Position, UP * -(C.HoverHeight + 0.4), self.params) then
-		self.state = "Ground"
-		return
-	end
-	local up = (UP - normal * normal.Y).Unit
-	local right = look:Cross(UP)
-	local side = right - normal * right:Dot(normal)
-	local move = up * forward + side * wish:Dot(right)
-	self.stamina = Motion.stamina(self.stamina, if move.Magnitude > 0.1 then "Climb" else "Hang", dt)
-	self.velocity = move * C.ClimbSpeed
-	self.correction += normal * math.clamp((C.ClimbStandOff - hit.Distance) * 12, -20, 20)
 end
 
 function Controller:stepMantle(dt: number)
@@ -637,8 +584,6 @@ function Controller:step(frameTime: number)
 
 	if self.state == "Mantle" then
 		self:stepMantle(dt)
-	elseif self.state == "Climb" then
-		self:stepClimb(dt, wish, look, forward, wantsJump)
 	else
 		local height, normal = self:senseGround(dt)
 		if height then
@@ -649,7 +594,7 @@ function Controller:step(frameTime: number)
 				end
 				self:hurt(Motion.fallDamage(impact))
 			end
-			if self.state ~= "Dead" and not (forward > 0.3 and self:tryClimb(look)) then
+			if self.state ~= "Dead" then
 				self:stepGround(dt, wish, height, normal, wantsJump)
 			end
 		elseif self.state == "WallRun" then

@@ -6,8 +6,8 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(script.Parent.Config)
 
 local WHITE = Color3.new(1, 1, 1)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook   E/Q reel   HOLD RMB picks"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook   R1/L1 reel   HOLD L2 picks"
+local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook   E/Q reel"
+local PAD_HINTS = "A jump   B slide   HOLD R2 hook   R1/L1 reel"
 
 local function make(class: string, props, parent: Instance?)
 	local instance = Instance.new(class)

@@ -15,7 +15,6 @@ local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 
 local BASE_FOV = 78
-local GATE_DEPTH = 1680
 
 local player = Players.LocalPlayer
 local actions = Inputs.create()
@@ -115,7 +114,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		end
 	end
 	local height = controller.root.Position.Y
-	local depth = math.clamp(-height / GATE_DEPTH, 0, 1)
+	local depth = math.clamp(-height / Chapters.gateDepth, 0, 1)
 	sound.update(dt, Chapters.indexAt(height), depth, moving)
 	nextDistantNoise -= dt
 	if nextDistantNoise <= 0 then

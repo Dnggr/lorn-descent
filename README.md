@@ -1,11 +1,20 @@
 # Lorn Descent
 
 A first-person Roblox game about descending through an endless, dead megastructure in search of a utopia.
-Sprint, wall-run, climb with picks and swing on a physics grapple.
+Sprint, slide, wall-run and swing on a physics grapple.
 
-**Status:** layer one, "The Drop", playable from the sunset roof to the sealed gate.
+**Status:** four chapters, playable from the sunset roof to the sealed gate.
 
-**Chapters:** I Last Light, II The Rust Veins, III Lantern Rows, IV The Still.
+Each chapter is its own place, and a slide at the bottom leads to the next:
+
+| Chapter | Place | Built by |
+| --- | --- | --- |
+| I Last Light | Sunset roof and shaft | `Build/Shaft.luau` |
+| II The Rust Veins | A hanging column in red haze | `Build/Veins.luau` |
+| III Lantern Rows | A canyon of stacked houses | `Build/Lanterns.luau` |
+| IV The Still | Pillars and giants in blue fog | `Build/Still.luau` |
+
+The jumps, swings and difficulty of chapters II to IV are data in `Build/Routes.luau`.
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
 | Move | Keyboard / mouse | Gamepad |
@@ -15,7 +24,6 @@ Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 | Slide, crouch | C or Ctrl | B |
 | Grapple (hold) | Left mouse | R2 |
 | Reel in / out | E / Q | R1 / L1 |
-| Climbing picks (hold) | Right mouse | L2 |
 | Listen to a terminal | F | X |
 
 Hook a **wire** and you roll downhill along it. Builders can be hooked too, until they lose patience.
@@ -28,8 +36,9 @@ Touch has on-screen buttons.
 3. Rebuild the map with `require(game.ServerStorage.Build.LayerOne)()`. `Build.TestArea` is the grey movement test room.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
-Progress is saved per player in the `Progress_v1` data store under `User_<id>`.
+Progress is saved per player in the `Progress_v2` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
+`tools/bot.luau` plays every hop of chapters II to IV and reports the ones it can't land; its header says how to run it.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.
 
 Design and plans are in `docs/superpowers`.

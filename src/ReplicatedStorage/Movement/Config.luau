@@ -31,6 +31,7 @@ return {
 	SlideBoostCooldown = 1.2,
 	SlideFriction = 11,
 	SlideMaxSpeed = 75,
+	SlideSlopeY = 0.94, -- floors tilted more than this pull a crouching player into a slide
 
 	-- Wall-run
 	WallRunMinSpeed = 14,
@@ -43,18 +44,9 @@ return {
 	WallJumpOut = 26,
 	WallJumpUp = 38,
 
-	-- Climbing picks
-	ClimbReach = 3.4,
-	ClimbStandOff = 1.6,
-	ClimbSpeed = 12,
-	ClimbLeapCost = 18,
-	ClimbLeapSpeed = 40,
-
 	MaxStamina = 100,
-	StaminaHang = 5,
 	StaminaRope = 5, -- hanging on the rope; at zero your grip slips
 	StaminaReel = 11, -- reeling in
-	StaminaClimb = 13,
 	StaminaRegen = 45,
 
 	-- Mantle

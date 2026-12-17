@@ -97,7 +97,7 @@ function Motion.fallDamage(impactSpeed: number): number
 	return math.clamp((impactSpeed - C.SafeImpact) / (C.FatalImpact - C.SafeImpact), 0, 1) * 100
 end
 
-local STAMINA_RATE = { Climb = -C.StaminaClimb, Hang = -C.StaminaHang, Rope = -C.StaminaRope, Reel = -C.StaminaReel, Rest = C.StaminaRegen, Air = 0 }
+local STAMINA_RATE = { Rope = -C.StaminaRope, Reel = -C.StaminaReel, Rest = C.StaminaRegen, Air = 0 }
 
 function Motion.stamina(value: number, mode: string, dt: number): number
 	return math.clamp(value + STAMINA_RATE[mode] * dt, 0, C.MaxStamina)

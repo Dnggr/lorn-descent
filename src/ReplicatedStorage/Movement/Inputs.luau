@@ -9,7 +9,6 @@ local ACTIONS = {
 	{ name = "Sprint", keys = { K.LeftShift, K.ButtonL3 } },
 	{ name = "Slide", keys = { K.C, K.LeftControl, K.ButtonB }, touch = "SLIDE", at = UDim2.new(1, -190, 1, -70) },
 	{ name = "Grapple", keys = { K.MouseLeftButton, K.ButtonR2 }, touch = "HOOK", at = UDim2.new(1, -60, 1, -190) },
-	{ name = "Climb", keys = { K.MouseRightButton, K.ButtonL2 }, touch = "PICKS", at = UDim2.new(1, -150, 1, -150) },
 	{ name = "ReelIn", keys = { K.E, K.ButtonR1 }, touch = "IN", at = UDim2.new(1, -60, 1, -280) },
 	{ name = "ReelOut", keys = { K.Q, K.ButtonL1 }, touch = "OUT", at = UDim2.new(1, -140, 1, -240) },
 }
