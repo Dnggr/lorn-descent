@@ -1,0 +1,620 @@
+-- First-person movement state machine. Client only: the player owns their character's physics.
+-- States: Ground, Air, Slide, WallRun, Climb, Mantle, Dead. The rope works alongside Ground and Air.
+local UserInputService = game:GetService("UserInputService")
+
+local C = require(script.Parent.Config)
+local Motion = require(script.Parent.Motion)
+
+local UP = Vector3.yAxis
+local CROUCH_SPEED = 8
+
+local Controller = {}
+Controller.__index = Controller
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function unit(v: Vector3): Vector3
+	return if v.Magnitude > 1e-3 then v.Unit else Vector3.zero
+end
+
+function Controller.new(character: Model, actions)
+	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	params.RespectCanCollide = true
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Exclude
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+
+	local self = setmetatable({
+		character = character,
+		root = root,
+		humanoid = humanoid,
+		actions = actions,
+		params = params,
+		overlap = overlap,
+		connections = {},
+		time = 0,
+		state = "Air",
+		velocity = Vector3.zero,
+		correction = Vector3.zero, -- position fixes added on top of momentum
+		stamina = C.MaxStamina,
+		health = 100,
+		hover = C.HoverHeight,
+		groundNormal = UP,
+		lastGroundedAt = -10,
+		jumpPressedAt = -10,
+		noGroundUntil = 0,
+		noWallUntil = 0,
+		lastWallNormal = Vector3.zero,
+		lastBoostAt = -10,
+		lastHurtAt = -10,
+		rope = nil,
+		onDeath = nil,
+		onLand = nil,
+	}, Controller)
+
+	-- The Humanoid only supplies input direction and health; it must not move the body.
+	for _, state in Enum.HumanoidStateType:GetEnumItems() do
+		if state ~= Enum.HumanoidStateType.Physics and state ~= Enum.HumanoidStateType.None
+			and state ~= Enum.HumanoidStateType.Dead then
+			humanoid:SetStateEnabled(state, false)
+		end
+	end
+	humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+	humanoid.AutoRotate = false
+
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "MoveAttachment"
+	attachment.Parent = root
+
+	local align = Instance.new("AlignOrientation")
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = attachment
+	align.MaxTorque = math.huge
+	align.Responsiveness = 200
+	align.Parent = root
+	self.align = align
+
+	-- Cancels engine gravity; Motion applies its own.
+	local lift = Instance.new("VectorForce")
+	lift.Attachment0 = attachment
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.ApplyAtCenterOfMass = true
+	lift.Parent = root
+	self.lift = lift
+
+	local body = Instance.new("Part")
+	body.Name = "BodyCollider"
+	body.Shape = Enum.PartType.Cylinder
+	body.Transparency = 1
+	body.Massless = true
+	body.CanQuery = false
+	body.CanTouch = false
+	body.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0, 100, 1)
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = body
+	weld.Parent = body
+	body.Parent = character
+	self.body = body
+	self.weld = weld
+	self:setPosture(false)
+
+	table.insert(self.connections, actions.Jump.Pressed:Connect(function()
+		self.jumpPressedAt = self.time
+	end))
+	table.insert(self.connections, UserInputService.JumpRequest:Connect(function()
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			self.jumpPressedAt = self.time
+		end
+	end))
+	table.insert(self.connections, actions.Grapple.Pressed:Connect(function()
+		self:fireGrapple()
+	end))
+	table.insert(self.connections, actions.Grapple.Released:Connect(function()
+		self:releaseGrapple()
+	end))
+	return self
+end
+
+function Controller:destroy()
+	for _, connection in self.connections do
+		connection:Disconnect()
+	end
+	self:releaseGrapple()
+end
+
+function Controller:held(name: string): boolean
+	return self.actions[name]:GetState() == true
+end
+
+function Controller:setPosture(low: boolean)
+	if self.low == low then
+		return
+	end
+	self.low = low
+	local bottom, top = -1.7, 2.3
+	if low then
+		bottom, top = -1, 0.9
+	end
+	self.hover = if low then C.SlideHoverHeight else C.HoverHeight
+	self.body.Size = Vector3.new(top - bottom, 2.2, 2.2)
+	self.weld.C0 = CFrame.new(0, (top + bottom) / 2, 0) * CFrame.Angles(0, 0, math.rad(90))
+end
+
+function Controller:canStand(): boolean
+	return workspace:Spherecast(self.root.Position, 0.9, UP * 2.8, self.params) == nil
+end
+
+function Controller:teleport(position: Vector3)
+	self:releaseGrapple()
+	self:setPosture(false)
+	self.body.CanCollide = true
+	self.character:PivotTo(CFrame.new(position) * self.root.CFrame.Rotation)
+	self.velocity = Vector3.zero
+	self.correction = Vector3.zero
+	self.root.AssemblyLinearVelocity = Vector3.zero
+	self.health = 100
+	self.stamina = C.MaxStamina
+	self.state = "Air"
+end
+
+function Controller:hurt(amount: number)
+	if amount <= 0 or self.state == "Dead" then
+		return
+	end
+	self.health -= amount
+	self.lastHurtAt = self.time
+	if self.health <= 0 then
+		self.health = 0
+		self:releaseGrapple()
+		self.state = "Dead"
+		if self.onDeath then
+			task.spawn(self.onDeath)
+		end
+	end
+end
+
+-- Grapple ---------------------------------------------------------------------------------------
+
+-- What the hook would hit right now. Falls back to a fat cast so near misses still count.
+function Controller:aim(): RaycastResult?
+	local camera = workspace.CurrentCamera
+	local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector * C.GrappleRange
+	local hit = workspace:Raycast(origin, direction, self.params)
+		or workspace:Spherecast(origin + camera.CFrame.LookVector * 4, 2.5, direction, self.params)
+	if hit and hit.Instance:GetAttribute("NoGrapple") then
+		return nil
+	end
+	return hit
+end
+
+function Controller:fireGrapple()
+	if self.state == "Dead" or self.state == "Mantle" or self.rope then
+		return
+	end
+	local hit = self:aim()
+	if not hit then
+		return
+	end
+	local hook = Instance.new("Part")
+	hook.Name = "GrappleHook"
+	hook.Size = Vector3.new(0.5, 0.5, 0.5)
+	hook.Color = Color3.new(0.9, 0.9, 0.9)
+	hook.Material = Enum.Material.Metal
+	hook.Anchored = true
+	hook.CanCollide = false
+	hook.CanQuery = false
+	hook.CanTouch = false
+	hook.Position = self.root.Position
+
+	local from = Instance.new("Attachment")
+	from.Position = Vector3.new(0.9, 0.2, -0.8)
+	from.Parent = self.root
+	local to = Instance.new("Attachment")
+	to.Parent = hook
+	local line = Instance.new("Beam")
+	line.Attachment0 = from
+	line.Attachment1 = to
+	line.Width0 = 0.1
+	line.Width1 = 0.1
+	line.FaceCamera = true
+	line.LightInfluence = 0
+	line.Color = ColorSequence.new(Color3.new(0.85, 0.88, 0.9))
+	line.Parent = hook
+	hook.Parent = workspace
+
+	self.rope = {
+		part = hit.Instance,
+		localPoint = hit.Instance.CFrame:PointToObjectSpace(hit.Position),
+		hook = hook,
+		from = from,
+		firedAt = self.time,
+		travel = (hit.Position - self.root.Position).Magnitude / C.HookSpeed,
+		length = nil, -- set when the hook lands
+		taut = false,
+	}
+end
+
+function Controller:releaseGrapple()
+	local rope = self.rope
+	if not rope then
+		return
+	end
+	self.rope = nil
+	rope.hook:Destroy()
+	rope.from:Destroy()
+end
+
+-- Moves the hook, then limits velocity to the rope.
+function Controller:updateRope(dt: number)
+	local rope = self.rope
+	if not rope then
+		return
+	end
+	if not rope.part:IsDescendantOf(workspace) then
+		self:releaseGrapple()
+		return
+	end
+	local anchor = rope.part.CFrame:PointToWorldSpace(rope.localPoint)
+	if not rope.length then
+		local alpha = if rope.travel > 0 then (self.time - rope.firedAt) / rope.travel else 1
+		if alpha < 1 then
+			rope.hook.Position = self.root.Position:Lerp(anchor, alpha)
+			return
+		end
+		rope.length = math.clamp((self.root.Position - anchor).Magnitude, C.MinRope, C.MaxRope)
+	end
+	rope.hook.Position = anchor
+
+	local reel = 0
+	if self:held("ReelIn") then
+		reel = C.ReelInSpeed
+	elseif self:held("ReelOut") then
+		reel = -C.ReelOutSpeed
+	end
+	local v, length, correction, taut =
+		Motion.rope(self.root.Position, self.velocity, anchor, rope.length, reel, dt)
+	rope.length = length
+	rope.taut = taut
+	self.velocity = v
+	self.correction += correction
+	if self.state ~= "Air" and v.Y > 5 then
+		self.state = "Air"
+		self.noGroundUntil = self.time + 0.1
+	end
+end
+
+-- Sensing ---------------------------------------------------------------------------------------
+
+function Controller:senseGround(dt: number)
+	if self.time < self.noGroundUntil then
+		return nil
+	end
+	local origin = self.root.Position
+	local onGround = self.state == "Ground" or self.state == "Slide"
+	local reach = self.hover + (if onGround then C.GroundSnap else math.max(0, -self.velocity.Y * dt) + 0.1)
+	local hit = workspace:Spherecast(origin, 0.9, UP * -reach, self.params)
+	if not hit then
+		return nil
+	end
+	local height = origin.Y - hit.Position.Y
+	if height > reach then
+		return nil
+	end
+	local probe = workspace:Raycast(hit.Position + UP * 0.5, UP * -1, self.params)
+	local normal = if probe then probe.Normal else hit.Normal
+	if normal.Y < C.MaxSlopeY then
+		return nil
+	end
+	return height, normal
+end
+
+function Controller:wallAt(direction: Vector3, reach: number): RaycastResult?
+	local hit = workspace:Raycast(self.root.Position, direction * reach, self.params)
+	if hit and math.abs(hit.Normal.Y) < 0.35 then
+		return hit
+	end
+	return nil
+end
+
+function Controller:tryMantle(look: Vector3, forward: number): boolean
+	if forward < 0.3 or self.rope or self.velocity.Y > 25 then
+		return false
+	end
+	local origin = self.root.Position
+	if not workspace:Raycast(origin - UP * 0.5, look * C.MantleReach, self.params) then
+		return false
+	end
+	for _, reach in { C.MantleReach * 0.6, C.MantleReach } do
+		local top = origin + look * reach + UP * (C.MantleMaxHeight + 0.2)
+		local ledge = workspace:Raycast(top, UP * -(C.MantleMaxHeight + 1.2), self.params)
+		if ledge and ledge.Normal.Y > C.MaxSlopeY then
+			local target = ledge.Position + look * 0.8 + UP * C.HoverHeight
+			local climb = target.Y - origin.Y
+			local pathClear = not workspace:Raycast(origin, UP * math.max(climb, 0.1), self.params)
+			local room = #workspace:GetPartBoundsInBox(
+				CFrame.new(target + UP * 0.1), Vector3.new(1.8, 4.4, 1.8), self.overlap) == 0
+			if pathClear and room then
+				self.state = "Mantle"
+				self.body.CanCollide = false
+				self.mantle = {
+					from = origin,
+					to = target,
+					startedAt = self.time,
+					exit = look * math.max(flat(self.velocity).Magnitude, 12),
+				}
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- States ----------------------------------------------------------------------------------------
+
+function Controller:jump(velocity: Vector3)
+	self.velocity = velocity
+	self.jumpPressedAt = -10
+	self.lastGroundedAt = -10
+	self.noGroundUntil = self.time + 0.15
+	self.state = "Air"
+end
+
+function Controller:stepGround(dt: number, wish: Vector3, height: number, normal: Vector3, wantsJump: boolean)
+	local low = self:held("Slide") or (self.low and not self:canStand())
+	self:setPosture(low)
+	self.state = if low then "Slide" else "Ground"
+	self.lastGroundedAt = self.time
+	self.groundNormal = normal
+	self.lastWallNormal = Vector3.zero
+	self.stamina = Motion.stamina(self.stamina, "Rest", dt)
+
+	local h = flat(self.velocity)
+	if low and h.Magnitude > C.SlideEndSpeed then
+		if h.Magnitude > C.SlideMinSpeed and not self.sliding then
+			self.sliding = true
+			if self.time - self.lastBoostAt > C.SlideBoostCooldown then
+				self.lastBoostAt = self.time
+				h += h.Unit * C.SlideBoost
+			end
+		end
+		local speed = h.Magnitude
+		h += wish * 18 * dt
+		h = h.Unit * speed
+		h = Motion.slide(h, normal, dt)
+	else
+		self.sliding = false
+		local top = if low then CROUCH_SPEED elseif self:wantsSprint(wish) then C.SprintSpeed else C.WalkSpeed
+		h = Motion.ground(h, wish, top * math.min(wish.Magnitude, 1), dt)
+	end
+
+	local slopeY = -(normal.X * h.X + normal.Z * h.Z) / normal.Y
+	if wantsJump and (not low or self:canStand()) then
+		self:setPosture(false)
+		self.sliding = false
+		self:jump(h + UP * (math.max(slopeY, 0) + C.JumpSpeed))
+		return
+	end
+	self.velocity = h + UP * slopeY
+	self.correction += UP * math.clamp((self.hover - height) * 18, -25, 40)
+end
+
+function Controller:wantsSprint(wish: Vector3): boolean
+	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		return self:held("Sprint")
+	end
+	return self:held("Sprint") or wish.Magnitude > 0.9
+end
+
+function Controller:stepAir(dt: number, wish: Vector3, look: Vector3, forward: number, wantsJump: boolean)
+	self.sliding = false
+	if self.low and self:canStand() then
+		self:setPosture(false)
+	end
+	if wantsJump then
+		if self.rope and self.rope.length then
+			local v = self.velocity
+			self:releaseGrapple()
+			self:jump(v + UP * C.GrappleJumpBoost)
+			return
+		elseif self.time - self.lastGroundedAt < C.CoyoteTime then
+			self:jump(flat(self.velocity) + UP * C.JumpSpeed)
+			return
+		end
+	end
+	if self:tryMantle(look, forward) or self:tryClimb(look) or self:tryWallRun(wish) then
+		return
+	end
+	self.velocity = Motion.air(self.velocity, wish, dt)
+end
+
+function Controller:tryWallRun(wish: Vector3): boolean
+	if self.rope or self.time < self.noWallUntil then
+		return false
+	end
+	local h = flat(self.velocity)
+	if h.Magnitude < C.WallRunMinSpeed or wish:Dot(h.Unit) < 0.3 then
+		return false
+	end
+	local side = h.Unit:Cross(UP)
+	for _, direction in { side, -side } do
+		local hit = self:wallAt(direction, C.WallReach)
+		if hit and hit.Normal:Dot(self.lastWallNormal) < 0.9 and not hit.Instance:GetAttribute("NoWallRun") then
+			self.state = "WallRun"
+			self.wallNormal = hit.Normal
+			self.lastWallNormal = hit.Normal
+			self.wallUntil = self.time + C.WallRunTime
+			self.velocity = Vector3.new(h.X, math.max(self.velocity.Y * 0.3, -8), h.Z)
+			return true
+		end
+	end
+	return false
+end
+
+function Controller:stepWallRun(dt: number, wish: Vector3, look: Vector3, forward: number, wantsJump: boolean)
+	local hit = self:wallAt(-self.wallNormal, C.WallReach * 1.4)
+	local h = flat(self.velocity)
+	if wantsJump then
+		self.noWallUntil = self.time + C.WallRunCooldown
+		self:jump(Motion.wallJump(self.velocity, self.wallNormal))
+		return
+	end
+	if not hit or self.time > self.wallUntil or self.rope or h.Magnitude < 5 or wish:Dot(unit(h)) < 0.1 then
+		self.noWallUntil = self.time + C.WallRunCooldown
+		self.state = "Air"
+		return
+	end
+	if self:tryMantle(look, forward) or self:tryClimb(look) then
+		return
+	end
+	self.wallNormal = hit.Normal
+	self.lastWallNormal = hit.Normal
+	self.velocity = Motion.wallRun(self.velocity, hit.Normal, dt)
+	self.correction += hit.Normal * math.clamp((1.5 - hit.Distance) * 10, -15, 15)
+end
+
+function Controller:tryClimb(look: Vector3): boolean
+	if not self:held("Climb") or self.time < self.noWallUntil then
+		return false
+	end
+	local hit = self:wallAt(look, C.ClimbReach)
+	if not hit or hit.Instance:GetAttribute("NoClimb") then
+		return false
+	end
+	-- Catching a wall at speed costs stamina; without enough, the picks slip.
+	local cost = math.max(0, -self.velocity.Y - 40) * 0.4
+	if self.stamina <= cost + 1 then
+		return false
+	end
+	self.stamina -= cost
+	self:releaseGrapple()
+	self.state = "Climb"
+	self.wallNormal = hit.Normal
+	self.velocity = Vector3.zero
+	return true
+end
+
+function Controller:stepClimb(dt: number, wish: Vector3, look: Vector3, forward: number, wantsJump: boolean)
+	local hit = self:wallAt(-self.wallNormal, C.ClimbReach * 1.2)
+	if not self:held("Climb") or not hit or self.stamina <= 0 or hit.Instance:GetAttribute("NoClimb") then
+		self.noWallUntil = self.time + 0.1
+		self.state = "Air"
+		return
+	end
+	local normal = hit.Normal
+	self.wallNormal = normal
+	if wantsJump and self.stamina > C.ClimbLeapCost then
+		self.stamina -= C.ClimbLeapCost
+		self.noWallUntil = self.time + 0.3
+		local away = look:Dot(normal) > 0.2
+		self:jump(if away then look * 32 + UP * 34 else normal * 4 + UP * C.ClimbLeapSpeed)
+		return
+	end
+	if self:tryMantle(-unit(flat(normal)), forward) then
+		return
+	end
+	local up = (UP - normal * normal.Y).Unit
+	local right = look:Cross(UP)
+	local side = right - normal * right:Dot(normal)
+	local move = up * forward + side * wish:Dot(right)
+	self.stamina = Motion.stamina(self.stamina, if move.Magnitude > 0.1 then "Climb" else "Hang", dt)
+	self.velocity = move * C.ClimbSpeed
+	self.correction += normal * math.clamp((C.ClimbStandOff - hit.Distance) * 12, -20, 20)
+end
+
+function Controller:stepMantle(dt: number)
+	local m = self.mantle
+	local alpha = math.min((self.time - m.startedAt) / C.MantleTime, 1)
+	if alpha >= 1 then
+		self.body.CanCollide = true
+		self.state = "Ground"
+		self.velocity = m.exit
+		return
+	end
+	-- Up first, then over the edge.
+	local rise = math.min(alpha / 0.65, 1)
+	local over = math.clamp((alpha - 0.45) / 0.55, 0, 1)
+	local goal = Vector3.new(
+		m.from.X + (m.to.X - m.from.X) * over,
+		m.from.Y + (m.to.Y - m.from.Y) * rise,
+		m.from.Z + (m.to.Z - m.from.Z) * over
+	)
+	local step = (goal - self.root.Position) / dt
+	self.velocity = if step.Magnitude > 120 then step.Unit * 120 else step
+end
+
+-- Frame -----------------------------------------------------------------------------------------
+
+function Controller:step(frameTime: number)
+	local dt = math.clamp(frameTime, 1 / 1000, C.MaxStep)
+	self.time += dt
+	local root = self.root
+	if not root:IsDescendantOf(workspace) then
+		return
+	end
+	self.lift.Force = UP * root.AssemblyMass * workspace.Gravity
+
+	-- If the engine changed our velocity, we hit something: accept the result.
+	local actual = root.AssemblyLinearVelocity - self.correction
+	if (actual - self.velocity).Magnitude > 1 then
+		self.velocity = actual
+	end
+	self.correction = Vector3.zero
+
+	if self.state == "Dead" then
+		self.velocity = Vector3.new(0, self.velocity.Y * 0.9, 0)
+		root.AssemblyLinearVelocity = self.velocity
+		return
+	end
+
+	local camera = workspace.CurrentCamera
+	local look = unit(flat(camera.CFrame.LookVector))
+	if look == Vector3.zero then
+		look = unit(flat(camera.CFrame.UpVector))
+	end
+	self.align.CFrame = CFrame.lookAlong(Vector3.zero, look)
+	local wish = flat(self.humanoid.MoveDirection)
+	local forward = wish:Dot(look)
+	local wantsJump = self.time - self.jumpPressedAt < C.JumpBuffer
+
+	if self.state == "Mantle" then
+		self:stepMantle(dt)
+	elseif self.state == "Climb" then
+		self:stepClimb(dt, wish, look, forward, wantsJump)
+	else
+		local height, normal = self:senseGround(dt)
+		if height then
+			if self.state == "Air" or self.state == "WallRun" then
+				local impact = -self.velocity.Y
+				if self.onLand then
+					self.onLand(impact)
+				end
+				self:hurt(Motion.fallDamage(impact))
+			end
+			if self.state ~= "Dead" and not self:tryClimb(look) then
+				self:stepGround(dt, wish, height, normal, wantsJump)
+			end
+		elseif self.state == "WallRun" then
+			self:stepWallRun(dt, wish, look, forward, wantsJump)
+		else
+			self.state = "Air"
+			self:stepAir(dt, wish, look, forward, wantsJump)
+		end
+		self:updateRope(dt)
+	end
+
+	if self.time - self.lastHurtAt > C.HealthRegenDelay then
+		self.health = math.min(self.health + C.HealthRegen * dt, 100)
+	end
+	root.AssemblyLinearVelocity = self.velocity + self.correction
+end
+
+return Controller

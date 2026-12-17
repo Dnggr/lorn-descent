@@ -1,0 +1,136 @@
+-- Tests for ReplicatedStorage.Movement.Motion.
+return function(t)
+	local Movement = game:GetService("ReplicatedStorage").Movement
+	local Motion = require(Movement.Motion)
+	local C = require(Movement.Config)
+	local expect = t.expect
+	local DT = 1 / 60
+	local FWD = Vector3.new(0, 0, -1)
+
+	t.test("ground: reaches but does not exceed the wished speed", function()
+		local v = Vector3.zero
+		for _ = 1, 60 do
+			v = Motion.ground(v, FWD, 18, DT)
+		end
+		expect.near(v.Magnitude, 18, 1e-3)
+	end)
+
+	t.test("ground: stops completely with no input", function()
+		local v = FWD * 18
+		for _ = 1, 60 do
+			v = Motion.ground(v, Vector3.zero, 18, DT)
+		end
+		expect.near(v.Magnitude, 0, 1e-3)
+	end)
+
+	t.test("ground: extra momentum bleeds off slowly", function()
+		local v = Motion.ground(FWD * 60, FWD, 32, DT)
+		expect.near(v.Magnitude, 60 - C.OverspeedDecel * DT, 1e-3)
+	end)
+
+	t.test("air: steering never adds speed above current momentum", function()
+		local v = Vector3.new(60, -5, 0)
+		for _ = 1, 30 do
+			v = Motion.air(v, FWD, DT)
+		end
+		expect.truthy(Vector3.new(v.X, 0, v.Z).Magnitude <= 60 + 1e-3)
+		expect.truthy(v.Z < -5)
+	end)
+
+	t.test("air: gravity pulls down and stops at terminal speed", function()
+		local v = Vector3.zero
+		v = Motion.air(v, Vector3.zero, DT)
+		expect.near(v.Y, -C.Gravity * DT, 1e-3)
+		for _ = 1, 600 do
+			v = Motion.air(v, Vector3.zero, DT)
+		end
+		expect.near(v.Y, -C.TerminalSpeed, 1e-3)
+	end)
+
+	t.test("slide: slows on flat ground and speeds up downhill", function()
+		local flat = Motion.slide(FWD * 30, Vector3.yAxis, DT)
+		expect.truthy(flat.Magnitude < 30)
+		local downhill = Vector3.new(0, 1, -0.6).Unit
+		local fast = Motion.slide(FWD * 30, downhill, DT)
+		expect.truthy(fast.Magnitude > 30)
+	end)
+
+	t.test("rope: slack rope changes nothing", function()
+		local v, length, correction, taut = Motion.rope(Vector3.new(0, -10, 0), FWD * 20, Vector3.zero, 30, 0, DT)
+		expect.falsy(taut)
+		expect.equal(v, FWD * 20)
+		expect.equal(length, 30)
+		expect.equal(correction, Vector3.zero)
+	end)
+
+	t.test("rope: taut rope removes only outward speed", function()
+		local v, _, _, taut = Motion.rope(Vector3.new(0, -30, 0), Vector3.new(20, -50, 0), Vector3.zero, 30, 0, DT)
+		expect.truthy(taut)
+		expect.near(v.X, 20, 1e-3)
+		expect.near(v.Y, 0, 1e-3)
+	end)
+
+	t.test("rope: reeling in pulls toward the anchor and shortens", function()
+		local v, length = Motion.rope(Vector3.new(0, -30, 0), Vector3.zero, Vector3.zero, 30, C.ReelInSpeed, DT)
+		expect.near(v.Y, C.ReelInSpeed, 1e-3)
+		expect.near(length, 30 - C.ReelInSpeed * DT, 1e-3)
+	end)
+
+	t.test("rope: length stays inside its limits", function()
+		local _, short = Motion.rope(Vector3.new(0, -5, 0), Vector3.zero, Vector3.zero, C.MinRope, 1000, DT)
+		expect.equal(short, C.MinRope)
+		local _, long = Motion.rope(Vector3.new(0, -5, 0), Vector3.zero, Vector3.zero, C.MaxRope, -1000, DT)
+		expect.equal(long, C.MaxRope)
+	end)
+
+	t.test("rope: a player exactly at the anchor is safe", function()
+		local v = Motion.rope(Vector3.zero, FWD, Vector3.zero, 5, 0, DT)
+		expect.equal(v, FWD)
+	end)
+
+	t.test("rope: a free swing never leaves its radius or gains energy", function()
+		local pos, v, length = Vector3.new(40, 0, 0), Vector3.zero, 40
+		local correction
+		for _ = 1, 600 do
+			v = Motion.air(v, Vector3.zero, DT)
+			v, length, correction = Motion.rope(pos, v, Vector3.zero, length, 0, DT)
+			pos += (v + correction) * DT
+			expect.truthy(pos.Magnitude < 42)
+			expect.truthy(v.Magnitude ^ 2 / 2 + C.Gravity * pos.Y < C.Gravity * 2)
+		end
+	end)
+
+	t.test("wallRun: moves along the wall, never into it", function()
+		local v = Motion.wallRun(Vector3.new(10, 5, -20), Vector3.new(-1, 0, 0), DT)
+		expect.near(v.X, 0, 1e-3)
+		expect.truthy(v.Z < 0)
+		expect.near(math.abs(v.Z), C.WallRunSpeed, 1e-3)
+	end)
+
+	t.test("wallRun: keeps momentum faster than the base speed", function()
+		local v = Motion.wallRun(Vector3.new(0, 0, -55), Vector3.new(-1, 0, 0), DT)
+		expect.near(v.Z, -55, 1e-3)
+	end)
+
+	t.test("wallJump: pushes away and up, keeping forward speed", function()
+		local v = Motion.wallJump(FWD * 30, Vector3.new(-1, 0, 0))
+		expect.near(v.X, -C.WallJumpOut, 1e-3)
+		expect.near(v.Y, C.WallJumpUp, 1e-3)
+		expect.near(v.Z, -30, 1e-3)
+	end)
+
+	t.test("fallDamage: safe, hurt and fatal falls", function()
+		expect.equal(Motion.fallDamage(C.SafeImpact), 0)
+		expect.equal(Motion.fallDamage(C.FatalImpact), 100)
+		expect.equal(Motion.fallDamage(C.FatalImpact + 50), 100)
+		expect.near(Motion.fallDamage((C.SafeImpact + C.FatalImpact) / 2), 50, 1e-3)
+	end)
+
+	t.test("stamina: drains, regenerates and stays in range", function()
+		expect.near(Motion.stamina(50, "Climb", 1), 50 - C.StaminaClimb, 1e-3)
+		expect.near(Motion.stamina(50, "Hang", 1), 50 - C.StaminaHang, 1e-3)
+		expect.equal(Motion.stamina(1, "Climb", 10), 0)
+		expect.equal(Motion.stamina(99, "Rest", 10), C.MaxStamina)
+		expect.equal(Motion.stamina(50, "Air", 1), 50)
+	end)
+end

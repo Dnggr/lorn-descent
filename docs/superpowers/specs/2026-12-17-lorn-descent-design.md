@@ -1,0 +1,41 @@
+# Lorn Descent: design
+
+Approved 2026-12-17.
+
+## Intent
+Players descend through an endless, dead megastructure looking for a utopia. The feeling is
+tiny, lost and drawn downward. Moving through the space is the game; combat is not.
+Inspirations: BLAME! (mood and scale), Lorn's Lure (climbing, following a signal, retro 3D),
+VHOLUME (momentum parkour, ghosts).
+
+## Goals
+- First person. Moves chain: sprint, wall-run, leap, grapple, swing, release, catch the wall with picks.
+- **Grapple:** aim at a surface in range, swing with real momentum, reel in and out, release to fling.
+- **Picks:** climb most concrete and metal, limited by stamina.
+- **Parkour:** sprint, slide, mantle, wall-run. Momentum is preserved.
+- **Falls:** hard falls hurt, very hard falls kill. Failure restarts quickly at the last terminal.
+- **The signal:** a flicker only the player sees, leading down. It replaces map markers.
+- **Three connected layers:** giant corridors and stairwells; a bottomless shaft with a scrap
+  settlement; a Builder construction zone. A sealed gate at the bottom hints at the utopia.
+- **Terminals:** tell the story, unlock the way down, act as checkpoints.
+- **Builders:** huge spider-like machines that ignore players unless attacked.
+- **Look:** retro 3D, low-resolution concrete and rusted steel, 10-15 reusable modular pieces,
+  black fog, harsh white light, no visible sky.
+- **Sound:** low hums, distant clanks, wind, echoing footsteps.
+- **Runs:** hidden shortcuts and a timed run per layer against your own best ghost.
+- Solo or with friends on one server. PC, mobile and controller.
+
+## Non-goals and anti-goals
+- No endless or random layers. No combat focus.
+- No names, characters or designs copied from the inspirations.
+- It fails if movement is not fun in an empty grey room.
+
+## Approaches
+- **Fixed descent or endless:** fixed, for atmosphere and a real ending.
+- **Custom controller or Roblox's Character Controller Library:** custom, client-run. The library's
+  custom abilities need a Studio beta, and this game needs full control of momentum. The cost is
+  no built-in anti-cheat, which is acceptable because nothing is competitive beyond personal ghosts.
+- **Map from code or built by hand:** from code, so the repo can rebuild the world.
+
+## Build order
+1. Movement test area  2. Models and textures  3. Three layers  4. Story, sound, ghost runs

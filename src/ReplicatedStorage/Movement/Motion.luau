@@ -1,0 +1,94 @@
+-- Pure movement maths: no instances, no state. Tested by ServerStorage.UnitTest.Cases.Motion_Test.
+local C = require(script.Parent.Config)
+
+local Motion = {}
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function moveToward(from: Vector3, to: Vector3, maxDelta: number): Vector3
+	local delta = to - from
+	if delta.Magnitude <= maxDelta then
+		return to
+	end
+	return from + delta.Unit * maxDelta
+end
+
+-- Horizontal velocity while running. Speed above wishSpeed bleeds off slowly.
+function Motion.ground(v: Vector3, wishDir: Vector3, wishSpeed: number, dt: number): Vector3
+	local h = flat(v)
+	if wishDir.Magnitude < 0.01 then
+		return moveToward(h, Vector3.zero, C.StopDecel * dt)
+	end
+	local speed = math.max(wishSpeed, h.Magnitude - C.OverspeedDecel * dt)
+	return moveToward(h, wishDir.Unit * speed, C.GroundAccel * dt)
+end
+
+-- Airborne velocity: steering changes direction but never adds speed beyond current momentum.
+function Motion.air(v: Vector3, wishDir: Vector3, dt: number): Vector3
+	local h = flat(v)
+	local limit = math.max(h.Magnitude, C.AirControlSpeed)
+	h += wishDir * C.AirAccel * dt
+	if h.Magnitude > limit then
+		h = h.Unit * limit
+	end
+	return Vector3.new(h.X, math.max(v.Y - C.Gravity * dt, -C.TerminalSpeed), h.Z)
+end
+
+-- Horizontal velocity while sliding: friction slows it, slopes feed it.
+function Motion.slide(v: Vector3, groundNormal: Vector3, dt: number): Vector3
+	local h = moveToward(flat(v), Vector3.zero, C.SlideFriction * dt)
+	h += flat(groundNormal) * groundNormal.Y * C.Gravity * dt
+	if h.Magnitude > C.SlideMaxSpeed then
+		h = h.Unit * math.max(C.SlideMaxSpeed, flat(v).Magnitude - C.SlideFriction * dt)
+	end
+	return h
+end
+
+-- Rope as a one-way distance limit. reelRate > 0 shortens it, < 0 lengthens it.
+-- Returns velocity, new length, a position correction that is not momentum, and whether it is taut.
+function Motion.rope(pos: Vector3, v: Vector3, anchor: Vector3, length: number, reelRate: number, dt: number)
+	local offset = pos - anchor
+	local dist = offset.Magnitude
+	if reelRate > 0 then
+		length = math.max(math.min(length, dist), C.MinRope) -- take up slack at once
+	end
+	local newLength = math.clamp(length - reelRate * dt, C.MinRope, C.MaxRope)
+	if dist < length or dist < 1e-3 then
+		return v, newLength, Vector3.zero, false
+	end
+	local dir = offset / dist
+	local radial = v:Dot(dir)
+	local allowed = math.min(radial, (newLength - length) / dt)
+	local correction = math.min((dist - length) * C.RopeStiffness, C.RopeMaxCorrection)
+	return v + dir * (allowed - radial), newLength, dir * -correction, true
+end
+
+-- Velocity along a wall, keeping momentum, with weakened gravity.
+function Motion.wallRun(v: Vector3, normal: Vector3, dt: number): Vector3
+	local along = flat(v - normal * v:Dot(normal))
+	if along.Magnitude > 1e-3 then
+		along = along.Unit * math.max(along.Magnitude, C.WallRunSpeed)
+	end
+	local y = math.min(v.Y, C.WallRunMaxRise) - C.Gravity * C.WallRunGravityScale * dt
+	return Vector3.new(along.X, y, along.Z)
+end
+
+function Motion.wallJump(v: Vector3, normal: Vector3): Vector3
+	local along = flat(v - normal * v:Dot(normal))
+	return along + flat(normal).Unit * C.WallJumpOut + Vector3.yAxis * C.WallJumpUp
+end
+
+-- 0 to 100, from the downward speed at landing.
+function Motion.fallDamage(impactSpeed: number): number
+	return math.clamp((impactSpeed - C.SafeImpact) / (C.FatalImpact - C.SafeImpact), 0, 1) * 100
+end
+
+local STAMINA_RATE = { Climb = -C.StaminaClimb, Hang = -C.StaminaHang, Rest = C.StaminaRegen, Air = 0 }
+
+function Motion.stamina(value: number, mode: string, dt: number): number
+	return math.clamp(value + STAMINA_RATE[mode] * dt, 0, C.MaxStamina)
+end
+
+return Motion
