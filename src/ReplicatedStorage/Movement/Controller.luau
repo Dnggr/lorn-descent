@@ -189,7 +189,9 @@ function Controller:aim(): RaycastResult?
 	local camera = workspace.CurrentCamera
 	local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector * C.GrappleRange
 	local hit = workspace:Raycast(origin, direction, self.params)
-		or workspace:Spherecast(origin + camera.CFrame.LookVector * 4, 2.5, direction, self.params)
+	if not hit or hit.Instance:GetAttribute("NoGrapple") then
+		hit = workspace:Spherecast(origin, C.AimAssist, direction, self.params)
+	end
 	if hit and hit.Instance:GetAttribute("NoGrapple") then
 		return nil
 	end
@@ -197,7 +199,7 @@ function Controller:aim(): RaycastResult?
 end
 
 function Controller:fireGrapple()
-	if self.state == "Dead" or self.state == "Mantle" or self.rope then
+	if self.state == "Dead" or self.state == "Mantle" or self.rope or self.stamina < 5 then
 		return
 	end
 	local hit = self:aim()
@@ -284,6 +286,12 @@ function Controller:updateRope(dt: number)
 		Motion.rope(self.root.Position, self.velocity, anchor, rope.length, reel, dt)
 	rope.length = length
 	rope.taut = taut
+	if taut and self.state == "Air" then
+		self.stamina = Motion.stamina(self.stamina, if reel > 0 then "Reel" else "Rope", dt)
+		if self.stamina <= 0 then
+			self:releaseGrapple()
+		end
+	end
 	self.velocity = v
 	self.correction += correction
 	if self.state ~= "Air" and v.Y > 5 then
@@ -609,6 +617,14 @@ function Controller:step(frameTime: number)
 			self:stepAir(dt, wish, look, forward, wantsJump)
 		end
 		self:updateRope(dt)
+	end
+
+	-- A fall nobody can survive ends early instead of dropping through the void for ten seconds.
+	local doomed = self.state == "Air" and self.velocity.Y < -C.FatalImpact
+	self.fallTime = if doomed then (self.fallTime or 0) + dt else 0
+	if self.fallTime > C.MaxFallTime then
+		self.fallTime = 0
+		self:hurt(1000)
 	end
 
 	if self.time - self.lastHurtAt > C.HealthRegenDelay then

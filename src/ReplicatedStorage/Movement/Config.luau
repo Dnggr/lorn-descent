@@ -5,8 +5,8 @@ return {
 	MaxStep = 1 / 20, -- longest simulated frame, so lag spikes can't launch the player
 
 	-- Ground
-	WalkSpeed = 18,
-	SprintSpeed = 32,
+	WalkSpeed = 15,
+	SprintSpeed = 30,
 	GroundAccel = 170,
 	StopDecel = 130,
 	OverspeedDecel = 14, -- how slowly extra momentum bleeds off while running
@@ -51,7 +51,9 @@ return {
 	ClimbLeapSpeed = 40,
 
 	MaxStamina = 100,
-	StaminaHang = 4,
+	StaminaHang = 5,
+	StaminaRope = 5, -- hanging on the rope; at zero your grip slips
+	StaminaReel = 11, -- reeling in
 	StaminaClimb = 13,
 	StaminaRegen = 45,
 
@@ -61,19 +63,21 @@ return {
 	MantleTime = 0.24,
 
 	-- Grapple
-	GrappleRange = 200,
+	GrappleRange = 110,
+	AimAssist = 1.2,
 	HookSpeed = 420,
-	ReelInSpeed = 34,
-	ReelOutSpeed = 48,
+	ReelInSpeed = 30,
+	ReelOutSpeed = 22,
 	MinRope = 5,
-	MaxRope = 240,
+	MaxRope = 110,
 	RopeStiffness = 14,
 	RopeMaxCorrection = 40,
 	GrappleJumpBoost = 22,
 
 	-- Falls (impact speed)
-	SafeImpact = 78,
-	FatalImpact = 150,
+	SafeImpact = 62,
+	FatalImpact = 115,
+	MaxFallTime = 2.6, -- seconds at fatal speed before the fall is called
 	HealthRegen = 12,
 	HealthRegenDelay = 4,
 }
