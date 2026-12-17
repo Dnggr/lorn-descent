@@ -1,4 +1,4 @@
--- Each chapter's task: things to switch on, the exit they open, the lift, and the remnants who explain it.
+-- Each hall's task (the Chapter attribute on map parts holds the hall's number): things to switch on, the exit they open, the lift, and the remnants who explain it.
 -- The map is moved locally, so every player has their own descent. The server only remembers what is done.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local World = ReplicatedStorage:WaitForChild("World")
 local Chapters = require(World:WaitForChild("Chapters"))
+local Halls = require(World:WaitForChild("Halls"))
 local Panel = require(World:WaitForChild("Panel"))
 local Tasks = require(World:WaitForChild("Tasks"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
@@ -48,13 +49,13 @@ local function rootPart(): BasePart?
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
-local shownChapter = 0
-local function showObjective(chapter: number)
-	shownChapter = chapter
-	local spec = Tasks[chapter]
-	local count = Tasks.count(done, chapter)
+local shownHall = 0
+local function showObjective(hall: number)
+	shownHall = hall
+	local spec = Tasks[hall]
+	local count = Tasks.count(done, hall)
 	title.Text = spec.title
-	title.TextColor3 = Chapters[chapter].colors.main:Lerp(Color3.new(1, 1, 1), 0.5)
+	title.TextColor3 = Chapters[Halls[hall].chapter].colors.main:Lerp(Color3.new(1, 1, 1), 0.5)
 	counter.Text = if count == spec.need then "done. go down." else `{spec.unit} {count} / {spec.need}`
 end
 
@@ -94,7 +95,7 @@ local function refreshAll()
 	for chapter in ipairs(Tasks) do
 		workspace:SetAttribute("Open" .. chapter, Tasks.complete(done, chapter))
 	end
-	showObjective(math.max(shownChapter, 1))
+	showObjective(math.max(shownHall, 1))
 end
 
 CollectionService:GetInstanceAddedSignal("TaskItem"):Connect(refreshItem)
@@ -198,7 +199,7 @@ end
 local spoken = {} -- who -> lines heard
 local function talk(who: string)
 	local remnant = Tasks.Remnants[who]
-	local lines = if Tasks.complete(done, remnant.chapter) then remnant.after else remnant.before
+	local lines = if Tasks.complete(done, remnant.hall) then remnant.after else remnant.before
 	local key = who .. #lines .. tostring(lines == remnant.after)
 	spoken[key] = (spoken[key] or 0) % #lines + 1
 	workspace:SetAttribute("TerminalPing", os.clock())
@@ -240,9 +241,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 	if not descentStarted and root.Position.Y < -20 then
 		descentStarted = os.clock()
 	end
-	local chapter = Chapters.indexAt(root.Position.Y)
-	if chapter ~= shownChapter then
-		showObjective(chapter)
+	local hall = Halls.at(layer, root.Position.Y)
+	if hall ~= shownHall then
+		showObjective(hall)
 	end
 	for _, model in CollectionService:GetTagged("Remnant") do
 		local head = model:FindFirstChild("Head") :: Model?

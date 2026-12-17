@@ -69,7 +69,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	lastPlayer = at
 	for i = math.min(target + 8, #path), target, -1 do
-		if (path[i].Value - at).Magnitude < ARRIVE then
+		if (path[i].Value - at).Magnitude < (path[i]:GetAttribute("Arrive") or ARRIVE) then
 			if i < #path then
 				target = i + 1
 				workspace:SetAttribute("SignalMoved", os.clock())

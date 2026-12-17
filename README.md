@@ -3,23 +3,20 @@
 A first-person Roblox game about descending through an endless, dead megastructure in search of a utopia.
 Sprint, slide, wall-run and swing on a physics grapple.
 
-**Status:** four chapters, playable from the sunset roof to the sealed gate.
+**Status:** four chapters of three halls each, 11 000 studs deep, playable from the sunset roof to the sealed gate.
 
-Each chapter is its own place, with a task that opens the way down:
+| Chapter | Halls | To switch on in each hall |
+| --- | --- | --- |
+| I Last Light | Freight Lift 7, The Arrivals, The Stacks | 3 fuses |
+| II The Rust Veins | The Column, The Gallery, The Second Heart | 3 valves |
+| III Lantern Rows | Lantern Rows, The Tenement, Low Street | 3 lamps |
+| IV The Still | The Nave, The Ossuary, The Yard | 3 beacons |
 
-| Chapter | Place | Task | Built by |
-| --- | --- | --- | --- |
-| I Last Light | Sunset roof and a freight lift shaft | Set 3 fuses, ride the lift | `Build/Shaft.luau` |
-| II The Rust Veins | The city's coolant pumps | Open 3 valves, drain the hatch | `Build/Veins.luau` |
-| III Lantern Rows | The last street with people on it | Light 3 lamps for the remnants | `Build/Lanterns.luau` |
-| IV The Still | The yard where dead machines hang | Wake 3 beacons, open the gate | `Build/Still.luau` |
+Between every two halls is a **warren**: corridors, crawlways, stairs and gaps between pipes, before the next hall opens up.
 
 Remnants along the way talk. A board at each exit sends players back to anything they missed.
 **Viewing scopes** fly the camera through a place, to take in its size.
 Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of the structure shift.
-
-The jumps, swings and difficulty of chapters II to IV are data in `Build/Routes.luau`.
-Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
 | Move | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
@@ -35,6 +32,17 @@ Hook a **wire** and you roll downhill along it. Builders can be hooked too, unti
 
 Touch has on-screen buttons.
 
+## Changing the descent
+`World/Halls.luau` lists the halls in order: name, texts, walls, and which builder makes it (`Shaft`, `Well`, `Canyon` or `Yard` in `Build/`).
+To add a hall, add an entry, its logs in `World/Story.luau`, and rebuild. The build reports any depth in `World/Chapters.luau` that has to change.
+
+A hall's route is either hand-made in `Build/Routes.luau` or drawn from a `seed`, within that chapter's difficulty in `LEVELS`.
+`Build/Warren.luau` makes the tight spaces; `DreadClient` makes them uneasy.
+
+Speed comes from loading only what is near the player. `LightClient` turns off far lamps, and shadows where there is no sun.
+
+Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
+
 ## Working on it
 1. Run `python tools/serve.py`.
 2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/rebuild.luau` in Edit mode. It syncs the scripts and rebuilds the map.
@@ -44,9 +52,9 @@ Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau
 After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
-Progress is saved per player in the `Progress_v3` data store under `User_<id>`.
+Progress is saved per player in the `Progress_v4` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
-`tools/bot.luau` plays every hop of chapters II to IV and reports the ones it can't land; its header says how to run it.
+`tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land; its header says how to run it.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.
 
 Design and plans are in `docs/superpowers`.

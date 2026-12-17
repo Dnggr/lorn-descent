@@ -91,7 +91,9 @@ RunService.PreRender:Connect(function()
 		fog.Color = ColorSequence.new(Chapters[chapter].mood.AirColor)
 		dust.Color = ColorSequence.new(Chapters[chapter].mood.AirColor:Lerp(Color3.new(1, 1, 1), 0.25))
 	end
-	dust.Rate = if onRoof then 0 else strength * 30
+	local tight = workspace:GetAttribute("Tight") == true
+	fog.Enabled = not tight -- it would fill a corridor
+	dust.Rate = if onRoof or tight then 0 else strength * 30
 	-- The haze breathes slowly, and thickens while the city moves
 	Chapters.fog = 1 + 0.1 * math.sin(now * 0.17 % (math.pi * 2)) + 0.22 * strength
 	Shake.hold(strength * TREMOR_SHAKE)

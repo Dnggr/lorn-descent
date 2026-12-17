@@ -1,5 +1,5 @@
--- Chapter III, Lantern Rows: a street stood on its end. Houses climb both sides of a narrow canyon.
--- The route runs along the roofs, crossing over at each end.
+-- Halls like a street stood on its end: a long narrow canyon, its walls full of houses or of works.
+-- The route runs down it and back, crossing over at each end.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Chapters = require(ReplicatedStorage.World.Chapters)
@@ -9,18 +9,16 @@ local Mover = require(script.Parent.Mover)
 local Quest = require(script.Parent.Quest)
 local RouteBuilder = require(script.Parent.RouteBuilder)
 local Routes = require(script.Parent.Routes)
+local Styles = require(script.Parent.Styles)
 
 local WALL = 60
 local LANE = 22
-local CROSSING = 24
-
-local PAINTS = {
-	Color3.fromRGB(226, 222, 214), Color3.fromRGB(150, 196, 190), Color3.fromRGB(222, 168, 140), Color3.fromRGB(196, 190, 214),
-}
+local CROSSING = Routes.Crossing
+local PAINTS = Styles.Paints
 
 -- A beam from the nearer wall out to a point.
-local function brace(kit, point: Vector3, thickness: number)
-	local wall = if point.X < 0 then -WALL else WALL
+local function brace(kit, point: Vector3, thickness: number, look: Vector3?)
+	local wall = if (if look then look.Z > 0 else point.X < 0) then -WALL else WALL
 	-- Wall-run plates can sit past the middle; they still hang from the lane's own wall
 	local reach = math.abs(wall - point.X)
 	kit:part("Brace", "Rust", Vector3.new((wall + point.X) / 2, point.Y, point.Z), Vector3.new(reach, thickness, thickness))
@@ -28,55 +26,9 @@ end
 
 local SHOPS = { "NOODLES", "WIRE & ROPE", "BEDS", "WATER 2c", "REPAIRS", "TEA", "LAMP OIL", "NO CREDIT", "TEETH", "LETTERS WRITTEN", "SOUP", "QUIET PLEASE" }
 
-local style = {}
-
-function style.deck(kit, frame: CFrame, size: Vector3)
-	local body = frame * CFrame.new(0, -7.5, 0)
-	local house = kit:part("RoofHouse", "Siding", body.Position, Vector3.new(size.X - 1.5, 13, size.Z - 1.5), body.Rotation)
-	house.Color = PAINTS[math.floor(math.abs(frame.Y)) % #PAINTS + 1]
-	local roof = frame * CFrame.new(0, -0.5, 0)
-	kit:part("RoofDeck", "Deck", roof.Position, Vector3.new(size.X, 1, size.Z), roof.Rotation)
-	for _, side in { -1, 1 } do
-		local trim = frame * CFrame.new(side * (size.X / 2), -0.9, 0)
-		kit:trim("RoofTrim", "Rust", trim.Position, Vector3.new(0.5, 1.6, size.Z + 0.6), trim.Rotation)
-		for i = -1, 1 do
-			local window = frame * Vector3.new(side * (size.X / 2 - 0.7), -6, i * size.Z * 0.28)
-			kit:glow(window, Vector3.new(0.3, 2.6, 2.6), nil, if i == 0 then kit.colors.accent else kit.colors.main)
-		end
-	end
-	kit:glow(frame * Vector3.new(0, -5, -size.Z / 2 - 0.4), Vector3.new(3, 3, 0.4), 42, kit.colors.main)
-	brace(kit, frame * Vector3.new(0, -12, 0), 4)
-end
-
-function style.pad(kit, frame: CFrame, size: Vector3)
-	local box = frame * CFrame.new(0, -3, 0)
-	kit:part("FanBox", "Siding", box.Position, Vector3.new(size.X, 6, size.Z), box.Rotation)
-	kit:glow(frame * Vector3.new(0, -3, -size.Z / 2 - 0.1), Vector3.new(2.4, 2.4, 0.3), 24, kit.colors.accent)
-	brace(kit, frame * Vector3.new(0, -5, 0), 1.6)
-end
-
-function style.plate(kit, frame: CFrame, size: Vector3)
-	kit:part("RunPlate", "Siding", frame.Position, size, frame.Rotation).Color = PAINTS[2]
-	kit:glow(frame * Vector3.new(0, size.Y / 2 + 0.3, 0), Vector3.new(1.6, 0.5, size.Z), 44, kit.colors.accent)
-	local top = frame * Vector3.new(0, size.Y / 2 - 1, 0)
-	local lane = if frame.LookVector.Z > 0 then -WALL else WALL
-	kit:part("Brace", "Rust", Vector3.new((lane + top.X) / 2, top.Y, top.Z), Vector3.new(math.abs(lane - top.X), 2, 2))
-end
-
-function style.anchor(kit, position: Vector3)
-	kit:part("Anchor", "Rust", position, Vector3.new(5, 5, 5))
-	kit:glow(position - Vector3.yAxis * 2.7, Vector3.new(3.4, 0.4, 3.4), 46, kit.colors.accent)
-	brace(kit, position, 3)
-end
-
-function style.post(kit, position: Vector3)
-	brace(kit, position + Vector3.yAxis, 2)
-	kit:glow(position - Vector3.yAxis * 1.2, Vector3.new(1.6, 0.4, 1.6), 24, kit.colors.accent)
-end
-
 -- Houses on both walls, left out wherever the route needs the space.
-local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number, top: number, floor: number, route: { Instance })
-	local random = Random.new(21)
+local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number, top: number, floor: number, route: { Instance }, seed: number)
+	local random = Random.new(seed)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 	overlap.FilterDescendantsInstances = route
@@ -131,7 +83,7 @@ local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number
 end
 
 -- A crane as wide as the street, forever carrying somebody's house to somewhere else; and the fans that feed the air.
-local function buildMachines(kit, halfZ: number, top: number, floor: number)
+local function buildMachines(kit, halfZ: number, top: number, floor: number, lived: boolean)
 	for _, side in { -1, 1 } do
 		kit:trim("CraneRail", "Rust", Vector3.new(side * (WALL - 2), top - 15, 0), Vector3.new(4, 4, halfZ * 2))
 	end
@@ -146,11 +98,19 @@ local function buildMachines(kit, halfZ: number, top: number, floor: number)
 		end
 	end
 	crane:trim("CraneTrolley", "Panel", Vector3.new(0, top - 9, z), Vector3.new(22, 9, 11))
-	crane:trim("House", "Siding", Vector3.new(0, top - 37, z), Vector3.new(24, 14, 26)).Color = PAINTS[3]
-	crane:trim("HouseRoof", "Rust", Vector3.new(0, top - 29.6, z), Vector3.new(28, 1.2, 30))
-	for _, side in { -1, 1 } do
-		crane:glow(Vector3.new(side * 12.1, top - 36, z - 6), Vector3.new(0.4, 4, 4), if side == 1 then 30 else nil, kit.colors.main)
-		crane:trim("Door", "Deck", Vector3.new(side * 12.1, top - 39.6, z + 5), Vector3.new(0.5, 7.6, 4.4))
+	if lived then
+		crane:trim("House", "Siding", Vector3.new(0, top - 37, z), Vector3.new(24, 14, 26)).Color = PAINTS[3]
+		crane:trim("HouseRoof", "Rust", Vector3.new(0, top - 29.6, z), Vector3.new(28, 1.2, 30))
+		for _, side in { -1, 1 } do
+			crane:glow(Vector3.new(side * 12.1, top - 36, z - 6), Vector3.new(0.4, 4, 4), if side == 1 then 30 else nil, kit.colors.main)
+			crane:trim("Door", "Deck", Vector3.new(side * 12.1, top - 39.6, z + 5), Vector3.new(0.5, 7.6, 4.4))
+		end
+	else
+		crane:trim("Cargo", "Rust", Vector3.new(0, top - 37, z), Vector3.new(22, 14, 30))
+		for i = -2, 2 do
+			crane:trim("CargoRib", "Panel", Vector3.new(0, top - 37, z + i * 7), Vector3.new(23, 15, 1.2))
+		end
+		crane:glow(Vector3.new(0, top - 44.2, z), Vector3.new(3, 0.4, 14), 50, kit.colors.accent)
 	end
 	for _, side in { -1, 1 } do
 		local wall = Kit.new(kit.parent, kit.frame * CFrame.Angles(0, if side == 1 then math.pi else 0, 0), kit.colors)
@@ -166,9 +126,11 @@ local function buildMachines(kit, halfZ: number, top: number, floor: number)
 end
 
 -- door is where the chute from the place above arrives. Returns the same for the place below.
-return function(layer: Instance, context, door: Vector3): Vector3
-	local chapter = Chapters[3]
-	local runs = Routes.Lanterns
+return function(layer: Instance, context, door: Vector3, hall): Vector3
+	local chapter = Chapters[hall.chapter]
+	local lived = hall.walls == "houses"
+	local runs = Routes.of(hall)
+	local style = Styles.new(hall.chapter, brace)
 	-- Each run starts where the last one ended, on the other side of a crossing
 	local starts, farthest = { 0 }, 0
 	for i, steps in runs do
@@ -184,7 +146,7 @@ return function(layer: Instance, context, door: Vector3): Vector3
 
 	local route = {}
 	local folder = Instance.new("Folder")
-	folder.Name = "LanternsRoute"
+	folder.Name = "Route"
 	folder.Parent = layer
 	table.insert(route, folder)
 	local function crossing(name: string, y: number, z: number)
@@ -195,21 +157,20 @@ return function(layer: Instance, context, door: Vector3): Vector3
 		kit:glow(Vector3.new(0, y - 3.2, z), Vector3.new(60, 0.4, 1), 50)
 		model.Parent = folder
 		-- People on the crossings, who do not want anything
-		for i, x in { -6, 3, 8 } do
+		for i, x in if lived then { -6, 3, 8 } else {} do
 			Quest.remnant(folder, frame * CFrame.new(x, y, z + (i % 2 * 2 - 1) * 8) * CFrame.Angles(0, i * 1.9 + y, 0), "",
 				if i % 2 == 0 then chapter.colors.main else chapter.colors.accent, if i == 2 then 0.66 else 0.95)
 		end
 		context.addNode(frame * Vector3.new(0, y + 6, z))
 	end
 	local z0 = -halfZ
-	context.chapter, context.kind = 3, "lamp"
 	local y = door.Y
 	for i, steps in runs do
 		local away = i % 2 == 1
 		local direction = if away then Vector3.zAxis else -Vector3.zAxis
 		local edge = Vector3.new(if away then -LANE else LANE, 0, z0 + starts[i])
 		local letter = string.char(64 + i)
-		y = RouteBuilder.build(folder, "Lanterns" .. letter, frame, chapter.colors, style, RouteBuilder.line(edge, direction),
+		y = RouteBuilder.build(folder, hall.name .. " " .. letter, frame, chapter.colors, style, RouteBuilder.line(edge, direction),
 			steps, y, context, if i > 1 then CFrame.lookAlong(edge + Vector3.yAxis * y, direction) else nil).Y
 		if i < #runs then
 			crossing("Crossing" .. letter, y, z0 + starts[i + 1] + direction.Z * CROSSING / 2)
@@ -219,9 +180,9 @@ return function(layer: Instance, context, door: Vector3): Vector3
 	local top = door.Y + 80
 
 	local shell = Instance.new("Model")
-	shell.Name = "LanternsShell"
+	shell.Name = "CanyonShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[4].colors.accent })
+	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[math.min(hall.chapter + 1, 4)].colors.accent })
 	kit:room(Vector2.new(WALL, halfZ), top, floor - 40, -LANE, door.Y, "Mega")
 	local holeZ = z0 + holeAt
 	kit:holedFloor(floor, 40, Vector2.new(WALL, halfZ), { -LANE - 15, -LANE + 15, holeZ, holeZ + Kit.HoleLength })
@@ -232,13 +193,13 @@ return function(layer: Instance, context, door: Vector3): Vector3
 			kit:part("WallBand", "Panel", Vector3.new(side * (WALL - 1), y, 0), Vector3.new(4, 10, halfZ * 2))
 		end
 	end
-	local random = Random.new(3)
+	local random = Random.new(hall.seed)
 	for i = 1, 16 do
 		local z = random:NextNumber(-halfZ + 30, halfZ - 30)
 		local y = floor + 50 + i * (top - floor - 90) / 16
 		local from, to = Vector3.new(-WALL, y, z), Vector3.new(WALL, y + random:NextNumber(-10, 10), z + random:NextNumber(-40, 40))
 		kit:sag(from, to, 16, if i % 3 == 0 then 2.4 else 1)
-		if i % 3 ~= 0 then -- washing
+		if lived and i % 3 ~= 0 then -- washing
 			for j = 1, 6 do
 				local a = 0.2 + j * 0.085
 				local at = from:Lerp(to, a) - Vector3.yAxis * (16 * 4 * a * (1 - a) + 3)
@@ -247,23 +208,34 @@ return function(layer: Instance, context, door: Vector3): Vector3
 			end
 		end
 	end
-	buildMachines(kit, halfZ, top, floor)
+	buildMachines(kit, halfZ, top, floor, lived)
 	shell.Parent = layer
 	table.insert(route, shell:FindFirstChild("ChuteWall"))
-	buildHouses(layer, frame, chapter.colors, halfZ, top, floor, route)
+	if lived then
+		buildHouses(layer, frame, chapter.colors, halfZ, top, floor, route, hall.seed)
+	else
+		for _, side in { -1, 1 } do
+			Detail.facade(layer, frame * CFrame.new(side * WALL, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0), chapter.colors,
+				{ x0 = -halfZ + 6, x1 = halfZ - 6, y0 = floor + 4, y1 = top - 24, columns = math.floor(halfZ / 60), rows = math.floor((top - floor) / 130),
+					inset = 10, z = 0, seed = hall.seed % 7 + side }, hall.walls, random, nil, function(x: number, y: number): string
+					return `{string.char(math.clamp(65 + (x + halfZ) // 100, 65, 90))}{math.floor(-y / 10)}`
+				end)
+		end
+	end
 	local function at(x: number, up: number, z: number): Vector3
 		return frame * Vector3.new(x, door.Y + up, z)
 	end
-	Quest.lookout(layer, frame * CFrame.new(-LANE - 8, door.Y, z0 + 26) * CFrame.Angles(0, math.pi, 0), "LANTERN ROWS",
-		"Nine thousand people lived on this street. Forty-one still do.", chapter.colors.accent, {
+	Quest.lookout(layer, frame * CFrame.new(-LANE - 8, door.Y, z0 + 26) * CFrame.Angles(0, math.pi, 0), hall.name, hall.scope, chapter.colors.accent, {
 			{ at(0, 34, z0 + 20), at(0, 10, z0 + 200) },
 			{ at(4, 24, z0 + 130), at(-10, -40, z0 + 320) },
 			{ at(0, -70, z0 + 250), at(6, -150, z0 + 440) },
 			{ at(0, -170, z0 + 330), at(0, -120, z0 + 60) },
 		})
-	Quest.hatch(layer, frame, mouth, 3, chapter.colors.accent)
-	Quest.panel(layer, frame * CFrame.new(mouth + Vector3.new(21, 0, -2)) * CFrame.Angles(0, math.pi, 0), 3, 3, chapter.colors.accent)
-	Quest.remnant(layer, frame * CFrame.new(mouth + Vector3.new(27, 0, -6)) * CFrame.Angles(0, 0.4, 0), "vane", chapter.colors.main)
+	Quest.hatch(layer, frame, mouth, hall.index, chapter.colors.accent)
+	Quest.panel(layer, frame * CFrame.new(mouth + Vector3.new(21, 0, -2)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
+	if hall.route == "Lanterns" then
+		Quest.remnant(layer, frame * CFrame.new(mouth + Vector3.new(27, 0, -6)) * CFrame.Angles(0, 0.4, 0), "vane", chapter.colors.main)
+	end
 	context.addNode(frame * (mouth + Vector3.new(0, 6, -6)))
 	context.addNode(frame * (mouth + Vector3.new(0, -60, 110)))
 	return frame * (mouth + Vector3.new(0, -Kit.ChuteDrop, Kit.ChuteRun))

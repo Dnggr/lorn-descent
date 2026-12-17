@@ -1,4 +1,4 @@
--- The parts of a chapter's task: things to switch on, the panel and door at the exit, the lift, and the remnants.
+-- The parts of a hall's task (chapter below is the hall's number, 1 to 12): things to switch on, the panel and door at the exit, the lift, and the remnants.
 -- World.Tasks says what they mean. TaskClient brings them to life, separately for each player.
 local CollectionService = game:GetService("CollectionService")
 

@@ -1,10 +1,13 @@
--- Blends the world's light with depth and shows a title card the first time each chapter is reached.
+-- Blends the world's light with depth and shows a title card the first time each chapter and hall is reached.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local Chapters = require(ReplicatedStorage:WaitForChild("World"):WaitForChild("Chapters"))
+local World = ReplicatedStorage:WaitForChild("World")
+local Chapters = require(World:WaitForChild("Chapters"))
+local Halls = require(World:WaitForChild("Halls"))
+local layer = workspace:WaitForChild("LayerOne")
 
 local player = Players.LocalPlayer
 local gui = Instance.new("ScreenGui")
@@ -38,12 +41,13 @@ local function fade(transparency: number, seconds: number)
 end
 
 local card = 0
-local function showCard(chapter)
+local function showCard(chapter, hall)
 	card += 1
 	local mine = card
-	number.Text = "CHAPTER " .. chapter.number
-	title.Text = chapter.name
-	line.Text = chapter.line
+	number.Text = if hall then "" else "CHAPTER " .. chapter.number
+	title.Text = if hall then hall.name else chapter.name
+	title.TextSize = if hall then 32 else 46
+	line.Text = if hall then hall.line else chapter.line
 	title.TextColor3 = chapter.colors.main:Lerp(Color3.new(1, 1, 1), 0.35)
 	fade(0, 1.2)
 	task.delay(5, function()
@@ -53,7 +57,7 @@ local function showCard(chapter)
 	end)
 end
 
-local deepest = 0
+local deepest, deepestHall = 0, 1
 local smoothY: number? = nil
 RunService.RenderStepped:Connect(function(dt: number)
 	local character = player.Character
@@ -68,8 +72,20 @@ RunService.RenderStepped:Connect(function(dt: number)
 	-- Only count a chapter once the player is standing in it, not while falling past.
 	local state = character:GetAttribute("MoveState")
 	local index = Chapters.indexAt(y)
-	if index > deepest and (state == "Ground" or state == "Slide") then
+	if state ~= "Ground" and state ~= "Slide" then
+		return
+	end
+	if index > deepest then
 		deepest = index
 		showCard(Chapters[index])
+		return
+	end
+	-- A hall's name waits until the player steps out of the tight spaces and sees it
+	local hall = Halls.at(layer, y)
+	if hall > deepestHall and workspace:GetAttribute("Tight") == false then
+		deepestHall = hall
+		if Halls[hall].line then
+			showCard(Chapters[Halls[hall].chapter], Halls[hall])
+		end
 	end
 end)

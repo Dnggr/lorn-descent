@@ -1,4 +1,4 @@
--- Plays every hop of chapters II to IV with the real movement controller and reports which ones it lands.
+-- Plays every hop and warren of halls 2 to 12 with the real movement controller and reports which ones it lands.
 -- 1. In Edit mode, copy this file into a ModuleScript called ReplicatedStorage.DevBot (serve.py offers it at /bot).
 -- 2. On the server during Play:  workspace:SetAttribute("Hops", game.ServerStorage.RouteHops.Value)
 -- 3. On the client:  require(game.ReplicatedStorage.DevBot)   Delete DevBot afterwards. Results collect in shared.bot.log; shared.bot.done turns true at the end.
@@ -157,6 +157,15 @@ local function brainFor(hop)
 				jump()
 			end
 		end
+	elseif hop.kind == "warren" then
+		return function()
+			local target = if hop.points[stage] then vec(hop.points[stage]) else landing
+			if hop.points[stage] and flat(target - root.Position).Magnitude < 2.2 then
+				stage += 1
+			end
+			held.Slide = stage > 1 and hop.crawls[stage - 1] == true
+			steer(target, 0.5)
+		end
 	end
 	return nil
 end
@@ -172,7 +181,7 @@ local function attempt(hop): (boolean, string)
 	local start = vec(hop.start) + Vector3.yAxis * 3.1
 	think = nil
 	move.MoveDirection = Vector3.zero
-	held.ReelOut = false
+	held.ReelOut, held.Slide = false, false
 	controller:teleport(start)
 	root.Anchored = true
 	player:RequestStreamAroundAsync(to, 5)
@@ -187,7 +196,7 @@ local function attempt(hop): (boolean, string)
 	think = brainFor(hop)
 	local began, low, top = os.clock(), math.huge, 0
 	local health = 100
-	while os.clock() - began < 16 do
+	while os.clock() - began < (if hop.kind == "warren" then 120 else 16) do
 		task.wait()
 		health = math.min(health, controller.health)
 		top = math.max(top, flat(root.Position - from):Dot(dir))

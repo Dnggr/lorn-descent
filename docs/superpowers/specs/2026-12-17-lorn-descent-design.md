@@ -70,3 +70,12 @@ The structures had no visible purpose, surfaces flickered, and nothing moved.
   player's aim, and is cut to 15% when the device asks for reduced motion.
 - Moving parts never block the player, and their paths stay clear of the route.
 - The map builder separates overlapping surfaces, so nothing flickers.
+
+## Changes after the fifth playtest (2026-12-18)
+Asked for: tight spaces, an eerie and more beautiful place, 12 to 15 minutes per chapter, and 150 to 200 fps.
+
+- Each chapter is three halls instead of one, twelve in all. Halls are data; most routes are generated from a seed inside ranges the hand-made routes proved.
+- A warren of tight spaces joins every two halls. It slows the player down, hides the next hall until it opens up, and keeps far halls out of sight and unloaded.
+- Eerie by suggestion, never by attack: tired lamps, knocking, rooms set out for nobody, figures at the end of a corridor that are gone when the player comes close.
+- Every hall has its own task, scope, remnant and logs, so the added length has something in it.
+- Nothing but the roof is permanently loaded. Far lamps are off, and shadows are off below the sunlight.

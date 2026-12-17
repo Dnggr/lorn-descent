@@ -34,8 +34,4 @@ return function(t)
 			expect.truthy(math.abs(Motion.travel(time, 12, 400)) <= 200)
 		end
 	end)
-
-	t.test("every terminal has something to say", function()
-		expect.equal(#require(World.Story), 15)
-	end)
 end

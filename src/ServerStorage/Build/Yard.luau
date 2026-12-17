@@ -1,4 +1,4 @@
--- Chapter IV, The Still: the yard where dead machines are hung, in blue fog with nothing below.
+-- The last hall, The Yard: the place where dead machines are hung, in blue fog with nothing below.
 -- The route spirals in on the tower that holds the gate.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,7 +62,7 @@ function style.post(kit, position: Vector3)
 end
 
 -- The tower that holds the gate, facing the causeway. frame's -Z looks out through the door.
-local function buildGate(layer: Instance, frame: CFrame, context)
+local function buildGate(layer: Instance, frame: CFrame, context, index: number)
 	local model = Instance.new("Model")
 	model.Name = "Gate"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
@@ -81,7 +81,7 @@ local function buildGate(layer: Instance, frame: CFrame, context)
 	end
 	for _, side in { -1, 1 } do
 		local offset = frame:VectorToWorldSpace(Vector3.new(side * 15, 0, 0))
-		Quest.door(kit:part("GateLeaf", "Rust", Vector3.new(side * 8.9, 25.5, 11), Vector3.new(17.6, 52, 4)), 4, offset)
+		Quest.door(kit:part("GateLeaf", "Rust", Vector3.new(side * 8.9, 25.5, 11), Vector3.new(17.6, 52, 4)), index, offset)
 		kit:glow(Vector3.new(side * 17.6, 26, -10), Vector3.new(0.4, 46, 1.4), 50)
 	end
 	kit:glow(Vector3.new(0, 26, 8.6), Vector3.new(0.9, 50, 0.6), 60).Name = "GateSeam"
@@ -95,11 +95,11 @@ local function buildGate(layer: Instance, frame: CFrame, context)
 	local number = context.checkpoint(frame * Vector3.new(0, 4, -66))
 	kit:checkpoint(Vector3.new(0, -0.6, -66), number)
 	kit:terminal(12, -0.6, -30, number)
-	Quest.panel(layer, frame * CFrame.new(-13, -0.6, -32) * CFrame.Angles(0, math.pi, 0), 4, 3, GREEN)
+	Quest.panel(layer, frame * CFrame.new(-13, -0.6, -32) * CFrame.Angles(0, math.pi, 0), index, 3, GREEN)
 	-- Through the open gate, and back to the roof for another descent
 	local pad = kit:trim("ReturnPad", "Dark", Vector3.new(0, 2, 9), Vector3.new(16, 1, 4))
 	pad.Transparency = 1
-	pad:SetAttribute("Needs", 4)
+	pad:SetAttribute("Needs", index)
 	pad:SetAttribute("ReturnTo", Vector3.new(-285, 4, -760))
 	CollectionService:AddTag(pad, "ReturnPad")
 	model.Parent = layer
@@ -121,12 +121,11 @@ local function crane(kit, base: Vector3, reach: number, turn: number)
 	end
 end
 
-return function(layer: Instance, context, door: Vector3)
+return function(layer: Instance, context, door: Vector3, hall)
 	local chapter = Chapters[4]
 	local frame = CFrame.new(door.X, 0, door.Z + HALF)
 	local length, drop = Routes.measure(Routes.Still)
 	local plazaY = door.Y - drop
-	context.chapter, context.kind = 4, "beacon"
 	local last = RouteBuilder.build(layer, "Still", frame, chapter.colors, style, RouteBuilder.spiral(OUTER, INNER, length),
 		Routes.Still, door.Y, context)
 	local top = door.Y + 420
@@ -144,7 +143,7 @@ return function(layer: Instance, context, door: Vector3)
 	local middle = out * (INNER + PLAZA - 18) / 2
 	kit:part("Causeway", "Floor", Vector3.new(middle.X, plazaY - 2.2, middle.Z), Vector3.new(14, 4, INNER - PLAZA + 18),
 		CFrame.lookAlong(Vector3.zero, out).Rotation)
-	buildGate(layer, frame * CFrame.lookAlong(Vector3.yAxis * plazaY, out), context)
+	buildGate(layer, frame * CFrame.lookAlong(Vector3.yAxis * plazaY, out), context, hall.index)
 	context.addNode(frame * (out * 40 + Vector3.yAxis * (plazaY + 10)))
 
 	-- Dead machines, hung where they stopped

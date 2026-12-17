@@ -326,7 +326,7 @@ local function buildWell(world)
 	for _, side in { -1, 1 } do
 		wall(Vector3.new(x + side * 17, (top + bottom) / 2, WELL.Z), Vector3.new(4, top - bottom, 38))
 		world:trim("WellRail", "Rust", Vector3.new(x + side * 14.7, (FLOOR + bottom) / 2, WELL.Z), Vector3.new(0.6, FLOOR - bottom, 2))
-		wall(Vector3.new(x + side * 17, bottom + TUNNEL_HEIGHT / 2, (south + 24) / 2 + 1), Vector3.new(4, TUNNEL_HEIGHT, 18 - south))
+		wall(Vector3.new(x + side * 17, bottom + TUNNEL_HEIGHT / 2, (south + DOORWAY.Z + 4) / 2), Vector3.new(4, TUNNEL_HEIGHT, DOORWAY.Z - 4 - south))
 	end
 	wall(Vector3.new(x, (top + bottom) / 2, north - 2), Vector3.new(30, top - bottom, 4))
 	wall(Vector3.new(x, (top + bottom + TUNNEL_HEIGHT) / 2, south + 2), Vector3.new(30, top - bottom - TUNNEL_HEIGHT, 4))
@@ -336,7 +336,7 @@ local function buildWell(world)
 	end
 	-- The floor runs on under the next place's doorway
 	world:part("TunnelFloor", "Floor", Vector3.new(x, bottom - 4.4, (north + DOORWAY.Z) / 2), Vector3.new(38, 8, DOORWAY.Z - north))
-	world:part("TunnelRoof", "Panel", Vector3.new(x, bottom + TUNNEL_HEIGHT + 2, (south + 24) / 2), Vector3.new(38, 4, 16 - south))
+	world:part("TunnelRoof", "Panel", Vector3.new(x, bottom + TUNNEL_HEIGHT + 2, (south + DOORWAY.Z + 4) / 2), Vector3.new(38, 4, DOORWAY.Z - 4 - south))
 	local random = Random.new(12)
 	for i = 0, 5 do
 		local z = south + 14 + i * 30

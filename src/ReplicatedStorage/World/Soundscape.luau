@@ -75,16 +75,17 @@ function Soundscape.create()
 	end
 
 	-- depth: 0 on the roof to 1 at the gate. speed: how fast the player is moving. tremor: how hard the city shakes.
-	function sound.update(dt: number, chapter: number, depth: number, speed: number, tremor: number)
+	-- tight: between halls the music and the wind give way to the hum of the walls.
+	function sound.update(dt: number, chapter: number, depth: number, speed: number, tremor: number, tight: boolean)
 		local blend = 1 - math.exp(-0.8 * dt)
 		local quick = 1 - math.exp(-6 * dt)
 		local rush = math.clamp((speed - 30) / 120, 0, 1)
-		wind.Volume += (0.4 * (1 - depth) ^ 2 + 0.06 + rush * 0.9 - wind.Volume) * quick
+		wind.Volume += ((if tight then 0.02 else 0.4 * (1 - depth) ^ 2 + 0.06 + rush * 0.9) - wind.Volume) * quick
 		wind.PlaybackSpeed = 0.8 + rush * 0.5
 		rumble.Volume += (0.05 + depth * 0.3 + tremor * 1.4 - rumble.Volume) * (if tremor > 0 then quick else blend)
-		hum.Volume += (math.max(depth - 0.1, 0) * 0.35 - hum.Volume) * blend
+		hum.Volume += ((if tight then 0.4 else math.max(depth - 0.1, 0) * 0.35) - hum.Volume) * blend
 		for i, track in music do
-			track.Volume += ((if i == chapter then MUSIC_VOLUME else 0) - track.Volume) * blend
+			track.Volume += ((if i ~= chapter then 0 elseif tight then MUSIC_VOLUME * 0.2 else MUSIC_VOLUME) - track.Volume) * blend
 		end
 	end
 

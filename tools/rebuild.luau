@@ -3,7 +3,9 @@ if game:GetService("RunService"):IsRunning() then
 	return "playtest running"
 end
 local HttpService = game:GetService("HttpService")
+local known = {}
 for _, item in HttpService:JSONDecode(HttpService:GetAsync("http://localhost/", true)) do
+	known[table.concat(item.path, "/")] = true
 	local parent = game:GetService(item.path[1])
 	for i = 2, #item.path - 1 do
 		parent = parent:FindFirstChild(item.path[i])
@@ -20,6 +22,12 @@ for _, item in HttpService:JSONDecode(HttpService:GetAsync("http://localhost/", 
 	target.Name = name
 	target.Source = item.source
 	target.Parent = parent
+end
+-- Builders that were renamed or removed in src/
+for _, module in game.ServerStorage.Build:GetChildren() do
+	if module:IsA("ModuleScript") and not known["ServerStorage/Build/" .. module.Name] then
+		module:Destroy()
+	end
 end
 -- Edit mode remembers modules it has required, so build from fresh copies
 for _, name in { "World", "Movement" } do

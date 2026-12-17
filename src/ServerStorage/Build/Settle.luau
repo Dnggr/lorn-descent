@@ -3,7 +3,7 @@
 local CLOSE = 0.12 -- studs; faces nearer than this flicker at a distance
 local APART = 0.17
 local MIN_AREA = 1
-local PASSES = 6
+local PASSES = 9
 
 local AXES = { "XVector", "YVector", "ZVector" }
 

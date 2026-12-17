@@ -1,0 +1,77 @@
+-- The twelve halls of the descent, top to bottom, three to a chapter. Between every two runs a warren of tight spaces.
+--   build  which builder in ServerStorage.Build makes it: Shaft, Well (around a core), Canyon (back and forth) or Yard
+--   route  a hand-made route in Build.Routes; without one, seed makes a route for the chapter's difficulty
+--   line   shown with the name when the player steps out into it
+--   scope  what the hall's viewing scope says
+--   who    the remnant at its entrance (see World.Tasks)
+local Halls = {
+	{ chapter = 1, name = "FREIGHT LIFT 7", build = "Shaft" },
+	{
+		chapter = 1, name = "THE ARRIVALS", build = "Canyon", seed = 102, who = "porter", walls = { "liftHall", "arcade", "windows", "liftHall", "stairs", "louvres" },
+		line = "Nobody has arrived for a very long time.",
+		scope = "Four hundred platforms. The board still lists a train. It has been two minutes away for nine hundred years.",
+	},
+	{
+		chapter = 1, name = "THE STACKS", build = "Well", seed = 103, who = "tenant", core = "tower", coreUses = { "windows", "arcade", "windows" },
+		walls = { "windows", "stairs", "arcade", "windows", "pipes" },
+		line = "One door for every person who was ever going to live here.",
+		scope = "Homes for two million. The beds were made. No one was told the address.",
+	},
+	{
+		chapter = 2, name = "THE COLUMN", build = "Well", seed = 201, route = "Veins", core = "column", pistons = true, mains = true,
+		walls = { "mouth", "pipes", "louvres", "mouth", "stairs", "liftHall", "pipes" },
+		line = "It hangs from nothing, and it is still warm.",
+		scope = "Coolant for a thousand levels went through here. The walls drank and the column never ran dry.",
+	},
+	{
+		chapter = 2, name = "THE GALLERY", build = "Canyon", seed = 202, who = "welder", walls = { "pipes", "mouth", "louvres", "pipes", "stairs" },
+		line = "The pipes are warm. Nothing has flowed in them since before you were born.",
+		scope = "A throat a kilometre long. Put your hand on the wall. It swallows.",
+	},
+	{
+		chapter = 2, name = "THE SECOND HEART", build = "Well", seed = 203, who = "twin", core = "column", pistons = true, mains = true,
+		walls = { "louvres", "mouth", "pipes", "arcade", "mouth" },
+		line = "They built a spare. It beats a little out of time.",
+		scope = "When the first one stops, this one listens for it.",
+	},
+	{
+		chapter = 3, name = "LANTERN ROWS", build = "Canyon", seed = 301, route = "Lanterns", walls = "houses",
+		scope = "Nine thousand people lived on this street. Forty-one still do.",
+	},
+	{
+		chapter = 3, name = "THE TENEMENT", build = "Well", seed = 302, who = "counter", core = "tower", coreUses = { "windows", "stairs", "windows" },
+		walls = { "windows", "stairs", "pipes", "windows", "arcade" },
+		line = "The lights are on. Nobody answers.",
+		scope = "Count the lit windows. Count them again. It is never the same number.",
+	},
+	{
+		chapter = 3, name = "LOW STREET", build = "Canyon", seed = 303, who = "neighbour", walls = "houses",
+		line = "They moved everyone here when the upper street got quiet.",
+		scope = "The doors are all locked from the inside.",
+	},
+	{
+		chapter = 4, name = "THE NAVE", build = "Canyon", seed = 401, who = "verger", walls = { "arcade", "louvres", "arcade", "liftHall" },
+		line = "Keep your voice down. It carries.",
+		scope = "It was not built for people to pray in. It was built for the machines.",
+	},
+	{
+		chapter = 4, name = "THE OSSUARY", build = "Well", seed = 402, who = "sorter", core = "tower", coreUses = { "arcade", "arcade", "louvres" }, hanging = true,
+		walls = { "arcade", "louvres", "arcade", "mouth" },
+		line = "Spare parts for something that is still growing.",
+		scope = "Every arm that ever laid a stone of this place. They kept them in order.",
+	},
+	{ chapter = 4, name = "THE YARD", build = "Yard", line = "No houses. No voices. Still, something is lit." },
+}
+
+-- The hall at a height. layer is workspace.LayerOne, where the builder notes the top of each.
+function Halls.at(layer: Instance, y: number): number
+	local index = 1
+	for i = 2, #Halls do
+		if y <= (layer:GetAttribute("Top" .. i) or -math.huge) then
+			index = i
+		end
+	end
+	return index
+end
+
+return Halls

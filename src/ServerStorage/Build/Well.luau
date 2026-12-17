@@ -1,5 +1,5 @@
--- Chapter II, The Rust Veins: the city's coolant pumps, a colossal column hanging in red haze, fed from every wall.
--- The route circles it on blocks held out by long beams.
+-- Halls around a core: the pump columns of chapter II, and the tower blocks of the others.
+-- The route circles the core on blocks held out by long beams.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Chapters = require(ReplicatedStorage.World.Chapters)
@@ -9,6 +9,7 @@ local Mover = require(script.Parent.Mover)
 local Quest = require(script.Parent.Quest)
 local RouteBuilder = require(script.Parent.RouteBuilder)
 local Routes = require(script.Parent.Routes)
+local Styles = require(script.Parent.Styles)
 
 local HALF = 320
 local RING = 140
@@ -24,45 +25,9 @@ local function spoke(kit, point: Vector3, thickness: number)
 		CFrame.lookAt(middle, point).Rotation)
 end
 
-local style = {}
-
-function style.deck(kit, frame: CFrame, size: Vector3)
-	local block = frame * CFrame.new(0, -6, 0)
-	kit:part("Block", "Panel", block.Position, Vector3.new(size.X, 12, size.Z), block.Rotation)
-	local foot = frame * CFrame.new(0, -15, 0)
-	kit:part("BlockFoot", "Mega", foot.Position, Vector3.new(size.X * 0.6, 8, size.Z * 0.6), foot.Rotation)
-	spoke(kit, block.Position, 7)
-	local light = frame * CFrame.new(0, -7, -size.Z / 2 - 0.1)
-	kit:glow(light.Position, Vector3.new(3, 1, 0.4), 40, kit.colors.main)
-end
-
-function style.pad(kit, frame: CFrame, size: Vector3)
-	local block = frame * CFrame.new(0, -2, 0)
-	kit:part("Pad", "Panel", block.Position, Vector3.new(size.X, 4, size.Z), block.Rotation)
-	spoke(kit, block.Position - Vector3.yAxis, 3)
-end
-
-function style.plate(kit, frame: CFrame, size: Vector3)
-	kit:part("RunPlate", "Rust", frame.Position, size, frame.Rotation)
-	spoke(kit, frame * Vector3.new(0, size.Y / 2 - 2, 0), 4)
-	local light = frame * Vector3.new(if size.X > 0 then -1.2 else 0, size.Y / 2 - 0.4, 0)
-	kit:glow(light, Vector3.new(1.5, 0.4, 1.5), 44, kit.colors.accent)
-end
-
-function style.anchor(kit, position: Vector3)
-	kit:part("Anchor", "Rust", position, Vector3.new(5, 5, 5))
-	kit:glow(position - Vector3.yAxis * 2.7, Vector3.new(3.4, 0.4, 3.4), 46, kit.colors.accent)
-	spoke(kit, position, 4)
-end
-
-function style.post(kit, position: Vector3)
-	spoke(kit, position + Vector3.yAxis, 3)
-	kit:glow(position - Vector3.yAxis * 1.2, Vector3.new(1.6, 0.4, 1.6), 24, kit.colors.accent)
-end
-
 -- The column: alternating cylinders and strung-on blocks, with elbows of pipe and a cluster of drums.
-local function buildColumn(kit, top: number, floor: number)
-	local random = Random.new(11)
+local function buildColumn(kit, top: number, floor: number, seed: number)
+	local random = Random.new(seed)
 	local y, index = top, 0
 	while y > floor do
 		index += 1
@@ -99,8 +64,8 @@ local function buildColumn(kit, top: number, floor: number)
 end
 
 -- Huge slabs leaning against the walls, fading into the haze.
-local function buildSlabs(kit, top: number, floor: number)
-	local random = Random.new(5)
+local function buildSlabs(kit, top: number, floor: number, seed: number)
+	local random = Random.new(seed + 5)
 	for i = 2, 8, 2 do
 		local angle = i / 8 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
 		local x, z = math.sin(angle) * 286, math.cos(angle) * 286
@@ -150,25 +115,22 @@ local function buildPistons(kit, top: number, floor: number)
 end
 
 -- Pump halls on the walls, and the mains that join them to the column.
-local function buildPumps(layer: Instance, frame: CFrame, colors, top: number, floor: number, doorY: number)
-	local random = Random.new(17)
+local function buildWalls(layer: Instance, frame: CFrame, colors, top: number, floor: number, doorY: number, hall, route: { Instance })
+	local random = Random.new(hall.seed + 17)
 	local rows = math.floor((top - floor) / 165)
 	for side = 0, 3 do
 		local wall = frame * CFrame.Angles(0, -side * math.pi / 2, 0) * CFrame.new(-HALF, 0, -HALF)
 		Detail.facade(layer, wall, colors, { x0 = 20, x1 = HALF * 2 - 20, y0 = floor + 4, y1 = top - 6, columns = 5, rows = rows, inset = 9, z = 0, seed = side * 2 },
-			{ "mouth", "pipes", "louvres", "mouth", "stairs", "liftHall", "pipes" }, random,
+			hall.walls, random,
 			function(x: number, y: number, _w: number, h: number): boolean
 				return side == 0 and math.abs(x - HALF) < 160 and y < doorY + 50 and y + h > doorY - 10
 			end,
 			function(x: number, y: number): string
-				return `PUMP HALL {side + 1}-{math.floor((top - y) / 165) + 1}{string.char(65 + x // 160)}`
+				return `{if hall.mains then "PUMP" else "BLOCK"} {side + 1}-{math.floor((top - y) / 165) + 1}{string.char(65 + x // 160)}`
 			end)
 	end
-	local route = {}
-	for _, model in layer:GetChildren() do
-		if model.Name:match("^Veins%d") then
-			table.insert(route, model)
-		end
+	if not hall.mains then
+		return
 	end
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
@@ -194,21 +156,46 @@ local function buildPumps(layer: Instance, frame: CFrame, colors, top: number, f
 	model.Parent = layer
 end
 
--- door is where the chute from the place above arrives. Returns the same for the place below.
-return function(layer: Instance, context, door: Vector3): Vector3
-	local chapter = Chapters[2]
+-- A block of homes instead of a column, with turning collars where the crane tracks were.
+local function buildTower(layer: Instance, kit, frame: CFrame, top: number, floor: number, hall)
+	kit:part("TowerCore", "Mega", Vector3.new(0, (top + floor) / 2, 0), Vector3.new(96, top - floor, 96))
+	local random = Random.new(hall.seed)
+	for side = 0, 3 do
+		Detail.facade(layer, frame * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0, 48), kit.colors,
+			{ x0 = -48, x1 = 48, y0 = floor + 6, y1 = top - 6, columns = 1, rows = math.floor((top - floor) / 120), inset = 6, z = 0, seed = side + hall.seed % 5 },
+			hall.coreUses, random)
+	end
+	for i = 1, 3 do
+		local y = floor + (top - floor) * i / 4
+		local collar = Mover.new(kit, "TurningCollar", Vector3.new(0, y, 0), { Turn = Vector3.new(0, if i == 2 then -math.pi / 2 else math.pi / 2, 0) }, true)
+		collar:trim("Collar", "Panel", Vector3.new(0, y, 0), Vector3.new(124, 10, 124))
+		for face = 0, 3 do
+			local turn = CFrame.Angles(0, face * math.pi / 2, 0)
+			collar:glow(Vector3.new(0, y, 0) + turn * Vector3.new(34, 0, 62.1), Vector3.new(30, 1.2, 0.5), nil, kit.colors.main).CFrame *= turn
+		end
+	end
+end
+
+-- door is where the way from the hall above arrives. Returns where the slide to the next one ends.
+return function(layer: Instance, context, door: Vector3, hall): Vector3
+	local chapter = Chapters[hall.chapter]
 	local frame = CFrame.new(door.X, 0, door.Z + HALF)
-	local length = Routes.measure(Routes.Veins)
-	context.chapter, context.kind = 2, "valve"
-	local last = RouteBuilder.build(layer, "Veins", frame, chapter.colors, style, RouteBuilder.spiral(RING, RING, length),
-		Routes.Veins, door.Y, context)
+	local steps = Routes.of(hall)[1]
+	local length = Routes.measure(steps)
+	local route = Instance.new("Folder")
+	route.Name = "Route"
+	route.Parent = layer
+	local style = Styles.new(hall.chapter, spoke)
+	local last = RouteBuilder.build(route, hall.name .. " ", frame, chapter.colors, style, RouteBuilder.spiral(RING, RING, length), steps, door.Y, context)
 	local floor = last.Position.Y - 0.4
+	local top = door.Y + 95
 
 	local shell = Instance.new("Model")
-	shell.Name = "VeinsShell"
+	shell.Name = "WellShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[3].colors.main })
-	kit:room(Vector2.new(HALF, HALF), door.Y + 95, floor - 40, 0, door.Y, "Mega")
+	local below = Chapters[math.min(hall.chapter + 1, 4)].colors.main
+	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = below })
+	kit:room(Vector2.new(HALF, HALF), top, floor - 40, 0, door.Y, "Mega")
 	kit:holedFloor(floor, 40, Vector2.new(HALF, HALF), { -15, 15, HOLE, HOLE + Kit.HoleLength })
 	-- The pier that meets the first block, at its height
 	kit:part("Pier", "Floor", Vector3.new(0, door.Y - 2.1, -HALF + 84), Vector3.new(16, 4, 168))
@@ -219,23 +206,40 @@ return function(layer: Instance, context, door: Vector3): Vector3
 	end
 	local edge = Vector3.new(0, floor, HOLE)
 	kit:chute(edge)
-	buildColumn(kit, door.Y + 95, floor)
-	buildSlabs(kit, door.Y + 95, floor)
-	buildPistons(kit, door.Y + 95, floor)
+	if hall.core == "column" then
+		buildColumn(kit, top, floor, hall.seed)
+	else
+		buildTower(layer, kit, frame, top, floor, hall)
+	end
+	buildSlabs(kit, top, floor, hall.seed)
+	if hall.pistons then
+		buildPistons(kit, top, floor)
+	end
+	if hall.hanging then
+		local random = Random.new(hall.seed)
+		for i = 1, 12 do
+			local angle = i / 12 * math.pi * 2 + 0.26
+			local model = Instance.new("Model")
+			model.Name = "HangingTower" .. i
+			Detail.hangingTower(Kit.new(model, frame, chapter.colors), Vector3.new(math.sin(angle) * 235, top, math.cos(angle) * 235),
+				random:NextNumber(200, 620), random:NextNumber(24, 44), random)
+			Mover.mark(model, frame * CFrame.new(math.sin(angle) * 235, top, math.cos(angle) * 235), { Sway = Vector3.new(0.012, 0, 0.012), Cycle = 9 + i, Phase = i * 0.3 })
+			model.Parent = layer
+		end
+	end
 	shell.Parent = layer
-	buildPumps(layer, frame, kit.colors, door.Y + 95, floor, door.Y)
+	buildWalls(layer, frame, kit.colors, top, floor, door.Y, hall, { route })
 	local function at(x: number, y: number, z: number): Vector3
 		return frame * Vector3.new(x, door.Y + y, z)
 	end
-	Quest.lookout(layer, frame * CFrame.new(-5.5, door.Y - 0.1, -HALF + 70) * CFrame.Angles(0, math.pi, 0), "THE COLUMN",
-		"Coolant for a thousand levels went through here. The walls drank and the column never ran dry.", chapter.colors.main, {
-			{ at(-30, 30, -270), at(0, -10, 0) },
-			{ at(-215, 10, -190), at(0, -110, 0) },
-			{ at(-225, -210, 60), at(0, -260, 0) },
-			{ at(-120, -430, 215), at(10, -230, 0) },
-		})
-	Quest.hatch(layer, frame, edge, 2, chapter.colors.accent)
-	Quest.panel(layer, frame * CFrame.new(edge + Vector3.new(21, 0, -4)) * CFrame.Angles(0, math.pi, 0), 2, 3, chapter.colors.accent)
+	Quest.lookout(layer, frame * CFrame.new(-5.5, door.Y - 0.1, -HALF + 70) * CFrame.Angles(0, math.pi, 0), hall.name, hall.scope, chapter.colors.main, {
+		{ at(-30, 30, -270), at(0, -10, 0) },
+		{ at(-215, 10, -190), at(0, -110, 0) },
+		{ at(-225, -210, 60), at(0, -260, 0) },
+		{ at(-120, -430, 215), at(10, -230, 0) },
+	})
+	Quest.hatch(layer, frame, edge, hall.index, chapter.colors.accent)
+	Quest.panel(layer, frame * CFrame.new(edge + Vector3.new(21, 0, -4)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
 	context.addNode(frame * (edge + Vector3.new(0, 6, -16)))
 	context.addNode(frame * (edge + Vector3.new(0, -60, 110)))
 	return frame * (edge + Vector3.new(0, -Kit.ChuteDrop, Kit.ChuteRun))

@@ -1,4 +1,4 @@
--- Builds the whole descent: four places, each reached through the exit at the bottom of the one above.
+-- Builds the whole descent: twelve halls, each reached through the exit of the one above and a warren of tight spaces.
 -- Run in Edit mode: require(game.ServerStorage.Build.LayerOne)()
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -7,10 +7,15 @@ local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Chapters = require(ReplicatedStorage.World.Chapters)
+local Halls = require(ReplicatedStorage.World.Halls)
 local Kit = require(script.Parent.Kit)
 local settle = require(script.Parent.Settle)
-local buildShaft = require(script.Parent.Shaft)
-local PLACES = { require(script.Parent.Veins), require(script.Parent.Lanterns), require(script.Parent.Still) }
+local buildWarren = require(script.Parent.Warren)
+local BUILDERS = {
+	Shaft = require(script.Parent.Shaft), Well = require(script.Parent.Well),
+	Canyon = require(script.Parent.Canyon), Yard = require(script.Parent.Yard),
+}
+local KINDS = { "fuse", "valve", "lamp", "beacon" } -- what there is to switch on in each chapter
 
 -- The signal follows the nodes; saving uses the spots; hops describe the route for tools/bot.luau.
 local function newContext(layer: Instance)
@@ -21,15 +26,18 @@ local function newContext(layer: Instance)
 		return instance
 	end
 	local nodes, spots = folder("RouteNodes"), folder("CheckpointSpots")
-	local function value(name: string, position: Vector3, parent: Instance)
+	local function value(name: string, position: Vector3, parent: Instance): Vector3Value
 		local instance = Instance.new("Vector3Value")
 		instance.Name = name
 		instance.Value = position
 		instance.Parent = parent
+		return instance
 	end
 	local context = { hops = {} }
-	function context.addNode(position: Vector3)
-		value(string.format("%03d", #nodes:GetChildren() + 1), position, nodes)
+	-- arrive: how close the player gets before the signal moves on, where the usual distance is too far
+	function context.addNode(position: Vector3, arrive: number?)
+		local node = value(string.format("%04d", #nodes:GetChildren() + 1), position, nodes)
+		node:SetAttribute("Arrive", arrive)
 	end
 	function context.addSpot(index: number, position: Vector3)
 		value(tostring(index), position, spots)
@@ -58,24 +66,43 @@ return function()
 	layer.Parent = workspace
 
 	local context = newContext(layer)
-	local door: Vector3 = buildShaft(layer, context)
 	local notes = {}
 	local gateDepth = 0
-	for i, buildPlace in PLACES do
-		-- The light changes on the slide, so each chapter has to start just inside one
-		local top = door.Y + Kit.ChuteDrop - 10
-		if math.abs(Chapters[i + 1].top - top) > 1 then
-			table.insert(notes, `chapter {i + 1} top should be {top}`)
+	local door: Vector3 = Vector3.zero
+	for i, data in ipairs(Halls) do
+		local hall = table.clone(data)
+		hall.index = i
+		context.chapter, context.kind = i, KINDS[hall.chapter]
+		local folder = Instance.new("Folder")
+		folder.Name = "Hall" .. i
+		folder.Parent = layer
+		if i > 1 then
+			-- Light and task change on the slide above, so each hall starts just inside one
+			local top = door.Y + Kit.ChuteDrop - 10
+			layer:SetAttribute("Top" .. i, top)
+			if Halls[i - 1].chapter ~= hall.chapter and math.abs(Chapters[hall.chapter].top - top) > 1 then
+				table.insert(notes, `chapter {hall.chapter} top should be {top}`)
+			end
+			door = buildWarren(layer, context, door, hall.chapter, i, if i == #Halls then 5 else 4 + hall.chapter % 2)
 		end
-		local result = buildPlace(layer, context, door)
+		local result = BUILDERS[hall.build](folder, context, door, hall)
 		if typeof(result) == "Vector3" then
 			door = result
 		else
 			gateDepth = result
 		end
+		task.wait()
 	end
 	if math.abs(Chapters.gateDepth - gateDepth) > 1 then
 		table.insert(notes, `gateDepth should be {gateDepth}`)
+	end
+	-- Only what surrounds the player is loaded, so twelve halls cost a frame no more than one.
+	-- The skyline is the exception: it has to be there from every part of the roof.
+	local roof = layer.Hall1.Roof
+	for _, model in layer:GetDescendants() do
+		if model:IsA("Model") and model.ModelStreamingMode == Enum.ModelStreamingMode.Persistent and not roof:IsAncestorOf(model) and model ~= roof then
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		end
 	end
 
 	local flicker, where = settle(layer)
@@ -97,7 +124,7 @@ return function()
 	spawn.CFrame = CFrame.new(-285, 0.2, -760) * CFrame.Angles(0, math.pi, 0)
 	spawn.Parent = workspace
 
-	workspace.FallenPartsDestroyHeight = -8000
+	workspace.FallenPartsDestroyHeight = -40000
 	StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
 	StarterPlayer.EnableMouseLockOption = false
 

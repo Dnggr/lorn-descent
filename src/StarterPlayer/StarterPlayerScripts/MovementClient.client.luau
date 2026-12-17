@@ -132,10 +132,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 		sound.play("Clank", if trembling then 4 else 2.5)
 		sound.play(if trembling then "Creak" else "Land", if trembling then 3 else 1)
 	end
-	sound.update(dt, Chapters.indexAt(height), depth, moving, tremor)
+	local tight = workspace:GetAttribute("Tight") == true
+	sound.update(dt, Chapters.indexAt(height), depth, moving, tremor, tight)
 	nextDistantNoise -= dt
 	if nextDistantNoise <= 0 then
-		nextDistantNoise = 14 + math.random() * 22
+		nextDistantNoise = if tight then 5 + math.random() * 9 else 14 + math.random() * 22
 		if depth > 0.03 then
 			sound.play(if math.random() < 0.5 then "Clank" else "Creak", 0.5 + math.random() * 0.5)
 		end
@@ -208,6 +209,10 @@ end)
 
 workspace:GetAttributeChangedSignal("TerminalPing"):Connect(function()
 	sound.play("Terminal")
+end)
+workspace:GetAttributeChangedSignal("Dread"):Connect(function()
+	sound.play("Creak", 2.2)
+	sound.play("Land", 0.8)
 end)
 workspace:GetAttributeChangedSignal("SignalMoved"):Connect(function()
 	sound.play("Signal")

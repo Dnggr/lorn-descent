@@ -3,12 +3,15 @@ return function(t)
 	local Build = game:GetService("ServerStorage").Build
 	local C = require(game:GetService("ReplicatedStorage").Movement.Config)
 	local Routes = require(Build.Routes)
+	local Halls = require(game:GetService("ReplicatedStorage").World.Halls)
 	local expect = t.expect
 
 	local function eachStep(visit)
-		for _, steps in { Routes.Veins, Routes.Still, table.unpack(Routes.Lanterns) } do
-			for _, step in steps do
-				visit(step)
+		for i = 2, #Halls do
+			for _, steps in Routes.of(Halls[i]) do
+				for _, step in steps do
+					visit(step)
+				end
 			end
 		end
 	end
@@ -45,6 +48,17 @@ return function(t)
 				expect.truthy(step.drop + 13 < C.MaxRope)
 			end
 		end)
+	end)
+
+	t.test("a canyon's runs stay inside it", function()
+		for seed = 1, 60 do
+			local at = 0
+			for run, steps in Routes.canyon(seed, seed % 4 + 1) do
+				expect.truthy(#steps > 0)
+				at += Routes.measure(steps) * (if run % 2 == 1 then 1 else -1)
+				expect.truthy(run % 2 == 1 or at > Routes.Crossing)
+			end
+		end
 	end)
 
 	t.test("gaps widen from chapter to chapter", function()
