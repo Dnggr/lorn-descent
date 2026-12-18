@@ -76,7 +76,7 @@ S.L1.piece, S.L2.piece = "fallen", "fallen"
 S.J1 = box(84, 96, 0, 130, -14)
 S.G2 = box(86, 94, 200, 305, -26)
 S.G4 = box(86, 94, 385, 470, -46)
-S.K5 = box(82, 98, 466, 490, -140)
+S.K5 = box(80, 100, 448, 508, -140)
 S.J1.piece, S.G2.piece, S.G4.piece, S.K5.piece = "jib", "load", "load", "cage"
 
 -- (d) The offices: dispatch offices in the right wall, their fronts sheared off, floors open to the pit.
@@ -98,12 +98,12 @@ MouthWays.holds = H
 H.HB1 = { at = V(90, -2, 170), kind = "hookBlock" } -- crane 1's hook, hoisted near the top
 H.HB3 = { at = V(90, -14, 350), kind = "hookBlock" } -- crane 3's hook
 H.SH4 = { at = V(90, -48, 472), kind = "shackle" } -- the end of the load slung from crane 4
-H.SH5 = { at = V(90, -142, 492), kind = "shackle" } -- on the cage slung from crane 5
+H.SH5 = { at = V(90, -142, 510), kind = "shackle" } -- on the skip slung from crane 5
 H.EC1 = { at = V(-115, -44, 378), kind = "eye" } -- under the runway beam over the freight floors' gap
 H.EC2 = { at = V(-92, -129, 527), kind = "eye" } -- on the edge beam of the last floor
-H.DV1 = { at = V(198, 2, 132), kind = "davit" } -- a roof davit's arm, out over the offices' sheared front
+H.DV1 = { at = V(198, 6, 144), kind = "davit" } -- a roof davit's arm, out over the offices' sheared front
 H.DV2 = { at = V(198, -36, 376), kind = "davit" }
-H.DV3 = { at = V(198, -66, 443), kind = "davit" }
+H.DV3 = { at = V(198, -60, 443), kind = "davit" }
 
 -- What stands in the way that is not a floor (the simulated flights must not pass through it).
 MouthWays.solids = {
@@ -123,7 +123,7 @@ end
 -- (b) the racks
 edge("B", "Apron", "R1", "drop", { start = V(-213, 0, 0), aim = V(-213, -12, 12) })
 edge("B", "R1", "R2", "jump", { aim = V(-213, -18, 124) })
-edge("B", "R2", "R3", "wallrun", { start = V(-217.6, -18, 169.5), wall = box(-222, -220, 150, 230, 0, 60), normal = V(1, 0, 0) })
+edge("B", "R2", "R3", "wallrun", { start = V(-218.2, -18, 169.5), wall = box(-222, -220, 150, 230, 0, 60), normal = V(1, 0, 0) })
 edge("B", "R3", "D1", "drop", { aim = V(-213, -30, 280) })
 edge("B", "D1", "V1", "run")
 edge("B", "V1", "T1", "jump", { aim = V(-214, -149, 486) })
@@ -172,6 +172,18 @@ MouthWays.WAYS = {
 -- The eye of someone standing at the apron's edge, and each way's first piece (seen from there)
 MouthWays.EDGE_EYE = V(0, 5.5, -1.5)
 MouthWays.FIRST = { A = "J1", B = "R1", C = "F1", D = "O1" }
+
+-- What is found written down: the dispatcher's ledger at the bay, and a note on the watchman's desk at the quay.
+MouthWays.LOGS = {
+	"BAY 4 · OUT\n"
+		.. "girder, 40 t · girder, 40 t · mesh, 12 t · bolts, 9 crates\n"
+		.. "girder, 40 t · plate, 30 t · girder, 40 t\n"
+		.. "All of it up to the front, to the builders.\n"
+		.. "It asked for more steel every day, and nobody asked it to. We loaded it anyway.",
+	"The doors down here still open for one of us. Only one. For the rest they stay shut, whatever we do.\n"
+		.. "She went down to find out why.\n"
+		.. "The lamp still works. I am going after her.",
+}
 
 -- Every place to stand and every solid, as boxes the flights must not pass through (the two ends of an edge are
 -- left out of their own edge's list where the move starts or ends on them).

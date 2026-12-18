@@ -45,11 +45,26 @@ local function remove(light: Instance)
 		close[light], shadowed[light] = nil, nil
 	end
 end
-layer.DescendantAdded:Connect(add)
-layer.DescendantRemoving:Connect(remove)
-for _, light in layer:GetDescendants() do
-	add(light)
+-- The map's lamps, and the Mouth's (Build/Proof). A lamp whose bulb has the attribute Blink (seconds) is a warning
+-- light still turning over: on and off, the bulb with it.
+local blinkers = {}
+local function watch(model: Instance)
+	model.DescendantAdded:Connect(add)
+	model.DescendantRemoving:Connect(remove)
+	for _, light in model:GetDescendants() do
+		add(light)
+		if light:IsA("PointLight") and light.Parent and light.Parent:GetAttribute("Blink") then
+			table.insert(blinkers, { light = light, bulb = light.Parent, every = light.Parent:GetAttribute("Blink"), color = light.Parent.Color })
+		end
+	end
 end
+watch(layer)
+task.spawn(function()
+	local proof = workspace:WaitForChild("Proof", 30)
+	if proof then
+		watch(proof)
+	end
+end)
 
 -- A cone of lit haze under a lamp: two points and a beam that widens and fades
 local shafts = {}
@@ -211,6 +226,11 @@ RunService.Heartbeat:Connect(function(dt: number)
 			table.clear(frames) -- judge the new number on frames drawn with it
 			workspace:SetAttribute("ShadowLamps", allowed)
 		end
+	end
+	for _, blinker in blinkers do
+		local on = (os.clock() % (blinker.every * 2)) < blinker.every
+		blinker.light.Brightness = if on then 1.6 else 0
+		blinker.bulb.Color = if on then blinker.color else Color3.new(0.1, 0.09, 0.08)
 	end
 	sinceChoice += dt
 	if sinceChoice >= CHOOSE_EVERY then

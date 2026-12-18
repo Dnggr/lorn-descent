@@ -85,4 +85,10 @@ return function(t)
 		local deep = box(-20, 20, -10, 40, -130)
 		expect.falsy((Reach.lower(from, deep, Vector3.new(0, -2, 1.5), {})))
 	end)
+
+	t.test("lowering: running off swings the body, so a narrow roof just under the hold is missed", function()
+		local from = box(-10, 10, -30, 0, 0)
+		local narrow = box(-8, 8, -2, 12, -90)
+		expect.falsy((Reach.lower(from, narrow, Vector3.new(0, -2, 1.5), {})))
+	end)
 end

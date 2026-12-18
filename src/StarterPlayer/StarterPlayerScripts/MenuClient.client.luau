@@ -53,6 +53,10 @@ local function button(text: string, detail: string, order: number): (TextButton,
 end
 local soloButton = button("SOLO", "a descent of your own", 0)
 local multiButton, here = button("MULTIPLAYER", "", 1)
+-- A quiet third way in: the Mouth, the top of chapter I built the new way, for the owner to play and judge
+local mouthButton = button("THE MOUTH", "new descent, a proof", 2)
+mouthButton.TextSize = 14
+mouthButton.BackgroundTransparency = 0.65
 
 local function count()
 	local others = #Players:GetPlayers() - 1
@@ -69,7 +73,7 @@ local World = ReplicatedStorage:WaitForChild("World")
 local Board = require(World:WaitForChild("Board"))
 local Story = require(World:WaitForChild("Story"))
 local board = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.55, 140), Size = UDim2.fromOffset(320, 0),
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.55, 196), Size = UDim2.fromOffset(320, 0),
 	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
 }, gui)
 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, board)
@@ -220,6 +224,10 @@ function close()
 end
 
 multiButton.Activated:Connect(close)
+mouthButton.Activated:Connect(function()
+	player:SetAttribute("Mouth", true) -- MovementClient takes the player there
+	close()
+end)
 soloButton.Activated:Connect(function()
 	note.Text = "finding a place of your own..."
 	local ok, answer = pcall(remotes.Solo.InvokeServer, remotes.Solo)

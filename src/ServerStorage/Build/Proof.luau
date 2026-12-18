@@ -90,10 +90,10 @@ return function()
 	-- crane 2 and crane 4: girders still slung; crane 5: a freight cage of stock, lowered far down
 	works:load("G2", S.G2, -14, drums[2])
 	works:load("G4", S.G4, -34, drums[4])
-	works:cage("K5", S.K5, -128, drums[5])
+	works:cage("K5", S.K5, -30, drums[5]) -- on long slings, clear of the rope from the girder above
 	works:block("Lug", "rust", V(89.6, -47, 469), V(90.4, -45.6, 471.8), false)
 	works:hold("SH4", H.SH4.at, "shackle")
-	works:block("Lug", "rust", V(89.6, -141, 489), V(90.4, -139.6, 491.8), false)
+	works:block("Lug", "rust", V(89.6, -141, 507), V(90.4, -139.6, 509.8), false)
 	works:hold("SH5", H.SH5.at, "shackle")
 	-- the cab of crane 1, its window still lit: the crane line's lamp
 	works:block("CraneCab", "steel", V(76, -4, 164), V(84, 4, 176))
@@ -189,6 +189,28 @@ return function()
 	works:block("LampPost", "rust", V(17.6, W.QUAY, 523.6), V(18.4, W.QUAY + 11, 524.4))
 	works:bar("LampArm", "rust", V(18, W.QUAY + 10.6, 524), V(14, W.QUAY + 10.6, 524), 0.4, 0.4, false)
 	works:lamp(V(13.6, W.QUAY + 9.4, 524), 36)
+	-- The two logs: a dispatcher's ledger on the lectern at the bay, and a note left on the watchman's desk below
+	local function log(name: string, look: string, cf: CFrame, size: Vector3, object: string, text: string)
+		local part = works:part(name, look, cf, size, false)
+		part.CanQuery = true
+		part:SetAttribute("Text", text)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "LogPrompt"
+		prompt.ActionText = "Read"
+		prompt.ObjectText = object
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by PromptClient
+		prompt.Parent = part
+	end
+	works:block("Lectern", "steel", V(-23, 0, -15.6), V(-20, 3.6, -14.4))
+	log("Ledger", "paint", CFrame.new(-21.5, 3.75, -15) * CFrame.Angles(math.rad(-12), 0, 0), V(2.6, 0.3, 1.8), "Dispatch ledger",
+		W.LOGS[1])
+	works:block("WatchDesk", "wood", V(20, W.QUAY, 527), V(25, W.QUAY + 2.8, 530))
+	log("Note", "paint", CFrame.new(22.5, W.QUAY + 2.9, 528.5) * CFrame.Angles(0, math.rad(14), 0), V(1.4, 0.06, 1.9), "Note",
+		W.LOGS[2])
 	pad(works, "LandingPad", LANDING)
 	pad(works, "StartPad", START)
 

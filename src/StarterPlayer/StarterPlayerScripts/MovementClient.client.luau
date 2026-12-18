@@ -489,7 +489,7 @@ task.spawn(function()
 	end
 	progressKnown = true
 	tutor:load(if ok and progress then progress.learned else nil)
-	if not ok or not progress or progress.checkpoint == 0 or not progress.spot then
+	if not ok or not progress or progress.checkpoint == 0 or not progress.spot or player:GetAttribute("Mouth") then
 		return
 	end
 	checkpoint = progress.spot
@@ -529,6 +529,37 @@ end)
 actions.HookMode.Pressed:Connect(function()
 	player:SetAttribute("HookMode", Controls.nextHook(controls.hook))
 end)
+
+-- The Mouth (Build/Proof), a proof of the new descent away from the map: the menu sets the player's attribute
+-- Mouth, and in Studio the place's attribute StartInMouth does it on arriving. The player goes to the apron and
+-- falls back there; the server is told, so the move is no death.
+local function goToMouth()
+	local proof = workspace:WaitForChild("Proof", 20)
+	local start = proof and proof:GetAttribute("Start")
+	while not controller do
+		task.wait()
+	end
+	if typeof(start) ~= "Vector3" then
+		return
+	end
+	local mouthRemote = remotes:FindFirstChild("GoToMouth")
+	if mouthRemote then
+		mouthRemote:FireServer()
+	end
+	hud.fade(0, 0.3)
+	checkpoint = start
+	settle(controller, start)
+	hud.fade(1, 0.6)
+end
+player:GetAttributeChangedSignal("Mouth"):Connect(function()
+	if player:GetAttribute("Mouth") then
+		task.spawn(goToMouth)
+	end
+end)
+if RunService:IsStudio() and workspace:GetAttribute("StartInMouth") then
+	player:SetAttribute("Menu", false)
+	player:SetAttribute("Mouth", true)
+end
 
 -- In Studio, setting the player's DevWarp attribute (a Vector3) puts them there, as a checkpoint would:
 -- for looking at the map, and for checking falls.

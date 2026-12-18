@@ -84,6 +84,35 @@ function Chapters.moodAt(y: number)
 	return mood
 end
 
+-- The Mouth (Build/Proof), a proof of the new descent away from the map, has its own light wherever the player is
+-- inside it: a dead roof under an overcast afternoon, dust in the air, almost no colour. Only the work lamps are warm.
+Chapters.proof = {
+	min = Vector3.new(7600, -1500, -200),
+	max = Vector3.new(8400, 400, 800),
+	mood = {
+		ClockTime = 15.2, Brightness = 2.6, Ambient = rgb(150, 142, 132), OutdoorAmbient = rgb(160, 152, 140), Exposure = 0.45,
+		AirColor = rgb(158, 150, 138), AirDecay = rgb(110, 102, 92), Density = 0.28, Haze = 2.6, Glare = 0,
+		Tint = rgb(255, 244, 228), Saturation = -0.6, Contrast = 0.12,
+	},
+}
+
+function Chapters.inProof(position: Vector3?): boolean
+	if not position then
+		return false
+	end
+	local box = Chapters.proof
+	return position.X >= box.min.X and position.X <= box.max.X and position.Y >= box.min.Y and position.Y <= box.max.Y
+		and position.Z >= box.min.Z and position.Z <= box.max.Z
+end
+
+-- The mood for a height, or for a place: inside the Mouth its own.
+function Chapters.moodFor(y: number, position: Vector3?)
+	if Chapters.inProof(position) then
+		return table.clone(Chapters.proof.mood)
+	end
+	return Chapters.moodAt(y)
+end
+
 local function ensure(class: string): Instance
 	local found = Lighting:FindFirstChildOfClass(class)
 	if not found then
@@ -93,9 +122,10 @@ local function ensure(class: string): Instance
 	return found
 end
 
--- Sets the light for a height. Used every frame by the client and once by the map builder.
-function Chapters.apply(y: number)
-	local mood = Chapters.moodAt(y)
+-- Sets the light for a height (and place: see proof). Used every frame by the client and once by the map builder.
+function Chapters.apply(y: number, position: Vector3?)
+	local proof = Chapters.inProof(position)
+	local mood = Chapters.moodFor(y, position)
 	local buried = math.clamp((Chapters.lid - y) / 100, 0, 1)
 	Lighting.ClockTime = mood.ClockTime + (math.max(mood.ClockTime, 18.05) - mood.ClockTime) * buried
 	Lighting.Brightness = mood.Brightness + (math.min(mood.Brightness, 0.6) - mood.Brightness) * buried
@@ -116,9 +146,9 @@ function Chapters.apply(y: number)
 	grade.Saturation = mood.Saturation
 	grade.Contrast = mood.Contrast + 0.07 * buried
 	local bloom = ensure("BloomEffect") :: BloomEffect
-	bloom.Intensity = 0.9
+	bloom.Intensity = if proof then 0.5 else 0.9
 	bloom.Size = 30
-	bloom.Threshold = 1
+	bloom.Threshold = if proof then 1.4 else 1
 	-- What is far away goes soft, as through a lens; nothing near does
 	local lens = ensure("DepthOfFieldEffect") :: DepthOfFieldEffect
 	lens.Enabled = Chapters.lens

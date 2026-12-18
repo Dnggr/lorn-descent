@@ -27,4 +27,16 @@ return function(t)
 		expect.near(Chapters.moodAt(Chapters[2].top).Brightness, a.Brightness, 1e-6)
 		expect.near(Chapters.moodAt(Chapters[2].top - 60).Brightness, (a.Brightness + b.Brightness) / 2, 1e-6)
 	end)
+
+	t.test("the Mouth has its own dead light, only inside it", function()
+		local inside = Vector3.new(8000, -100, 300)
+		expect.truthy(Chapters.inProof(inside))
+		expect.falsy(Chapters.inProof(Vector3.new(0, -100, 300)))
+		expect.falsy(Chapters.inProof(Vector3.new(8000, -3000, 300)))
+		local mood = Chapters.moodFor(inside.Y, inside)
+		expect.near(mood.Saturation, Chapters.proof.mood.Saturation, 1e-6)
+		expect.truthy(mood.Saturation <= -0.2) -- greyer than any chapter
+		expect.near(Chapters.moodFor(0, Vector3.new(0, 0, 0)).Brightness, Chapters[1].mood.Brightness, 1e-6)
+		expect.near(Chapters.moodFor(0).Brightness, Chapters[1].mood.Brightness, 1e-6)
+	end)
 end

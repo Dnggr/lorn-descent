@@ -90,6 +90,21 @@ Speed comes from loading only what is near the player; only the roof's skyline, 
 
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
+## The Mouth (the new descent, a proof)
+The top of chapter I built the new way, away from the map at X 8000: a dispatch works cut open around a pit, with
+four ways down (crane line, pipe racks, freight floors, offices) that meet on a freight quay. The menu's third
+entry, THE MOUTH, takes the player there; in Studio, set the place's attribute `StartInMouth` to true to start there.
+- `Build/MouthWays.luau` is the table: every place stood on (a box), every hold (a point), every edge between them
+  (run, jump, drop, wall-run, slide, swing, lower), and the two logs' words.
+- `Build/Works.luau` is the kit (racks, trays, floors with torn edges and columns, fallen slabs, cranes, loads, a
+  cage, offices, davits, lamps); `Build/Proof.luau` places it by hand from the table. LayerOne builds it too; on its
+  own, run `require(game.ServerStorage.Build.Proof)()` in Edit.
+- `Movement/Reach.luau` flies an edge with the game's own numbers (gravity, jump, rope, wall-run, fall damage) and
+  a margin. `MouthWays_Test` proves every edge; `Build/MouthCheck.luau` flies them again through what was built and
+  looks from the edge at each way's first piece; `Survey.mouth` finds any part not held back to the walls or roof.
+- It has its own light, inside it only (`Chapters.proof`). Holds are things a hook takes (hook blocks, shackles,
+  eyes), with the `Hook` attribute and no glow; the HUD's dots show those in reach.
+
 ## Working on it
 1. Run `python tools/serve.py`.
 2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/rebuild.luau` in Edit mode. It syncs the scripts and rebuilds the map.

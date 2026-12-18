@@ -295,8 +295,11 @@ RunService.Heartbeat:Connect(function(dt: number)
 	if not root then
 		return
 	end
+	-- In the Mouth (Build/Proof) there is no task: the objective stands aside until the player is back on the map
+	local away = Chapters.inProof(root.Position)
+	gui.Enabled = not away
 	local hall = Halls.at(layer, root.Position.Y)
-	if hall ~= shownHall then
+	if hall ~= shownHall and not away then
 		showObjective(hall)
 	end
 	for _, model in CollectionService:GetTagged("Remnant") do

@@ -453,7 +453,7 @@ function Works:jib(name: string, stand, postY: number)
 	for _, s in { -1, 1 } do
 		self:bar("TieBar", "rust", Vector3.new(c.X + s * 1.5, postY - 1, -4), Vector3.new(c.X + s * (half.X - 0.5), top + 0.5, c.Z + half.Z - 2), 0.5, 0.5, false)
 	end
-	self:block("JibTip", "rust", Vector3.new(c.X - half.X, top - 10, c.Z + half.Z - 2), Vector3.new(c.X + half.X, top + 1, c.Z + half.Z))
+	self:block("JibTip", "rust", Vector3.new(c.X - half.X, top - 10, c.Z + half.Z - 2), Vector3.new(c.X + half.X, top - 0.1, c.Z + half.Z))
 	return floor
 end
 

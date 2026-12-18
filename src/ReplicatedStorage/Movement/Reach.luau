@@ -8,6 +8,7 @@
 -- swing let go of over a window of time and not one frame.
 local C = require(script.Parent.Config)
 local Motion = require(script.Parent.Motion)
+local PAY_OUT = require(script.Parent.Controls).PAY_OUT -- rope let out by one tap
 
 local Reach = {}
 
@@ -109,7 +110,8 @@ function Reach.fly(start: Vector3, v: Vector3, opts)
 			wallUntil = t + C.WallRunTime
 			v = Vector3.new(v.X, math.max(v.Y * 0.3, -8), v.Z)
 		end
-		if wallUntil and t < wallUntil and opts.wall and over(opts.wall.box, p - opts.wall.normal * C.WallReach) then
+		-- (a body a hair inside WallReach of the wall did not catch it when played; this asks for 0.4 to spare)
+		if wallUntil and t < wallUntil and opts.wall and over(opts.wall.box, p - opts.wall.normal * (C.WallReach - 0.4)) then
 			v = Motion.wallRun(v, opts.wall.normal, DT)
 		else
 			if wallUntil and t < wallUntil then
@@ -219,7 +221,8 @@ function Reach.swing(from, to, anchor: Vector3, jumped: boolean, solids, aim: Ve
 	-- for it the let-go must have a window
 	local lastWhy = "never lands"
 	facts.window = 0
-	for _, hookAt in { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8 } do
+	-- the hook is fired early in the jump, as players do (played: a hook fired late, right under its hold, was lost)
+	for _, hookAt in { 0.05, 0.2, 0.35, 0.5 } do
 		local best, run = 0, 0
 		local bestFacts = nil
 		for release = hookAt + 0.2, hookAt + 5, DT * 2 do
@@ -338,17 +341,27 @@ function Reach.lower(from, to, anchor: Vector3, solids)
 	if (anchor - (edge + Vector3.yAxis * HOVER)).Magnitude > 14 then
 		return false, "the hold is not by the edge", facts
 	end
-	-- fly it: step off, hook, let out enough, then let go just over the floor
+	-- fly it: run off at full speed, hook, tap out whole lengths (Controls.PAY_OUT each), and hold on until the feet are
+	-- down. Stepping off swings the body; the place below must be under the swing, not only under the hold.
 	local dir = Vector3.new(anchor.X - edge.X, 0, anchor.Z - edge.Z)
 	dir = if dir.Magnitude > 0.01 then dir.Unit else Vector3.zAxis
 	local start = edge + Vector3.yAxis * HOVER
 	local first = (anchor - start).Magnitude
 	local payOut = math.max(need - first, 0)
-	facts.taps = math.ceil(payOut / 30)
-	local r = Reach.fly(start, dir * 8, { target = to, solids = solids, anchor = anchor, hookAt = 0.05, payOut = payOut + 1,
-		release = 0.3 + (payOut + 6) / C.ReelOutSpeed, limit = 12, wish = Vector3.zero })
+	facts.taps = math.ceil(payOut / PAY_OUT)
+	local r = Reach.fly(start, dir * C.SprintSpeed, { target = to, solids = solids, anchor = anchor, hookAt = 0.05,
+		payOut = facts.taps * PAY_OUT, limit = 14, wish = Vector3.zero })
 	local ok, why = judge(r, "lowered")
 	facts.path = r.path
+	-- a body swung that far could as well have swung past: it must come down well inside the place below
+	if ok then
+		local at = to.cf:PointToObjectSpace(r.path[#r.path])
+		local half = to.size / 2
+		local inside = math.min(half.X - math.abs(at.X), half.Z - math.abs(at.Z))
+		if inside < 8 then -- played, a run-off swung 6 further than this flight: the forward key is held a moment
+			return false, string.format("the swing comes down %.1f from the edge of the place below", inside), facts
+		end
+	end
 	return ok, why, facts
 end
 

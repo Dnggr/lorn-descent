@@ -72,7 +72,10 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	local y = root.Position.Y
 	smoothY = if smoothY then smoothY + (y - smoothY) * (1 - math.exp(-2.5 * dt)) else y
-	Chapters.apply(smoothY)
+	Chapters.apply(smoothY, root.Position)
+	if Chapters.inProof(root.Position) then
+		return -- the Mouth is a proof away from the map: no chapter or hall to announce
+	end
 
 	-- Only count a chapter once the player is standing in it, not while falling past.
 	local state = character:GetAttribute("MoveState")

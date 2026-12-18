@@ -559,6 +559,17 @@ local function joined(player: Player)
 	end
 end
 
+-- The Mouth (Build/Proof), from the menu: the client moves itself there; it is no death, and no progress.
+local goToMouth = Instance.new("RemoteEvent")
+goToMouth.Name = "GoToMouth"
+goToMouth.Parent = remotes
+goToMouth.OnServerEvent:Connect(function(player: Player)
+	local state = states[player]
+	if state then
+		FallWatch.moved(state.watch)
+	end
+end)
+
 -- In Studio, DevWarp moves the player as a checkpoint would; the client says so, and it is no death.
 if game:GetService("RunService"):IsStudio() then
 	local devMoved = Instance.new("RemoteEvent")
