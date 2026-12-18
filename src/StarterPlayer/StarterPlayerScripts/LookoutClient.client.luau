@@ -12,7 +12,9 @@ local Chapters = require(World:WaitForChild("Chapters"))
 local Flight = require(World:WaitForChild("Flight"))
 
 local SECONDS_PER_LEG = 6.5
-local THIN_AIR = 0.6 -- share of the chapter's haze left during a flight
+-- Share of the chapter's haze left during a flight. Only in the open air above the lid: in the gorge the haze is
+-- what hides its caps, and they sit just where the haze has them (Build/Void), so there it is left as it is.
+local THIN_AIR = 0.6
 local HIDDEN = { "MovementHud", "Objective", "ChapterCard", "Panel", "PromptHint" }
 
 local player = Players.LocalPlayer
@@ -96,12 +98,13 @@ local function fly(scope: Instance)
 		end
 	end)
 	local duration = (#points - 1) * SECONDS_PER_LEG
+	local thin = if (scope :: BasePart).Position.Y > Chapters.lid then THIN_AIR else 1
 	-- After the movement camera, which would otherwise add its own sway
 	RunService:BindToRenderStep("Lookout", Enum.RenderPriority.Camera.Value + 5, function()
 		local alpha = math.clamp((os.clock() - began) / duration, 0, 1)
 		camera.CFrame = Flight.at(points, targets, alpha)
 		camera.FieldOfView = 72
-		Chapters.clarity = 1 + (THIN_AIR - 1) * math.min((os.clock() - began) / 2, 1)
+		Chapters.clarity = 1 + (thin - 1) * math.min((os.clock() - began) / 2, 1)
 	end)
 	while not skipped and os.clock() - began < duration + 1 and root.Parent do
 		task.wait()

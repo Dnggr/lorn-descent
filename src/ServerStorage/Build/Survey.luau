@@ -34,7 +34,8 @@ end
 local function setPieces(hall: Instance): { Instance }
 	local list = {}
 	for _, child in hall:GetChildren() do
-		if child:IsA("Model") and not isDressing(child.Name) then
+		-- Builders are posed on their walls by each client while playing; built, they rest in a heap
+		if child:IsA("Model") and not isDressing(child.Name) and not child:HasTag("Builder") then
 			table.insert(list, child)
 		end
 	end

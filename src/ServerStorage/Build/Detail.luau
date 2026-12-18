@@ -205,7 +205,8 @@ function Detail.facade(parent: Instance, frame: CFrame, colors, area, uses: { st
 			kit:trim("Seam", "Dark", V(x, y + 0.6, area.z + 0.1), V(w, 0.9, 0.5))
 			kit:trim("Conduit", "Rust", V(x - w / 2 + 4, y + h / 2, area.z + 0.7), V(1.1, h, 1.1))
 			for _ = 1, 2 do
-				kit:trim("JunctionBox", if random:NextNumber() < 0.5 then "Panel" else "Rust", V(x - w / 2 + 4.4, y + h * random:NextNumber(0.1, 0.9), area.z + 1.3),
+				-- Its back stands clear of the conduit's and the vents' backs: faces that near flicker
+				kit:trim("JunctionBox", if random:NextNumber() < 0.5 then "Panel" else "Rust", V(x - w / 2 + 4.4, y + h * random:NextNumber(0.1, 0.9), area.z + 1.62),
 					V(random:NextNumber(3, 6), random:NextNumber(4, 11), 2.6))
 			end
 			Detail[use](kit, x, y + inset / 2, area.z, w - inset * 2, h - inset, random, if label then label(x, y + h / 2) else nil)
@@ -276,7 +277,8 @@ function Detail.hangingTower(kit, top: Vector3, length: number, width: number, r
 end
 
 -- A dead machine the size of a building, hung up by its own cables. frame looks out from the wall along -Z.
-function Detail.giant(kit, frame: CFrame, s: number, random: Random)
+-- hang is how far above it the cables are tied, if they have to reach something.
+function Detail.giant(kit, frame: CFrame, s: number, random: Random, hang: number?)
 	local function put(name: string, surface: string, offset: CFrame, size: Vector3, shape: Enum.PartType?): Part
 		local at = frame * offset
 		local part = kit:trim(name, surface, at.Position, size * s, at.Rotation)
@@ -325,9 +327,10 @@ function Detail.giant(kit, frame: CFrame, s: number, random: Random)
 		put("GiantGuts", "Rust", CFrame.new(from - V(0, drop / 2, 0)) * CFrame.Angles(random:NextNumber(-0.08, 0.08), 0, random:NextNumber(-0.08, 0.08)),
 			V(0.5 + random:NextNumber() * 1.2, drop, 0.7))
 	end
+	local high = hang or 120 + 110 * s
 	for i = 1, 6 do
 		local x = (i - 3.5) * 13
-		put("GiantSling", "Rust", CFrame.new(x * 1.2, 120, 6) * CFrame.Angles(0, 0, -x * 0.003), V(1.8, 220, 1.8))
+		put("GiantSling", "Rust", CFrame.new(x * 1.2, (10 + high) / 2, 6) * CFrame.Angles(0, 0, -x * 0.003), V(1.8, (high - 10) / s, 1.8))
 	end
 end
 

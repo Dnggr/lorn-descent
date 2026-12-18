@@ -153,10 +153,10 @@ return function(layer: Instance, context, door: Vector3, hall)
 		local model = Instance.new("Model")
 		model.Name = "Giant" .. i
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-		Detail.giant(Kit.new(model, frame, chapter.colors), CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0)), if i == 1 then 1.5 else 1.25, Random.new(i))
-		-- It swings on its cables, barely
-		local s = if i == 1 then 1.5 else 1.25
-		Mover.mark(model, frame * CFrame.new(spot + Vector3.yAxis * 230 * s), { Sway = Vector3.new(0.03, 0.05, 0.035), Cycle = 12 + i * 2, Phase = i * 0.3 })
+		-- Its cables go all the way up to the ceiling, and it swings on them, barely
+		local hang = top - spot.Y
+		Detail.giant(Kit.new(model, frame, chapter.colors), CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0)), if i == 1 then 1.5 else 1.25, Random.new(i), hang)
+		Mover.mark(model, frame * CFrame.new(spot + Vector3.yAxis * hang), { Sway = Vector3.new(0.03, 0.05, 0.035) * math.min(300 / hang, 1), Cycle = 12 + i * 2, Phase = i * 0.3 })
 		model.Parent = layer
 	end
 	local function at(x: number, y: number, z: number): Vector3

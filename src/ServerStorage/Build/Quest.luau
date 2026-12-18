@@ -132,9 +132,16 @@ function Quest.door(part: BasePart, chapter: number, offset: Vector3)
 end
 
 -- Two striped leaves over the mouth of a slide. edge is the middle of the hole's near side, at floor height.
+-- The slide drops away under them, so they rest on a frame: a sill down each side for the leaves to slide over,
+-- and a lintel across the far end that comes down to meet the slide's roof.
 function Quest.hatch(parent: Instance, frame: CFrame, edge: Vector3, chapter: number, color: Color3)
 	local model = newModel(parent, "Hatch" .. chapter, true)
 	local kit = Kit.new(model, frame, { main = color, accent = color })
+	local length = Kit.HoleLength
+	for _, side in { -1, 1 } do
+		kit:part("HatchSill", "Panel", edge + V(side * 19, -4.9, length / 2 + 4), V(8, 4, length + 8))
+	end
+	kit:part("HatchLintel", "Panel", edge + V(0, -13, length + 4), V(46, 26, 8))
 	for _, side in { -1, 1 } do
 		local centre = edge + V(side * 7.5, -1.8, Kit.HoleLength / 2)
 		local offset = frame:VectorToWorldSpace(V(side * 15.5, 0, 0))

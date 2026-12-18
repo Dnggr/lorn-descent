@@ -14,7 +14,6 @@ local Routes = require(script.Parent.Routes)
 local Styles = require(script.Parent.Styles)
 local Void = require(script.Parent.Void)
 
-local HALF = 320 -- where the pump halls and their walls stand, once the place is dressed
 local PIER = 180 -- from the doorway to the circle the route takes
 
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
@@ -65,21 +64,28 @@ local function buildColumn(kit, top: number, floor: number, seed: number)
 	end
 end
 
--- The pumps themselves: pistons as tall as buildings, three to a corner, still beating.
-local function buildPistons(kit, top: number, floor: number)
+-- The pumps themselves: pistons as tall as buildings, three to a corner, still beating. Each stack runs in two rails
+-- that stand in the gorge like the core does, from above the haze to below it; yokes between them carry the housings.
+local PISTONS = 362
+local function buildPistons(kit, far, top: number, floor: number, high: number, low: number)
 	local step = (top - floor) / 3
 	for corner = 0, 3 do
 		local turn = CFrame.Angles(0, corner * math.pi / 2 + math.pi / 4, 0)
-		local x, z = turn.ZVector.X * 362, turn.ZVector.Z * 362
+		local x, z = turn.ZVector.X * PISTONS, turn.ZVector.Z * PISTONS
 		local function upright(to, name: string, surface: string, y: number, length: number, diameter: number)
 			Detail.Round(to, name, surface, Vector3.new(x, y, z), length, diameter, UPRIGHT)
 		end
 		for side = -1, 1, 2 do
-			local rail = Vector3.new(x, (top + floor) / 2, z) + turn.XVector * side * 47
-			kit:trim("PistonRail", "Rust", rail, Vector3.new(7, top - floor, 9), turn)
+			local rail = Vector3.new(x, 0, z) + turn.XVector * side * 47
+			-- Square to the gorge, so a rail stays one box however it is cut
+			local size = Vector3.new(9, high - low, 9)
+			Void.slab(far, "PistonRail", "Rust", Vector3.new(rail.X, (high + low) / 2, rail.Z), size, true)
 		end
 		for level = 0, 2 do
 			local base = floor + level * step
+			for _, up in { 20, 97 } do
+				kit:part("PistonYoke", "Rust", Vector3.new(x, base + up, z), Vector3.new(96, 6, 10), turn)
+			end
 			upright(kit, "PistonHousing", "Panel", base + 50, 100, 62)
 			upright(kit, "PistonCollar", "Rust", base + 97, 10, 72)
 			upright(kit, "PistonCollar", "Rust", base + 20, 12, 70)
@@ -95,21 +101,10 @@ local function buildPistons(kit, top: number, floor: number)
 	end
 end
 
--- Pump halls on the walls, and the mains that join them to the column.
-local function buildWalls(layer: Instance, frame: CFrame, colors, top: number, floor: number, doorY: number, hall, route: { Instance })
+-- The mains that join the column to its pumps. The pump halls that stood on the walls went with the walls: the
+-- hall stands in the open gorge now, and a wall of rooms with nothing behind it would float.
+local function buildMains(layer: Instance, frame: CFrame, colors, top: number, floor: number, hall, route: { Instance })
 	local random = Random.new(hall.seed + 17)
-	local rows = math.floor((top - floor) / 165)
-	for side = 0, 3 do
-		local wall = frame * CFrame.Angles(0, -side * math.pi / 2, 0) * CFrame.new(-HALF, 0, -HALF)
-		Detail.facade(layer, wall, colors, { x0 = 20, x1 = HALF * 2 - 20, y0 = floor + 4, y1 = top - 6, columns = 5, rows = rows, inset = 9, z = 0, seed = side * 2 },
-			hall.walls, random,
-			function(x: number, y: number, _w: number, h: number): boolean
-				return side == 0 and math.abs(x - HALF) < 160 and y < doorY + 50 and y + h > doorY - 10
-			end,
-			function(x: number, y: number): string
-				return `{if hall.mains then "PUMP" else "BLOCK"} {side + 1}-{math.floor((top - y) / 165) + 1}{string.char(65 + x // 160)}`
-			end)
-	end
 	if not hall.mains then
 		return
 	end
@@ -122,12 +117,14 @@ local function buildWalls(layer: Instance, frame: CFrame, colors, top: number, f
 	local kit = Kit.new(model, frame, colors)
 	for i = 1, 26 do
 		local y = floor + 50 + (top - floor - 110) * i / 26
-		local turn = CFrame.Angles(0, i * math.pi / 2 + (i % 3 - 1) * 0.35, 0)
-		local length = HALF / math.max(math.abs(turn.XVector.X), math.abs(turn.XVector.Z)) - 24
+		-- Out to a stack of pistons (see buildPistons), ending in a manifold bolted across its rails
+		local turn = CFrame.Angles(0, i * math.pi / 2 - math.pi / 4, 0)
+		local length = PISTONS - 36 - 24
 		local centre = turn.XVector * (length / 2 + 24) + Vector3.yAxis * y
 		if #workspace:GetPartBoundsInBox(frame * CFrame.new(centre) * turn, Vector3.new(length, 74, 66), overlap) == 0 then
 			local diameter = random:NextNumber(14, 26)
 			kit:pipe(centre, length, diameter, turn, if i % 2 == 0 then "Rust" else "Panel")
+			kit:part("MainManifold", "Panel", turn.XVector * (PISTONS - 33) + Vector3.yAxis * y, Vector3.new(6, diameter + 16, 103), turn)
 			for j = 1, 4 do
 				Detail.Round(kit, "MainFlange", "Rust", turn.XVector * (24 + length * j / 4.4) + Vector3.yAxis * y, 4, diameter + 5, turn)
 			end
@@ -218,12 +215,18 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	end
 	Void.slab(far, "CoreFar", "Mega", Vector3.new(0, (floor - near + low) / 2, 0), Vector3.new(thick, floor - near - low, thick), true)
 	if hall.pistons and not Halls.grey then
-		buildPistons(kit, top, floor)
+		buildPistons(kit, far, top, floor, high, low)
 	end
 	if hall.hanging and not Halls.grey then
 		local random = Random.new(hall.seed)
 		for i = 1, 12 do
 			local angle = i / 12 * math.pi * 2 + 0.26
+			-- There is no ceiling: each hangs from a jib out of the tower, held by a stay from higher up
+			local out = Vector3.new(math.sin(angle), 0, math.cos(angle))
+			local from, to = out * (spine / 2 - 2), out * 245
+			local middle = (from + to) / 2 + Vector3.yAxis * (top + 5)
+			kit:part("HangJib", "Rust", middle, Vector3.new(9, 10, (to - from).Magnitude), CFrame.lookAt(middle, to + Vector3.yAxis * (top + 5)).Rotation)
+			Detail.Beam(kit, "HangStay", "Rust", from + Vector3.yAxis * (top + 150), out * 236 + Vector3.yAxis * (top + 10), 2.4)
 			local model = Instance.new("Model")
 			model.Name = "HangingTower" .. i
 			Detail.hangingTower(Kit.new(model, frame, chapter.colors), Vector3.new(math.sin(angle) * 235, top, math.cos(angle) * 235),
@@ -234,7 +237,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	end
 	shell.Parent = layer
 	if not Halls.grey then -- dressing for the second pass; the walls it stands on are the gorge's now
-		buildWalls(layer, frame, kit.colors, top, floor, door.Y, hall, { route })
+		buildMains(layer, frame, kit.colors, top, floor, hall, { route })
 		local function at(x: number, y: number, z: number): Vector3
 			return frame * Vector3.new(x, door.Y + y, z)
 		end
@@ -245,7 +248,8 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 			{ at(-120, -430, 215), at(10, -230, 0) },
 		})
 		Quest.hatch(layer, frame, edge, hall.index, chapter.colors.accent)
-		Quest.panel(layer, frame * CFrame.new(edge + Vector3.new(21, 0, -4)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
+		-- On the deck before the hatch, where the player stands
+		Quest.panel(layer, frame * CFrame.new(edge + Vector3.new(10.5, 0, -11)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
 	end
 	context.addNode(frame * (edge + Vector3.new(0, 6, -7)))
 	context.addNode(frame * (edge + Vector3.new(0, -60, 110)))

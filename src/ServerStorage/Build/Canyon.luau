@@ -86,7 +86,9 @@ local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number
 end
 
 -- A crane as wide as the street, forever carrying somebody's house to somewhere else; and the fans that feed the air.
-local function buildMachines(kit, halfZ: number, top: number, floor: number, lived: boolean)
+-- Both ends of the street are open now, so each fan sits in a frame from blade to blade, and none is put where
+-- the route or the way down passes.
+local function buildMachines(kit, halfZ: number, top: number, floor: number, lived: boolean, route: { Instance })
 	for _, side in { -1, 1 } do
 		kit:trim("CraneRail", "Rust", Vector3.new(side * (WALL - 2), top - 15, 0), Vector3.new(4, 4, halfZ * 2))
 	end
@@ -115,11 +117,21 @@ local function buildMachines(kit, halfZ: number, top: number, floor: number, liv
 		end
 		crane:glow(Vector3.new(0, top - 44.2, z), Vector3.new(3, 0.4, 14), 50, kit.colors.accent)
 	end
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = route
 	for _, side in { -1, 1 } do
 		local wall = Kit.new(kit.parent, kit.frame * CFrame.Angles(0, if side == 1 then math.pi else 0, 0), kit.colors)
 		for i = 1, 3 do
 			local centre = Vector3.new(0, floor + (top - floor) * (i * 0.3 - 0.02), -halfZ)
+			if #workspace:GetPartBoundsInBox(wall.frame * CFrame.new(centre + Vector3.zAxis * 9), Vector3.new(124, 112, 26), overlap) > 0 then
+				continue
+			end
+			for _, up in { -1, 1 } do
+				wall:part("FanFrame", "Rust", centre + Vector3.new(0, up * 51, 4), Vector3.new(WALL * 2, 6, 8))
+			end
 			Detail.Round(wall, "FanHousing", "Rust", centre + Vector3.zAxis * 4, 8, 96, Detail.Outward)
+			wall:part("FanAxle", "Panel", centre + Vector3.zAxis * 11.5, Vector3.new(4, 4, 8))
 			Detail.Round(wall, "FanGlow", "Dark", centre + Vector3.zAxis * 4.6, 8, 86, Detail.Outward)
 			local light = wall:glow(centre + Vector3.zAxis * 9, Vector3.new(26, 26, 0.6), 60, if i % 2 == 0 then kit.colors.main else kit.colors.accent)
 			light.CFrame *= CFrame.Angles(0, 0, math.pi / 4)
@@ -153,8 +165,10 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	folder.Name = "Route"
 	folder.Parent = layer
 	table.insert(route, folder)
+	local crossings = {}
 	local function crossing(name: string, y: number, z: number)
 		local model = Instance.new("Model")
+		table.insert(crossings, model)
 		model.Name = name
 		local kit = Kit.new(model, frame, chapter.colors)
 		kit:part("Crossing", "Floor", Vector3.new(0, y - 1.5, z), Vector3.new(WALL * 2, 3, CROSSING))
@@ -223,11 +237,17 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 			end
 		end
 	end
-	if not Halls.grey then
-		buildMachines(kit, halfZ, top, floor, lived)
-	end
 	shell.Parent = layer
 	table.insert(route, shell:FindFirstChild("ChuteWall"))
+	if not Halls.grey then
+		local around = { folder }
+		for _, part in shell:GetChildren() do
+			if part.Name:match("^Chute") then
+				table.insert(around, part)
+			end
+		end
+		buildMachines(kit, halfZ, top, floor, lived, around)
+	end
 	if Halls.grey then
 		context.addNode(frame * (mouth + Vector3.new(0, 6, -6)))
 		context.addNode(frame * (mouth + Vector3.new(0, -60, 110)))
@@ -236,10 +256,17 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	if lived then
 		buildHouses(layer, frame, chapter.colors, halfZ, top, floor, route, hall.seed)
 	else
+		-- No room is put where a crossing meets the wall: it would stand through the deck
+		local overlap = OverlapParams.new()
+		overlap.FilterType = Enum.RaycastFilterType.Include
+		overlap.FilterDescendantsInstances = crossings
 		for _, side in { -1, 1 } do
-			Detail.facade(layer, frame * CFrame.new(side * WALL, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0), chapter.colors,
+			local wall = frame * CFrame.new(side * WALL, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0)
+			Detail.facade(layer, wall, chapter.colors,
 				{ x0 = -halfZ + 6, x1 = halfZ - 6, y0 = floor + 4, y1 = top - 24, columns = math.floor(halfZ / 60), rows = math.floor((top - floor) / 130),
-					inset = 10, z = 0, seed = hall.seed % 7 + side }, hall.walls, random, nil, function(x: number, y: number): string
+					inset = 10, z = 0, seed = hall.seed % 7 + side }, hall.walls, random, function(x: number, y: number, w: number, h: number): boolean
+					return #workspace:GetPartBoundsInBox(wall * CFrame.new(x, y + h / 2, 7), Vector3.new(w, h + 8, 14), overlap) > 0
+				end, function(x: number, y: number): string
 					return `{string.char(math.clamp(65 + (x + halfZ) // 100, 65, 90))}{math.floor(-y / 10)}`
 				end)
 		end
@@ -254,9 +281,10 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 			{ at(0, -170, z0 + 330), at(0, -120, z0 + 60) },
 		})
 	Quest.hatch(layer, frame, mouth, hall.index, chapter.colors.accent)
-	Quest.panel(layer, frame * CFrame.new(mouth + Vector3.new(21, 0, -2)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
+	-- On the deck before the hatch, where the player stands
+	Quest.panel(layer, frame * CFrame.new(mouth + Vector3.new(10.5, 0, -9)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
 	if hall.route == "Lanterns" then
-		Quest.remnant(layer, frame * CFrame.new(mouth + Vector3.new(27, 0, -6)) * CFrame.Angles(0, 0.4, 0), "vane", chapter.colors.main)
+		Quest.remnant(layer, frame * CFrame.new(mouth + Vector3.new(-11, 0, -9)) * CFrame.Angles(0, 0.4, 0), "vane", chapter.colors.main)
 	end
 	context.addNode(frame * (mouth + Vector3.new(0, 6, -6)))
 	context.addNode(frame * (mouth + Vector3.new(0, -60, 110)))
