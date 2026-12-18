@@ -82,8 +82,8 @@ press. The user walks it and approves the size before it is dressed.
 ## Not checked, and open for the second pass
 - Graphics quality 1: whether sky shows where far parts are not drawn. It could not be set from the tools.
 - A person riding the lift, a chute, a rope and a wire with the fall rule on (the bot plays without it).
-- Halls 4 to 12 were looked at from the editor's camera only once, before the last rebuild; hall 2, hall 3 and the
-  shaft's bottom were looked at from the player's eye.
+- Looked at from the player's eye: the shaft's bottom, hall 2 and hall 3. From the editor's camera: halls 3, 6
+  and 10. Halls 4, 5, 7, 8, 9, 11 and 12 have not been looked at since the change.
 - Scopes thin the haze: when they come back the caps may show through them.
 - The shaft keeps its fuses and terminals; its lift opens without them while the map is grey.
 - Pump halls, pistons, house fronts and hanging towers were built against walls and ceilings that are gone. They
