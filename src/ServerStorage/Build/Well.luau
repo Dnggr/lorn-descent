@@ -248,6 +248,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 			{ at(-120, -430, 215), at(10, -230, 0) },
 		})
 		Quest.hatch(layer, frame, edge, hall.index, chapter.colors.accent)
+		Detail.lighten(layer)
 		-- On the deck before the hatch, where the player stands
 		Quest.panel(layer, frame * CFrame.new(edge + Vector3.new(10.5, 0, -11)) * CFrame.Angles(0, math.pi, 0), hall.index, 3, chapter.colors.accent)
 	end

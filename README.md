@@ -6,8 +6,10 @@ Sprint, slide, wall-run and swing on a physics grapple.
 **Status:** four chapters of three halls each, 11 000 studs deep, playable from the sunset roof to the sealed gate.
 The halls stand in one gorge 1 800 studs wide with no floor anywhere: every look down ends in haze.
 
-**Grey first pass.** `Halls.grey` in `World/Halls.luau` is on: halls 2 to 12 are shapes, routes and warrens only, with
-nothing to switch on, talk to or look through, and every way down open. The table below is what comes back when it is turned off.
+**Dressed.** `Halls.grey` in `World/Halls.luau` is off: every hall has three things to switch on, terminals, remnants,
+a scope, and a hatch at its exit that opens once the three are done. Turned on again, it builds halls 2 to 12 as bare
+shapes, routes and warrens with every way down open. Halls stand in the open gorge, so the wells have no rings of
+rooms round them any more: the tower halls keep the rooms on their own core, the pump halls their pistons and mains.
 
 | Chapter | Halls | To switch on in each hall |
 | --- | --- | --- |
@@ -74,11 +76,14 @@ Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 Tasks and what remnants say are in `World/Tasks.luau`. What the structures look like is in `Build/Detail.luau`.
 Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau`; fog and dust are in `WeatherClient`.
 After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
+`Build/Survey.luau` looks over a built map for set pieces that float, things to use with no floor, and dressing
+through a deck or in a hop's way; `Survey_Test` fails while it finds any.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
 Progress is saved per player in the `Progress_v5` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
-`tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land; its header says how to run it.
+`tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land, then switches on every
+hall's three things and checks its exit opens; its header says how to run it.
 It also adds up seconds per hall, which is how the length of a chapter is measured.
 In Studio, `player:SetAttribute("DevWarp", Vector3.new(...))` on the client puts the player anywhere, as a checkpoint would.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.

@@ -286,6 +286,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	if hall.route == "Lanterns" then
 		Quest.remnant(layer, frame * CFrame.new(mouth + Vector3.new(-11, 0, -9)) * CFrame.Angles(0, 0.4, 0), "vane", chapter.colors.main)
 	end
+	Detail.lighten(layer)
 	context.addNode(frame * (mouth + Vector3.new(0, 6, -6)))
 	context.addNode(frame * (mouth + Vector3.new(0, -60, 110)))
 	return frame * (mouth + Vector3.new(0, -Kit.ChuteDrop, Kit.ChuteRun))

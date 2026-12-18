@@ -216,6 +216,24 @@ function Detail.facade(parent: Instance, frame: CFrame, colors, area, uses: { st
 	end
 end
 
+-- Makes a dressed hall cheaper to draw, measured 2026-12-18 with the graphics card near its budget: the floors of rooms
+-- on the walls cast no shadow, nor do house roofs and air units, and only every third stair door lights its landing
+-- (its lamp still glows). Hall 1's shaft keeps its own.
+local QUIET = { Walkway = true, Landing = true, HallFloor = true, HouseRoof = true, AirUnit = true }
+function Detail.lighten(folder: Instance)
+	local doors = 0
+	for _, part in folder:GetDescendants() do
+		if part:IsA("BasePart") and QUIET[part.Name] then
+			part.CastShadow = false
+		elseif part:IsA("PointLight") and part.Parent.Name == "Glow" and part.Parent.Parent.Name == "Facade_stairs" and part.Range == 26 then
+			doors += 1
+			if doors % 3 ~= 0 then
+				part:Destroy()
+			end
+		end
+	end
+end
+
 -- A stone bridge on one arch, with a row of smaller arches through its side.
 function Detail.archBridge(kit, from: Vector3, to: Vector3, width: number, rise: number)
 	local middle = (from + to) / 2
