@@ -71,6 +71,7 @@ return {
 
 	-- Falls (impact speed)
 	SafeImpact = 62,
+	VoidFall = 200, -- studs of fall with nothing held before the void takes the player; there are no floors to land on
 	FatalImpact = 115,
 	MaxFallTime = 2.6, -- seconds at fatal speed before the fall is called
 	HealthRegen = 12,

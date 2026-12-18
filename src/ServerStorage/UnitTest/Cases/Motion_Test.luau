@@ -151,4 +151,28 @@ return function(t)
 		expect.equal(Motion.stamina(99, "Rest", 10), C.MaxStamina)
 		expect.equal(Motion.stamina(50, "Air", 1), 50)
 	end)
+
+	t.test("a long free fall is lost to the void", function()
+		local hold, lost = Motion.voidFall(100, -99, false, 200)
+		expect.equal(hold, 100)
+		expect.falsy(lost)
+		hold, lost = Motion.voidFall(100, -101, false, 200)
+		expect.truthy(lost)
+	end)
+
+	t.test("anything held on to is not a fall, however far it goes down", function()
+		local hold, lost = 100, false
+		for y = 100, -900, -50 do -- a chute, a lift, a rope
+			hold, lost = Motion.voidFall(hold, y, true, 200)
+			expect.equal(hold, y)
+			expect.falsy(lost)
+		end
+	end)
+
+	t.test("a fall starts counting from where the player was put", function()
+		-- after a teleport the hold is the new height, so the old one cannot kill
+		local hold, lost = Motion.voidFall(-5000, -5010, false, C.VoidFall)
+		expect.falsy(lost)
+		expect.equal(C.VoidFall, 200)
+	end)
 end

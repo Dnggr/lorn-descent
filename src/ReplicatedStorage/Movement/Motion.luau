@@ -103,4 +103,14 @@ function Motion.stamina(value: number, mode: string, dt: number): number
 	return math.clamp(value + STAMINA_RATE[mode] * dt, 0, C.MaxStamina)
 end
 
+-- Where there is no floor, a long fall with nothing held has to end somewhere. holdY is the height the fall is
+-- counted from: it follows the player while they hold on to anything, and the top of a jump.
+-- Returns the new holdY, and whether the player is lost.
+function Motion.voidFall(holdY: number, y: number, held: boolean, limit: number): (number, boolean)
+	if held or y > holdY then
+		return y, false
+	end
+	return holdY, holdY - y > limit
+end
+
 return Motion

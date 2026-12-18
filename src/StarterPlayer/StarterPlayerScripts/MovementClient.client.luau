@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Movement = ReplicatedStorage:WaitForChild("Movement")
+local C = require(Movement:WaitForChild("Config"))
 local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
+local Motion = require(Movement:WaitForChild("Motion"))
 local World = ReplicatedStorage:WaitForChild("World")
 local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
 local Chapters = require(World:WaitForChild("Chapters"))
@@ -28,6 +30,7 @@ local deepest = 0
 local stride = 0
 local nextDistantNoise = 12
 local trembling = false
+local holdY = math.huge -- where a fall is counted from; see Motion.voidFall
 local roll, fov, headOffset, dip = 0, BASE_FOV, 0, 0
 
 local function spawnPoint(part: BasePart): Vector3
@@ -146,7 +149,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 	character:SetAttribute("Speed", controller.velocity.Magnitude)
 
 	local position = controller.root.Position
-	if position.Y < (workspace:GetAttribute("KillY") or -1000) then
+	-- Held: standing, sliding, on a wall or a rope, or kept still while a checkpoint loads
+	local held = controller.state ~= "Air" or controller.rope ~= nil or controller.root.Anchored
+	local lost
+	holdY, lost = Motion.voidFall(if holdY == math.huge then position.Y else holdY, position.Y, held, C.VoidFall)
+	if lost or position.Y < (workspace:GetAttribute("KillY") or -math.huge) then
+		holdY = math.huge
 		controller:hurt(100)
 	end
 end)
