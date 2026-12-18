@@ -36,6 +36,16 @@ return function(t)
 		expect.equal(Readout.progress(-Chapters.gateDepth * 2), 1)
 	end)
 
+	t.test("a pad the server has not saved is asked for again, once a second, while standing on it", function()
+		-- Just after a warp the server has not seen the player arrive and refuses the pad
+		expect.equal(Readout.askAgain(12, 11, 0, 100), true)
+		expect.equal(Readout.askAgain(12, 11, 99.5, 100), false) -- asked half a second ago
+		expect.equal(Readout.askAgain(12, 11, 98.9, 100), true)
+		expect.equal(Readout.askAgain(12, 12, 0, 100), false) -- saved
+		expect.equal(Readout.askAgain(12, 30, 0, 100), false) -- an earlier pad, already passed
+		expect.equal(Readout.askAgain(12, nil, 0, 100), true) -- nothing heard from the server yet
+	end)
+
 	t.test("a fall gets a line, and the next fall a different one", function()
 		local first, second = Readout.fallen(1), Readout.fallen(2)
 		expect.truthy(type(first) == "string" and #first > 0 and #first < 40)

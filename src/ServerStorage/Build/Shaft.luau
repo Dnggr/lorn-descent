@@ -333,6 +333,10 @@ local function buildRigging(parent: Instance, profiles: { any })
 		for _, x in { 90, 335 } do
 			kit:pipe(Vector3.new(x, heightAt(profile, x) - 10, 12), 130, 6, CFrame.Angles(0, 0, math.rad(90)))
 		end
+		if index == 1 then
+			-- Something lit to hook within a few steps of the first pad, where the hook lesson first speaks
+			kit:hangingHook(76, heightAt(profile, 76) + 16, 44, 30)
+		end
 		model.Parent = parent
 		task.wait()
 	end

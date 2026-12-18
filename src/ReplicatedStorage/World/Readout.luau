@@ -44,6 +44,13 @@ function Readout.progress(y: number): number
 	return math.clamp(-y / Chapters.gateDepth, 0, 1)
 end
 
+-- Whether to tell the server again about the pad the player stands on. The server refuses a pad until it has seen
+-- the player near it, which right after a warp it may not have; saved is what it last said it kept (nil: not yet).
+local ASK_EVERY = 1
+function Readout.askAgain(index: number, saved: number?, asked: number, now: number): boolean
+	return index > (saved or 0) and now - asked >= ASK_EVERY
+end
+
 -- The line for the player's nth fall this session.
 function Readout.fallen(count: number): string
 	return FALLEN[(count - 1) % #FALLEN + 1]

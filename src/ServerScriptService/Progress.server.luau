@@ -86,6 +86,7 @@ local function load(player: Player)
 		end
 	end
 	state.loaded = true
+	player:SetAttribute("Saved", state.checkpoint) -- the client asks again for a pad until this reaches it
 end
 
 local function save(player: Player)
@@ -168,6 +169,7 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		state.checkpoint = 0
 		state.tasks = {}
 		state.dirty = true
+		player:SetAttribute("Saved", 0)
 	elseif validIndex(index) and index > state.checkpoint and nearSpot(player, index, 60) then
 		-- Every hall opened on the way here counts, pads skipped or not
 		for passed = state.checkpoint + 1, index do
@@ -177,6 +179,7 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		end
 		state.checkpoint = index
 		state.dirty = true
+		player:SetAttribute("Saved", index)
 	end
 end)
 

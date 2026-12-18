@@ -4,6 +4,8 @@
 -- 3. On the client:  require(game.ReplicatedStorage.DevBot)   Delete DevBot afterwards. Results collect in shared.bot.log; shared.bot.done turns true at the end.
 -- Set shared.only = { [12] = true } first to replay chosen hops.
 -- shared.bot.seconds adds up the time of landed hops per hall, for the length of each chapter.
+-- After the hops it switches on every hall's three things and checks each exit opens: shared.bot.tasks.
+-- shared.onlyTasks = true skips the hops; shared.onlyHalls = { [5] = true } limits the tasks to chosen halls.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -173,7 +175,7 @@ local function brainFor(hop)
 end
 
 local hops = HttpService:JSONDecode(workspace:GetAttribute("Hops"))
-local bot = { log = {}, done = false, count = #hops, seconds = {} }
+local bot = { log = {}, done = false, count = #hops, seconds = {}, tasks = {} }
 shared.bot = bot
 bot.finish = function() connection:Disconnect() end
 
@@ -216,8 +218,87 @@ local function attempt(hop): (boolean, string, number?)
 		flat(p - from):Dot(dir), flat(to - from).Magnitude, p.Y - from.Y, to.Y - from.Y, top, health)
 end
 
+-- Then the tasks: from the spot the exit's board sends a player back to, walk to each thing to switch on, use its
+-- prompt as a player would, and see that the hall's hatch opens once all three are done.
+local CollectionService = game:GetService("CollectionService")
+local function doTasks()
+	local layer = workspace.LayerOne
+	local Tasks = require(ReplicatedStorage.World.Tasks)
+	for hall = 2, #Tasks do
+		if shared.onlyHalls and not shared.onlyHalls[hall] then continue end
+		-- Items, the hatch and its leaves are only there on the client once streamed in round the player
+		local function item(index: number): Model?
+			for _, model in CollectionService:GetTagged("TaskItem") do
+				if model:GetAttribute("Chapter") == hall and model:GetAttribute("Index") == index and model.PrimaryPart then return model end
+			end
+			return nil
+		end
+		local function leaf(): BasePart?
+			local folder = layer:FindFirstChild("Hall" .. hall)
+			local hatch = folder and folder:FindFirstChild("Hatch" .. hall)
+			return hatch and hatch:FindFirstChild("HatchLeaf")
+		end
+		local home = nil
+		local results = {}
+		for index = 1, Tasks[hall].need do
+			local spot = layer.TaskSpots:FindFirstChild(Tasks.key(hall, index))
+			if not spot then
+				table.insert(results, index .. " has no spot")
+				continue
+			end
+			think = nil
+			move.MoveDirection = Vector3.zero
+			controller:teleport(spot.Value)
+			root.Anchored = true
+			task.spawn(pcall, player.RequestStreamAroundAsync, player, spot.Value, 5)
+			local waited = 0
+			while waited < 8 and not (workspace:Raycast(spot.Value, Vector3.yAxis * -10, controller.params) and item(index)) do waited += task.wait() end
+			local model = item(index)
+			if leaf() and not home then home = leaf().Position end
+			if not model then
+				root.Anchored = false
+				table.insert(results, index .. " not found")
+				continue
+			end
+			root.Anchored = false
+			controller:teleport(spot.Value)
+			task.wait(0.4)
+			local body = model.PrimaryPart
+			local prompt = body and body:FindFirstChild("TaskPrompt") :: ProximityPrompt
+			-- Walk up to it, no further than the deck goes
+			think = function()
+				steer(body.Position, 3.5)
+				if grounded() and edgeAhead(flat(body.Position - root.Position).Unit) then move.MoveDirection = Vector3.zero end
+			end
+			local began = os.clock()
+			while os.clock() - began < 6 and flat(body.Position - root.Position).Magnitude > 4 do task.wait() end
+			think = nil
+			move.MoveDirection = Vector3.zero
+			local distance = (body.Position - root.Position).Magnitude
+			local fell = root.Position.Y < spot.Value.Y - 10
+			if prompt and prompt.Enabled and not fell then
+				-- A prompt off the screen is not shown and cannot be used: look at it, as a player would
+				look = (body.Position - root.Position - Vector3.yAxis * 2).Unit
+				task.wait(0.5)
+				prompt:InputHoldBegin()
+				task.wait(prompt.HoldDuration + 0.4)
+				prompt:InputHoldEnd()
+				task.wait(0.3)
+			end
+			local done = prompt and not prompt.Enabled
+			table.insert(results, string.format("%d %s at %.1f%s", index, if done then "on" else "NOT ON", distance, if fell then " (fell)" else ""))
+		end
+		task.wait(3)
+		local open = workspace:GetAttribute("Open" .. hall) == true
+		local moved = if leaf() and home then (leaf().Position - home).Magnitude else -1
+		table.insert(bot.tasks, string.format("hall %d: %s; exit %s, hatch moved %.0f", hall, table.concat(results, ", "),
+			if open then "open" else "SHUT", moved))
+	end
+end
+
 task.spawn(function()
 	for i, hop in hops do
+		if shared.onlyTasks then break end
 		if shared.only and not shared.only[i] then continue end
 		local ok, why, seconds
 		for try = 1, 2 do
@@ -231,6 +312,9 @@ task.spawn(function()
 	end
 	think = nil
 	move.MoveDirection = Vector3.zero
+	if not shared.only then
+		doTasks()
+	end
 	bot.done = true
 end)
 return "bot started on " .. #hops .. " hops"

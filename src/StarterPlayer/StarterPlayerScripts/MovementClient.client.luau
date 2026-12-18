@@ -47,6 +47,7 @@ local function announce(name: string, amount: number?)
 end
 local checkpoint: Vector3? = nil
 local deepest = 0
+local askedAt = 0 -- when the server was last told about a pad; it says what it kept on the player's "Saved"
 local progressKnown = false -- until the save is read, a pad may be one this player reached long ago
 local deaths = 0 -- this session's; kept on the player's "Deaths" attribute for whatever shows it
 local stride = 0
@@ -284,11 +285,16 @@ task.spawn(function()
 				local index = part:GetAttribute("Index") or 0
 				if index > deepest then
 					deepest = index
+					askedAt = os.clock()
 					remotes.Reached:FireServer(index)
 					if progressKnown then -- a new pad answers; one reached before, or the one respawned on, does not
 						sound.play("Checkpoint")
 						hud.notice(Readout.checkpoint(index, position.Y)) -- the same depth as the readout's
 					end
+				elseif index == deepest and Readout.askAgain(index, player:GetAttribute("Saved"), askedAt, os.clock()) then
+					-- Refused, most likely because the server had not yet seen the player arrive: ask again
+					askedAt = os.clock()
+					remotes.Reached:FireServer(index)
 				end
 			end
 		end
