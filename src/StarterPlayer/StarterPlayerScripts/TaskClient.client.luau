@@ -12,6 +12,7 @@ local Chapters = require(World:WaitForChild("Chapters"))
 local Halls = require(World:WaitForChild("Halls"))
 local Panel = require(World:WaitForChild("Panel"))
 local Tasks = require(World:WaitForChild("Tasks"))
+local Timing = require(World:WaitForChild("Timing"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 local layer = workspace:WaitForChild("LayerOne")
 
@@ -21,7 +22,8 @@ local NOTICE = 45 -- how close a player has to be before a remnant looks up
 
 local player = Players.LocalPlayer
 local done: { [string]: boolean } = {}
-local descentStarted: number? = nil
+local finished = nil -- the descent's summary from the server once the gate is reached (World/Timing.ending)
+local longest = 0 -- the longest chain seen in this descent: the last may end after the gate told the server
 
 -- Objective, top left
 local gui = Instance.new("ScreenGui")
@@ -244,9 +246,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 	if not root then
 		return
 	end
-	if not descentStarted and root.Position.Y < -20 then
-		descentStarted = os.clock()
-	end
 	local hall = Halls.at(layer, root.Position.Y)
 	if hall ~= shownHall then
 		showObjective(hall)
@@ -273,14 +272,25 @@ end)
 
 -- Walking through the gate ends the descent and starts a new one.
 workspace:GetAttributeChangedSignal("NewDescent"):Connect(function()
+	-- The whole descent as the server kept it; the longest chain may have ended after the gate told the server
 	local ending = Tasks.ENDING
-	if descentStarted then
-		local seconds = math.floor(os.clock() - descentStarted)
-		ending ..= string.format(" Descent time %d:%02d.", seconds // 60, seconds % 60)
+	if finished then
+		local summary = table.clone(finished)
+		summary.chain = math.max(summary.chain or 0, longest)
+		ending ..= "\n" .. Timing.ending(summary)
 	end
-	done, spoken, descentStarted = {}, {}, nil
+	done, spoken, finished, longest = {}, {}, nil, 0
 	refreshAll()
 	Panel.say(ending)
+end)
+
+player:GetAttributeChangedSignal("LongestChain"):Connect(function()
+	longest = math.max(longest, player:GetAttribute("LongestChain") or 0)
+end)
+remotes:WaitForChild("Timed").OnClientEvent:Connect(function(result)
+	if type(result) == "table" and type(result.descent) == "table" then
+		finished = result.descent
+	end
 end)
 
 task.spawn(function()
@@ -291,6 +301,9 @@ task.spawn(function()
 		for _, key in progress.tasks do
 			done[key] = true
 		end
+	end
+	if ok and progress and type(progress.finished) == "table" then
+		finished = progress.finished -- rejoined at the gate
 	end
 	refreshAll()
 end)

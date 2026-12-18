@@ -80,6 +80,7 @@ After each build, `Build/Settle.luau` separates overlapping surfaces that would 
 through a deck or in a hop's way; `Survey_Test` fails while it finds any.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
+**Playing well** is counted quietly: moves linked without standing or walking make a chain (`Movement/Flow`), shown as a small number under the reticle from the third link, each link a soft tone a little higher. The server times each hall from its first pad to the next hall's first, and the descent from the first pad to the gate, in seconds played (`World/Timing`); a hall's end shows its time and best, the gate's ending the whole descent with falls and the longest chain.
 Progress is saved per player in the `Progress_v5` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
 `tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land, then switches on every

@@ -22,6 +22,7 @@ local SFX = {
 	Slack = { asset = "rbxassetid://9116710986", volume = 0.14, speed = 3.4 }, -- the shot, sped up into a snap
 	Grab = { asset = "rbxasset://sounds/action_jump_land.mp3", volume = 0.3, speed = 1.9 }, -- hands on an edge
 	Haul = { asset = "rbxasset://sounds/action_get_up.mp3", volume = 0.4, speed = 1.15 }, -- and the body over it
+	Link = { asset = "rbxassetid://9113394571", volume = 0.09, speed = 1.3 }, -- the terminal's tone, soft: moves linked (Movement/Flow)
 }
 -- The loops that follow a move (see Movement/Foley.LOOPS), and the low tone under a long fall.
 -- Foley's pitch is multiplied by `speed`.
@@ -130,13 +131,14 @@ function Soundscape.create()
 
 	local sound = {}
 
-	function sound.play(name: string, loudness: number?)
+	-- pitch: a set multiple of the sound's speed, for tones that must rise in step; otherwise it wavers a little.
+	function sound.play(name: string, loudness: number?, pitch: number?)
 		if not limit:allow(os.clock()) then
 			return
 		end
 		local def, audio = SFX[name], effects[name]
 		audio.Volume = def.volume * (loudness or 1)
-		audio.PlaybackSpeed = def.speed * (0.92 + math.random() * 0.16)
+		audio.PlaybackSpeed = def.speed * (pitch or (0.92 + math.random() * 0.16))
 		audio.TimePosition = 0
 		audio:Play()
 	end

@@ -123,6 +123,13 @@ function Hud.create()
 	}, track)
 	local shownMetres = -1
 
+	-- Moves linked (Movement/Flow): a small number under the reticle, from the third link, gone when the chain ends
+	local chain = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 16), Size = UDim2.fromOffset(60, 14),
+		TextTransparency = 1,
+	})
+	chain.TextSize = 12
+
 	-- A line that comes and goes below the middle of the view: a checkpoint reached
 	local notice = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(420, 20),
@@ -185,6 +192,16 @@ function Hud.create()
 				TweenService:Create(notice, TweenInfo.new(1.2), { TextTransparency = 1 }):Play()
 			end
 		end)
+	end
+
+	-- The count of a chain of moves, or nil when it has ended: it fades rather than vanishes.
+	function hud.chain(count: number?)
+		if count then
+			chain.Text = tostring(count)
+			TweenService:Create(chain, TweenInfo.new(0.25), { TextTransparency = 0.45 }):Play()
+		else
+			TweenService:Create(chain, TweenInfo.new(1.4), { TextTransparency = 1 }):Play()
+		end
 	end
 
 	-- A lesson in, or (nil) out.

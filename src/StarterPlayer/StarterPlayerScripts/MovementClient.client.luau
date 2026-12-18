@@ -8,6 +8,7 @@ local Movement = ReplicatedStorage:WaitForChild("Movement")
 local Body = require(Movement:WaitForChild("Body"))
 local C = require(Movement:WaitForChild("Config"))
 local Effects = require(Movement:WaitForChild("Effects"))
+local Flow = require(Movement:WaitForChild("Flow"))
 local Foley = require(Movement:WaitForChild("Foley"))
 local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
@@ -21,6 +22,7 @@ local Chapters = require(World:WaitForChild("Chapters"))
 local Movers = require(World:WaitForChild("Movers"))
 local Readout = require(World:WaitForChild("Readout"))
 local Shake = require(World:WaitForChild("Shake"))
+local Timing = require(World:WaitForChild("Timing"))
 local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 local bodyRemotes = ReplicatedStorage:WaitForChild("BodyRemotes")
@@ -58,6 +60,26 @@ local roll, fov, headOffset, dip, bob = 0, BASE_FOV, 0, 0, 0
 local pinch, pinchHold = 0, 0 -- degrees the view narrows when the rope catches
 local caughtAt = 0 -- a rope reeled out catches again and again: one thrum at a time
 local falling = 0 -- how far a long fall has built up, 0 to 1 (Foley.fall)
+local chain = Flow.new() -- moves linked; its longest in this descent is kept on the player's "LongestChain"
+local lastState = "Air"
+
+-- A move that may link a chain (Movement/Flow): a soft tone a little higher each time, and the count from the third.
+local function linked(kind: string, amount: number)
+	local link = Flow.linkOf(kind, amount)
+	local count = if link then Flow.link(chain, link) else nil
+	if not count then
+		return
+	end
+	if count >= 2 then
+		sound.play("Link", 1, Flow.pitch(count))
+	end
+	if Flow.shown(count) then
+		hud.chain(count)
+	end
+	if chain.longest ~= player:GetAttribute("LongestChain") then
+		player:SetAttribute("LongestChain", chain.longest)
+	end
+end
 
 local function spawnPoint(part: BasePart): Vector3
 	return part.Position + Vector3.yAxis * (part.Size.Y / 2 + 4)
@@ -121,6 +143,14 @@ local function onCharacter(character: Model)
 	end
 	new.onEvent = function(name: string, amount: number?)
 		-- The rope and the hands: heard and felt here, not told to the others
+		if name == "Hook" then
+			local rope = new.rope
+			linked(if rope and rope.zip then "Wire" else "Hook", 0)
+		elseif name == "Slack" then
+			linked("Slack", new.velocity.Magnitude)
+		elseif name == "Taut" or name == "Mantle" then
+			linked(name, amount or 0)
+		end
 		if name == "Taut" then
 			local strength = Foley.catch(amount or 0)
 			if strength > 0 and os.clock() - caughtAt > 0.25 then
@@ -191,6 +221,21 @@ RunService.PreSimulation:Connect(function(dt: number)
 	end
 	controller:step(dt)
 	tutor:step(dt, controller)
+	-- A wall-run or a fast slide just begun links a chain; standing, walking or a fall ends one
+	local state = controller.state
+	if state ~= lastState then
+		lastState = state
+		if state == "WallRun" or (state == "Slide" and controller.velocity.Magnitude >= C.SlideMinSpeed) then
+			linked(state, controller.velocity.Magnitude)
+		end
+	end
+	local ended = Flow.step(chain, dt, state, controller.velocity.Magnitude)
+	if ended then
+		hud.chain(nil)
+		if ended >= 2 then
+			remotes.Chain:FireServer(ended) -- kept with the descent, for the ending
+		end
+	end
 
 	local moving = controller.velocity.Magnitude
 	if (controller.state == "Ground" or controller.state == "WallRun") and moving > 4 then
@@ -305,6 +350,8 @@ task.spawn(function()
 				checkpoint = destination
 				deepest = 0
 				remotes.Reached:FireServer(0)
+				Flow.reset(chain)
+				player:SetAttribute("LongestChain", 0)
 				workspace:SetAttribute("NewDescent", os.clock())
 				settle(controller, destination)
 				hud.fade(1, 0.3)
@@ -347,6 +394,15 @@ RunService:BindToRenderStep("MovementCamera", Enum.RenderPriority.Camera.Value +
 	body:show()
 	effects:render(camera.CFrame, speed)
 	hud.update(controller)
+end)
+
+-- A hall's time, from the server's clock, once the next hall's first pad is reached: after the pad's own line.
+remotes:WaitForChild("Timed").OnClientEvent:Connect(function(result)
+	if type(result) == "table" and result.hall and result.seconds then
+		task.delay(3.4, function()
+			hud.notice(Timing.hallLine(result.hall, result.seconds, result.before))
+		end)
+	end
 end)
 
 workspace:GetAttributeChangedSignal("TerminalPing"):Connect(function()

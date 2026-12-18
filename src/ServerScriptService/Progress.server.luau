@@ -9,6 +9,7 @@ local LAST_CHECKPOINT = #require(World:WaitForChild("Story"))
 local Tasks = require(World:WaitForChild("Tasks"))
 local Lessons = require(World:WaitForChild("Lessons"))
 local Funnel = require(World:WaitForChild("Funnel"))
+local Timing = require(World:WaitForChild("Timing"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local SAVE_INTERVAL = 90
 
@@ -36,6 +37,14 @@ menuClosed.Parent = remotes
 local fell = Instance.new("RemoteEvent")
 fell.Name = "Fell"
 fell.Parent = remotes
+-- A chain of moves that has just ended, how long it was: shown at the gate, nothing more is trusted to it.
+local chainEnded = Instance.new("RemoteEvent")
+chainEnded.Name = "Chain"
+chainEnded.Parent = remotes
+-- To the client: a hall's time when its end is reached, and the whole descent's at the gate (see World/Timing).
+local timed = Instance.new("RemoteEvent")
+timed.Name = "Timed"
+timed.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local okStore, store = pcall(function()
@@ -44,7 +53,7 @@ end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))
 end
-local states = {} -- player -> { checkpoint, heard, tasks, learned, funnel, dirty, loaded, canSave, joinedAt, menu }
+local states = {} -- player -> { checkpoint, heard, tasks, learned, funnel, descent, bests, dirty, loaded, canSave, joinedAt, menu, since }
 local fallPace = Funnel.pace(2) -- a fall takes longer than this to come back from
 
 local function key(player: Player): string
@@ -62,6 +71,9 @@ local function load(player: Player)
 	local state = {
 		checkpoint = 0, heard = {}, tasks = {}, learned = {}, funnel = {}, dirty = false, loaded = false, canSave = false,
 		joinedAt = os.time(), menu = false, -- wall time: a session is minutes long
+		descent = Timing.fresh(), bests = Timing.cleanBests(nil),
+		since = nil, -- os.clock() from when this session's play is counted into descent.elapsed; nil before play starts
+		finished = nil, -- the last descent's summary, from the gate until the next descent begins
 	}
 	states[player] = state
 	for attempt = 1, if okStore then 3 else 0 do
@@ -75,6 +87,9 @@ local function load(player: Player)
 				state.tasks = if type(data.tasks) == "table" then data.tasks else {}
 				state.learned = if type(data.learned) == "table" then data.learned else {} -- saves from before lessons lack it
 				state.funnel = if type(data.funnel) == "table" then data.funnel else {} -- funnel steps already sent, ever
+				-- saves from before times were kept have neither; the seconds are play, not wall time
+				state.descent = Timing.cleanDescent(data.descent)
+				state.bests = Timing.cleanBests(data.bests)
 			end
 			state.canSave = true -- never overwrite a save that could not be read
 			break
@@ -89,16 +104,37 @@ local function load(player: Player)
 	player:SetAttribute("Saved", state.checkpoint) -- the client asks again for a pad until this reaches it
 end
 
+-- Seconds played in this descent: what was saved, and this session's since play began. Only the server's clock.
+local function elapsed(state): number
+	return state.descent.elapsed + (if state.since then os.clock() - state.since else 0)
+end
+local function startClock(state)
+	if not state.since then
+		state.since = os.clock()
+	end
+end
+local function foldClock(state)
+	if state.since then
+		state.descent.elapsed = elapsed(state)
+		state.since = os.clock()
+	end
+end
+
 local function save(player: Player)
 	local state = states[player]
+	if state and state.since then
+		state.dirty = true -- the descent's clock has run since the last save
+	end
 	if not state or not state.canSave or not state.dirty then
 		return
 	end
 	state.dirty = false
+	foldClock(state)
 	local ok, err = pcall(function()
 		store:UpdateAsync(key(player), function()
 			return {
 				checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
+				descent = state.descent, bests = state.bests,
 			}, { player.UserId }
 		end)
 	end)
@@ -126,7 +162,7 @@ getProgress.OnServerInvoke = function(player: Player)
 	end
 	local state = states[player]
 	if not state then
-		return { checkpoint = 0, heard = {}, tasks = {}, learned = {} }
+		return { checkpoint = 0, heard = {}, tasks = {}, learned = {}, bests = Timing.cleanBests(nil) }
 	end
 	local spot = spotFor(state.checkpoint)
 	if spot then
@@ -134,7 +170,16 @@ getProgress.OnServerInvoke = function(player: Player)
 			player:RequestStreamAroundAsync(spot, 5)
 		end)
 	end
-	return { checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks, learned = state.learned }
+	-- Rejoined at the gate: the descent's summary again, from what was saved (the best before it is not kept)
+	if not state.finished and state.checkpoint == LAST_CHECKPOINT then
+		local pads = state.descent.pads
+		local first, last = pads["1"], pads[tostring(LAST_CHECKPOINT)]
+		state.finished = { seconds = if first and last then last - first else nil, falls = state.descent.falls, chain = state.descent.chain }
+	end
+	return {
+		checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks, learned = state.learned,
+		bests = state.bests, finished = state.finished,
+	}
 end
 
 -- A move the player has done, so its lesson never shows again
@@ -168,6 +213,10 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 	if index == 0 then -- took the gate's way back to the roof: a new descent
 		state.checkpoint = 0
 		state.tasks = {}
+		state.descent, state.finished = Timing.fresh(), nil
+		if state.since then
+			state.since = os.clock()
+		end
 		state.dirty = true
 		player:SetAttribute("Saved", 0)
 	elseif validIndex(index) and index > state.checkpoint and nearSpot(player, index, 60) then
@@ -180,6 +229,17 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		state.checkpoint = index
 		state.dirty = true
 		player:SetAttribute("Saved", index)
+		startClock(state)
+		local finished, whole = Timing.reach(state.descent, index, elapsed(state))
+		if finished then
+			local before = Timing.best(state.bests, finished.hall, finished.seconds)
+			timed:FireClient(player, { hall = finished.hall, seconds = finished.seconds, before = before })
+		end
+		if index == LAST_CHECKPOINT then
+			local before = if whole then Timing.best(state.bests, "descent", whole) else nil
+			state.finished = { seconds = whole, best = before, falls = state.descent.falls, chain = state.descent.chain }
+			timed:FireClient(player, { descent = state.finished })
+		end
 	end
 end)
 
@@ -213,6 +273,7 @@ menuClosed.OnServerEvent:Connect(function(player: Player)
 	local state = states[player]
 	if state and state.loaded and not state.menu then
 		state.menu = true
+		startClock(state)
 		mark(player, Funnel.step("Menu Closed"), { CustomField01 = if game.PrivateServerId ~= "" then "Mode - Solo" else "Mode - Multiplayer" })
 	end
 end)
@@ -222,6 +283,18 @@ fell.OnServerEvent:Connect(function(player: Player)
 	local state = states[player]
 	if state and state.loaded and fallPace:allow(player, os.clock()) then
 		Analytics.event(player, "Fall", 1, Funnel.fields(state.checkpoint))
+		state.descent.falls += 1 -- paced: no two falls come closer than a fall takes
+		state.dirty = true
+	end
+end)
+
+chainEnded.OnServerEvent:Connect(function(player: Player, length: any)
+	local state = states[player]
+	if state and state.loaded and type(length) == "number" and length % 1 == 0 and length >= 1 and length <= 500 then
+		if length > state.descent.chain then
+			state.descent.chain = length
+			state.dirty = true
+		end
 	end
 end)
 
