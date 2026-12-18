@@ -19,6 +19,7 @@ local Together = require(script.Parent:WaitForChild("Together"))
 local Saves = require(World:WaitForChild("Saves"))
 local Story = require(World:WaitForChild("Story"))
 local Halls = require(World:WaitForChild("Halls"))
+local Controls = require(ReplicatedStorage:WaitForChild("Movement"):WaitForChild("Controls"))
 local MENU_WINDOW = 120 -- seconds after the save is read that the menu's go-to stays open (Together:goTo)
 local SAVE_INTERVAL = 90 -- seconds between saves while playing
 local LEAVE_TRIES = 5 -- a save on leaving is tried this often, waiting 1, 2, 4, 8 s between
@@ -42,6 +43,10 @@ taskDone.Parent = remotes
 local learnedRemote = Instance.new("RemoteEvent")
 learnedRemote.Name = "Learned"
 learnedRemote.Parent = remotes
+-- How the player runs and holds the hook (Movement/Controls), changed in the menu or with R / H: kept in the save.
+local controlsRemote = Instance.new("RemoteEvent")
+controlsRemote.Name = "Controls"
+controlsRemote.Parent = remotes
 -- For the analytics only: the menu closed. It moves no progress. (Deaths are seen here, by World/FallWatch.)
 local menuClosed = Instance.new("RemoteEvent")
 menuClosed.Name = "MenuClosed"
@@ -118,6 +123,7 @@ local function apply(state, data)
 	state.checkpoint = math.clamp(data.checkpoint, 0, LAST_CHECKPOINT)
 	state.heard, state.tasks, state.learned, state.funnel = data.heard, data.tasks, data.learned, data.funnel
 	state.walked = data.walked
+	state.controls = Controls.newer(data.controls, state.controls) -- one changed while the save was read is newer
 	-- saves from before times were kept have neither; the seconds are play, not wall time
 	state.descent = Timing.cleanDescent(data.descent)
 	state.bests = Timing.cleanBests(data.bests)
@@ -129,7 +135,7 @@ local function toData(state)
 	return {
 		run = if state.unread then nil else state.run,
 		checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
-		walked = state.walked, descent = state.descent, bests = state.bests,
+		walked = state.walked, descent = state.descent, bests = state.bests, controls = state.controls,
 	}
 end
 
@@ -304,7 +310,7 @@ getProgress.OnServerInvoke = function(player: Player)
 	end
 	return {
 		checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks, learned = state.learned,
-		bests = state.bests, finished = state.finished,
+		bests = state.bests, finished = state.finished, controls = state.controls,
 	}
 end
 
@@ -319,6 +325,19 @@ learnedRemote.OnServerEvent:Connect(function(player: Player, id: any)
 		if id == "hook" then -- learned by taking a hold: once ever, with the seconds since this session began
 			Analytics.event(player, "First Hook", os.time() - state.joinedAt, Funnel.fields(state.standing))
 		end
+	end
+end)
+
+controlsRemote.OnServerEvent:Connect(function(player: Player, run: any, hook: any)
+	local state = states[player]
+	if not state or type(run) ~= "string" or type(hook) ~= "string" then
+		return
+	end
+	local controls = Controls.clean({ run = run, hook = hook, at = os.time() })
+	local now = state.controls
+	if controls and (not now or now.run ~= controls.run or now.hook ~= controls.hook) then
+		state.controls = controls
+		state.dirty = true
 	end
 end)
 

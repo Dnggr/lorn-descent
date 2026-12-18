@@ -3,10 +3,15 @@
 local UserInputService = game:GetService("UserInputService")
 
 local C = require(script.Parent.Config)
+local Controls = require(script.Parent.Controls)
 local Motion = require(script.Parent.Motion)
 
 local UP = Vector3.yAxis
 local CROUCH_SPEED = 8
+local INPUT = {
+	[Enum.PreferredInput.Touch] = "Touch",
+	[Enum.PreferredInput.Gamepad] = "Gamepad",
+}
 
 local Controller = {}
 Controller.__index = Controller
@@ -19,7 +24,9 @@ local function unit(v: Vector3): Vector3
 	return if v.Magnitude > 1e-3 then v.Unit else Vector3.zero
 end
 
-function Controller.new(character: Model, actions)
+-- controls: how the player runs and holds the hook (Movement/Controls); the game's default when not given.
+-- It is shared, not copied, so a change made in the menu reaches the controller at once.
+function Controller.new(character: Model, actions, controls)
 	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 
@@ -44,6 +51,7 @@ function Controller.new(character: Model, actions)
 		root = root,
 		humanoid = humanoid,
 		actions = actions,
+		controls = controls or Controls.new(),
 		params = params,
 		hookParams = hookParams,
 		hookOverlap = hookOverlap,
@@ -129,11 +137,22 @@ function Controller.new(character: Model, actions)
 			self.jumpPressedAt = self.time
 		end
 	end))
+	table.insert(self.connections, actions.Sprint.Pressed:Connect(function()
+		Controls.sprintPressed(self.controls) -- a tap switches run and walk, in that mode
+	end))
+	local function hook(event: string)
+		local what = Controls.hookAction(self.controls, event, self.rope ~= nil)
+		if what == "fire" then
+			self:fireGrapple()
+		elseif what == "release" then
+			self:releaseGrapple()
+		end
+	end
 	table.insert(self.connections, actions.Grapple.Pressed:Connect(function()
-		self:fireGrapple()
+		hook("Pressed")
 	end))
 	table.insert(self.connections, actions.Grapple.Released:Connect(function()
-		self:releaseGrapple()
+		hook("Released")
 	end))
 	return self
 end
@@ -500,8 +519,10 @@ function Controller:stepGround(dt: number, wish: Vector3, height: number, normal
 		h = Motion.slide(h, normal, dt)
 	else
 		self.sliding = false
-		local top = if low then CROUCH_SPEED elseif self:wantsSprint(wish) then C.SprintSpeed else C.WalkSpeed
-		h = Motion.ground(h, wish, top * math.min(wish.Magnitude, 1), dt)
+		local stick = math.min(wish.Magnitude, 1)
+		local top = if low then CROUCH_SPEED
+			else Controls.top(self.controls, INPUT[UserInputService.PreferredInput] or "Keyboard", self:held("Sprint"), stick)
+		h = Motion.ground(h, wish, top * stick, dt)
 	end
 
 	local slopeY = -(normal.X * h.X + normal.Z * h.Z) / normal.Y
@@ -513,13 +534,6 @@ function Controller:stepGround(dt: number, wish: Vector3, height: number, normal
 	end
 	self.velocity = h + UP * slopeY
 	self.correction += UP * math.clamp((self.hover - height) * 18, -25, 40)
-end
-
-function Controller:wantsSprint(wish: Vector3): boolean
-	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
-		return self:held("Sprint")
-	end
-	return self:held("Sprint") or wish.Magnitude > 0.9
 end
 
 function Controller:stepAir(dt: number, wish: Vector3, look: Vector3, forward: number, wantsJump: boolean)

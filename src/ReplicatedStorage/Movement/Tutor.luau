@@ -23,6 +23,8 @@ function Tutor.new(hud, remote: RemoteEvent)
 		hud = hud, remote = remote, teacher = Lessons.teacher(), learned = {}, ready = false,
 		clock = 0, lookIn = 0, facts = {}, hookedFor = 0, idleFor = 0, wasHooked = false, gripSeen = false, shown = nil,
 		fellUntil = 0, -- after a death by falling, the red ring's lesson is shown back on the pad until then
+		controls = nil, -- how the hook is held (Movement/Controls), so its lessons name the right way; set by the client
+		shownHook = nil,
 	}, Tutor)
 end
 
@@ -124,9 +126,12 @@ function Tutor:step(dt: number, controller)
 	if state == "WallRun" then
 		self:learn("wallrun")
 	elseif state == "Slide" then
-		self:learn("slide")
-	elseif state == "Ground" and controller.low then
-		self:learn("crawl")
+		-- Low on the ground is always "Slide" to the controller: with the speed for it a slide, under a roof a crawl
+		if controller.sliding then
+			self:learn("slide")
+		elseif not self.learned.crawl and not controller:canStand() then
+			self:learn("crawl")
+		end
 	end
 	if hooked and controller.stamina < 35 then
 		self.gripSeen = true
@@ -143,9 +148,10 @@ function Tutor:step(dt: number, controller)
 		self.facts = self:look(controller)
 	end
 	local id = self.teacher:step(self.clock, self.facts, self.learned)
-	if id ~= self.shown then
-		self.shown = id
-		self.hud.lesson(if id then Lessons.text(id, INPUT[UserInputService.PreferredInput] or "Keyboard") else nil)
+	local hook = if self.controls then self.controls.hook else nil
+	if id ~= self.shown or (id and hook ~= self.shownHook) then
+		self.shown, self.shownHook = id, hook
+		self.hud.lesson(if id then Lessons.text(id, INPUT[UserInputService.PreferredInput] or "Keyboard", hook) else nil)
 	end
 end
 

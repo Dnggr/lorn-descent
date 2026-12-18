@@ -26,7 +26,8 @@ for _, child in root:GetChildren() do
 end
 if character:FindFirstChild("BodyCollider") then character.BodyCollider:Destroy() end
 
-local held, signals, actions = { Sprint = true }, {}, {}
+-- Nothing held: the player runs by default (Movement/Controls), and Shift held would walk
+local held, signals, actions = {}, {}, {}
 for _, name in { "Jump", "Sprint", "Slide", "Grapple", "ReelIn", "ReelOut" } do
 	local pressed, released = Instance.new("BindableEvent"), Instance.new("BindableEvent")
 	signals[name] = pressed

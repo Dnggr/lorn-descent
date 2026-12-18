@@ -32,9 +32,10 @@ local LIST = {
 	},
 	{
 		id = "crawl", when = "crawl",
-		Keyboard = "The way on is low. Hold C to crawl.",
-		Touch = "The way on is low. Hold SLIDE to crawl.",
-		Gamepad = "The way on is low. Hold B to crawl.",
+		-- Down is kept while the roof is low (Controller.stepGround), so the key is only held to get in
+		Keyboard = "The way on is low. C to get down; you stay down while the roof is low.",
+		Touch = "The way on is low. SLIDE to get down; you stay down while the roof is low.",
+		Gamepad = "The way on is low. B to get down; you stay down while the roof is low.",
 	},
 	{
 		id = "wire", when = "aimWire",
@@ -47,6 +48,12 @@ local LIST = {
 		Keyboard = "Lit steel holds. HOLD LEFT MOUSE on it to hook.",
 		Touch = "Lit steel holds. HOLD the HOOK button on it.",
 		Gamepad = "Lit steel holds. HOLD R2 on it to hook.",
+		-- With the hook set to click (Movement/Controls)
+		click = {
+			Keyboard = "Lit steel holds. CLICK on it to hook, click again to let go.",
+			Touch = "Lit steel holds. TAP HOOK on it, tap again to let go.",
+			Gamepad = "Lit steel holds. PRESS R2 on it to hook, again to let go.",
+		},
 	},
 	{
 		id = "reel", when = "hanging",
@@ -59,6 +66,11 @@ local LIST = {
 		Keyboard = "Let go of the mouse at speed and you fly on.",
 		Touch = "Let go of HOOK at speed and you fly on.",
 		Gamepad = "Let go of R2 at speed and you fly on.",
+		click = {
+			Keyboard = "Click again at speed and you fly on.",
+			Touch = "Tap HOOK again at speed and you fly on.",
+			Gamepad = "Press R2 again at speed and you fly on.",
+		},
 	},
 	{
 		id = "wallrun", when = "wallNear",
@@ -80,9 +92,13 @@ for _, lesson in LIST do
 	table.insert(Lessons.IDS, lesson.id)
 end
 
--- input: "Keyboard", "Touch" or "Gamepad"; anything else reads as keyboard.
-function Lessons.text(id: string, input: string): string
+-- input: "Keyboard", "Touch" or "Gamepad"; anything else reads as keyboard. hook: how the hook is held
+-- (Movement/Controls), "hold" when not given.
+function Lessons.text(id: string, input: string, hook: string?): string
 	local lesson = BY_ID[id]
+	if hook == "click" and lesson.click then
+		lesson = lesson.click
+	end
 	return lesson[input] or lesson.Keyboard
 end
 

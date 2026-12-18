@@ -8,6 +8,10 @@
 -- of the descent: a new descent begun from the gate wins over an older save of the last one, however deep that was;
 -- within one descent the checkpoint is the deeper and the counts the larger. A save whose run is nil is a session
 -- that could not read the stored save, so its descent is taken as the stored one's.
+-- How the player runs and holds the hook (`controls`, Movement/Controls) belongs to no descent: the one changed
+-- last is kept; a save without it is the game's default and stores nothing.
+local Controls = require(script.Parent.Parent:WaitForChild("Movement"):WaitForChild("Controls"))
+
 local Saves = {}
 
 local function list(value: any, kind: string): { any }
@@ -88,7 +92,7 @@ function Saves.clean(value: any)
 		checkpoint = if checkpoint and checkpoint >= 0 and checkpoint % 1 == 0 then checkpoint else 0,
 		heard = list(v.heard, "number"), tasks = list(v.tasks, "string"), learned = list(v.learned, "string"),
 		funnel = list(v.funnel, "number"), walked = list(v.walked, "number"),
-		descent = descentOf(v.descent), bests = bestsOf(v.bests),
+		descent = descentOf(v.descent), bests = bestsOf(v.bests), controls = Controls.clean(v.controls),
 	}
 end
 
@@ -102,6 +106,7 @@ function Saves.merge(stored: any, mine: any)
 		heard = union(a.heard, b.heard), learned = union(a.learned, b.learned), funnel = union(a.funnel, b.funnel),
 		walked = union(a.walked, b.walked), -- chapters reached on foot, for their badges
 		bests = { halls = table.clone(a.bests.halls), descent = lower(a.bests.descent, b.bests.descent) },
+		controls = Controls.newer(a.controls, b.controls),
 	}
 	for key, seconds in b.bests.halls do
 		merged.bests.halls[key] = lower(merged.bests.halls[key], seconds)

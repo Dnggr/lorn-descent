@@ -4,12 +4,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local C = require(script.Parent.Config)
+local Controls = require(script.Parent.Controls)
 local Readout = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Readout"))
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 70, 50)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use   G mark   B board"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use   UP mark   SELECT board"
 local TRACK = 140 -- pixels from roof to gate on the descent mark
 
 local function make(class: string, props, parent: Instance?)
@@ -100,11 +99,13 @@ function Hud.create()
 		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.new(1, -40, 0, 16),
 		TextTransparency = 0.45,
 	})
+	-- What the keys do follows how the player runs and holds the hook (Movement/Controls; hud.controls)
+	local shownControls = Controls.new()
 	local function refreshHints()
 		local preferred = UserInputService.PreferredInput
-		hints.Text = if preferred == Enum.PreferredInput.Touch then ""
-			elseif preferred == Enum.PreferredInput.Gamepad then PAD_HINTS
-			else KEY_HINTS
+		hints.Text = Controls.hints(if preferred == Enum.PreferredInput.Touch then "Touch"
+			elseif preferred == Enum.PreferredInput.Gamepad then "Gamepad"
+			else "Keyboard", shownControls)
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshHints)
 	refreshHints()
@@ -172,6 +173,12 @@ function Hud.create()
 	fallen.TextSize = 18
 
 	local hud = {}
+
+	-- The settings changed (or were read from the save): the hint line says what the keys do now.
+	function hud.controls(controls)
+		shownControls = controls
+		refreshHints()
+	end
 
 	function hud.update(controller)
 		local attached = controller.rope ~= nil

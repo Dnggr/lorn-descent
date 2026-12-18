@@ -16,6 +16,10 @@ local ACTIONS = {
 	{ name = "Board", keys = { K.B, K.ButtonSelect } },
 	-- Marks the point looked at for the others (MatesClient)
 	{ name = "Ping", keys = { K.G, K.DPadUp }, touch = "PING", at = UDim2.new(1, -260, 1, -250), small = true },
+	-- How Shift runs and how the hook is held (Movement/Controls), at any time; also in the main menu. A stick runs
+	-- when pushed fully, so the pad has no run key; touch changes both in the menu
+	{ name = "RunMode", keys = { K.R } },
+	{ name = "HookMode", keys = { K.H, K.DPadDown } },
 }
 
 local Inputs = {}

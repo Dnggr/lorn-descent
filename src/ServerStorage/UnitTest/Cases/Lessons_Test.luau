@@ -74,6 +74,27 @@ return function(t)
 		expect.equal(Lessons.text("slide", "Something new"), Lessons.text("slide", "Keyboard"))
 	end)
 
+	t.test("with the hook set to click, its lessons say click and click again, not hold", function()
+		for _, input in { "Keyboard", "Touch", "Gamepad" } do
+			for _, id in { "hook", "fling" } do
+				local text = Lessons.text(id, input, "click")
+				expect.truthy(#text > 8 and #text < 90)
+				expect.falsy(string.find(text, "HOLD", 1, true))
+				expect.falsy(string.find(text, "Let go of", 1, true))
+			end
+		end
+		expect.truthy(Lessons.text("hook", "Keyboard", "click"):find("CLICK") ~= nil)
+		expect.truthy(Lessons.text("fling", "Gamepad", "click"):find("R2") ~= nil)
+		expect.equal(Lessons.text("hook", "Keyboard", "hold"), Lessons.text("hook", "Keyboard"))
+		expect.equal(Lessons.text("slide", "Keyboard", "click"), Lessons.text("slide", "Keyboard"))
+	end)
+
+	t.test("the crawl lesson does not ask for C to be held through a low way: it holds by itself", function()
+		for _, input in { "Keyboard", "Touch", "Gamepad" } do
+			expect.falsy(string.find(Lessons.text("crawl", input), "Hold", 1, true))
+		end
+	end)
+
 	t.test("only known lessons can be saved", function()
 		expect.truthy(Lessons.valid("hook"))
 		expect.falsy(Lessons.valid("fly"))

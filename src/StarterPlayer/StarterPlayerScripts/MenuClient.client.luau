@@ -102,6 +102,32 @@ task.spawn(function()
 	row(answer.mine, 50, 0.4)
 end)
 
+-- How the player runs and holds the hook (Movement/Controls): each click takes the next choice. MovementClient
+-- applies it from the player's attributes, shows it in the key hints and keeps it in the save; R and H do the same.
+local Controls = require(ReplicatedStorage:WaitForChild("Movement"):WaitForChild("Controls"))
+local SAYS = {
+	run = { always = "running: always · hold SHIFT to walk", toggle = "running: tap SHIFT to run or walk", hold = "running: hold SHIFT to run" },
+	hook = { hold = "hook: hold to hang on", click = "hook: click, click again to let go" },
+}
+local function setting(attribute: string, kind: string, default: string, nextOf, order: number)
+	local item = make("TextButton", {
+		Name = attribute, Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+		TextColor3 = WHITE, Font = Enum.Font.RobotoMono, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = order, AutoButtonColor = true,
+	}, board)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, item)
+	local function show()
+		item.Text = SAYS[kind][player:GetAttribute(attribute) or default] or ""
+	end
+	player:GetAttributeChangedSignal(attribute):Connect(show)
+	show()
+	item.Activated:Connect(function()
+		player:SetAttribute(attribute, nextOf(player:GetAttribute(attribute) or default))
+	end)
+end
+setting("RunMode", "run", Controls.DEFAULT_RUN, Controls.nextRun, -30)
+setting("HookMode", "hook", Controls.DEFAULT_HOOK, Controls.nextHook, -29)
+
 -- Going straight to a friend who is deeper (World/Team): the server gives this player that friend's pad
 local Team = require(World:WaitForChild("Team"))
 local joinButtons = {}

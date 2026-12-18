@@ -1,7 +1,7 @@
 # Lorn Descent
 
 A first-person Roblox game about descending through an endless, dead megastructure in search of a utopia.
-Sprint, slide, wall-run and swing on a physics grapple.
+Run, slide, wall-run and swing on a physics grapple.
 
 **Status:** four chapters of three halls each, 11 000 studs deep, playable from the sunset roof to the sealed gate.
 The halls stand in one gorge 1 800 studs wide with no floor anywhere: every look down ends in haze.
@@ -33,15 +33,27 @@ Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of 
 
 | Move | Keyboard / mouse | Gamepad |
 | --- | --- | --- |
-| Sprint | Shift | Full stick, or L3 |
+| Run | Nothing to hold: you run. Shift held walks | Full stick, or L3 |
 | Jump, wall-jump | Space | A |
-| Slide, crouch | C or Ctrl | B |
-| Grapple (hold) | Left mouse | R2 |
+| Slide, crouch (stays down under a low roof) | C or Ctrl | B |
+| Grapple (hold, or click and click again) | Left mouse | R2 |
 | Reel in / out | E / Q | R1 / L1 |
 | Use, talk, look | F | X |
 | Mark a point for the others | G | D-pad up |
 | Best descents and logs found | B | Select |
 | Go to the deepest player (at a terminal) | T | Y |
+| How Shift runs: always / tap to switch / hold to run | R | (menu) |
+| How the hook is held: hold / click | H | D-pad down |
+
+Running is the normal way to move, so nothing is held to do it: by default Shift held walks, for edges. Two settings,
+changed in the main menu or with R and H at any time, and named in the key hint line (`Movement/Controls`): **running**
+"always" (the default), "tap" (Shift switches between run and walk and stays; it does not switch back by itself when
+you stop, since stopping is what you do at an edge) or "hold" (the old way); and the **hook**, "hold" (the default:
+letting go at the right moment is the skill) or "click" (a click hooks, the next lets go). A stick runs when pushed
+fully, whatever the setting. They are kept in the save (`controls`, the one changed last wins: `World/Saves`).
+Sprinting never cost anything (stamina is only spent on the rope), so running by default empties nothing; every jump
+in the routes was measured at the run speed (`Build/Routes`), which is what the default gives.
+Crouch needs C only to get down: under a roof too low to stand, the body stays down by itself until there is room.
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
 The hook **snaps**: aim within 8 degrees of a hold with nothing in the way and it takes that hold; the ring on screen sits on the hold it would take (`SnapAngle` in `Movement/Config`).

@@ -11,6 +11,7 @@ local Effects = require(Movement:WaitForChild("Effects"))
 local Flow = require(Movement:WaitForChild("Flow"))
 local Foley = require(Movement:WaitForChild("Foley"))
 local Controller = require(Movement:WaitForChild("Controller"))
+local Controls = require(Movement:WaitForChild("Controls"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
 local Motion = require(Movement:WaitForChild("Motion"))
@@ -36,6 +37,9 @@ local actions = Inputs.create()
 local hud = Hud.create()
 local sound = Soundscape.create()
 local tutor = Tutor.new(hud, remotes:WaitForChild("Learned"))
+-- How this player runs and holds the hook: one table, shared with every controller and the tutor
+local controls = Controls.new()
+tutor.controls = controls
 local controller = nil
 local body, effects = nil, nil
 local phase = 0 -- of the stride, for the body and the sway of the eye
@@ -62,6 +66,7 @@ local caughtAt = 0 -- a rope reeled out catches again and again: one thrum at a 
 local falling = 0 -- how far a long fall has built up, 0 to 1 (Foley.fall)
 local chain = Flow.new() -- moves linked; its longest in this descent is kept on the player's "LongestChain"
 local lastState = "Air"
+local known = "" -- the settings the server already holds ("run hook"): a change back to them is not sent
 
 -- A move that may link a chain (Movement/Flow): a soft tone a little higher each time, and the count from the third.
 local function linked(kind: string, amount: number)
@@ -114,7 +119,7 @@ local function onCharacter(character: Model)
 		body:destroy()
 		effects:destroy()
 	end
-	local new = Controller.new(character, actions)
+	local new = Controller.new(character, actions, controls)
 	body = Body.new(character, true)
 	effects = Effects.new(character, body.muzzle, true)
 	new.muzzle = body.muzzle
@@ -471,6 +476,15 @@ task.spawn(function()
 	if ok and progress and progress.checkpoint then
 		deepest = math.max(deepest, progress.checkpoint)
 	end
+	-- The saved way of running and hooking, unless it was changed in this session while the save was read
+	if ok and progress and type(progress.controls) == "table" and not player:GetAttribute("RunMode") then
+		local saved = Controls.new(progress.controls)
+		known = saved.run .. " " .. saved.hook
+		Controls.set(controls, saved.run, saved.hook) -- first, so the attributes below change nothing new
+		hud.controls(controls)
+		player:SetAttribute("RunMode", saved.run)
+		player:SetAttribute("HookMode", saved.hook)
+	end
 	progressKnown = true
 	tutor:load(if ok and progress then progress.learned else nil)
 	if not ok or not progress or progress.checkpoint == 0 or not progress.spot then
@@ -481,6 +495,32 @@ task.spawn(function()
 		task.wait()
 	end
 	respawn(controller)
+end)
+
+-- The settings live on the player's attributes "RunMode" and "HookMode", so the main menu can change them too
+-- (MenuClient). A change is applied at once, shown, and kept in the save; one read from the save is only applied.
+local controlsRemote = remotes:WaitForChild("Controls")
+local function applyControls()
+	local run, hook = player:GetAttribute("RunMode"), player:GetAttribute("HookMode")
+	local before = controls.run .. " " .. controls.hook
+	Controls.set(controls, run, hook)
+	hud.controls(controls)
+	local now = controls.run .. " " .. controls.hook
+	if now == before or now == known then
+		return -- nothing new, or what the save already holds (read from it just now)
+	end
+	known = now
+	hud.notice(Controls.describe(controls))
+	controlsRemote:FireServer(controls.run, controls.hook)
+end
+player:GetAttributeChangedSignal("RunMode"):Connect(applyControls)
+player:GetAttributeChangedSignal("HookMode"):Connect(applyControls)
+applyControls()
+actions.RunMode.Pressed:Connect(function()
+	player:SetAttribute("RunMode", Controls.nextRun(controls.run))
+end)
+actions.HookMode.Pressed:Connect(function()
+	player:SetAttribute("HookMode", Controls.nextHook(controls.hook))
 end)
 
 -- In Studio, setting the player's DevWarp attribute (a Vector3) puts them there, as a checkpoint would:

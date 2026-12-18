@@ -120,4 +120,20 @@ return function(t)
 		expect.equal(merged.descent.carriedInto, 3)
 		expect.truthy(merged.descent.carried)
 	end)
+
+	t.test("how the player runs and hooks is kept: the one changed last, whichever server, any descent", function()
+		local stored = save({ controls = { run = "hold", hook = "click", at = 100 } })
+		expect.equal(Saves.merge(stored, save({})).controls.run, "hold") -- a session that never changed it
+		expect.equal(Saves.merge(nil, stored).controls.hook, "click")
+		local changed = Saves.merge(stored, save({ controls = { run = "toggle", hook = "hold", at = 200 } }))
+		expect.equal(changed.controls.run, "toggle")
+		expect.equal(changed.controls.hook, "hold")
+		local stale = Saves.merge(stored, save({ controls = { run = "always", hook = "hold", at = 50 } }))
+		expect.equal(stale.controls.run, "hold")
+		-- a new descent does not reset it
+		local newer = Saves.merge(stored, save({ run = 2 }))
+		expect.equal(newer.controls.run, "hold")
+		expect.equal(Saves.merge(save({}), save({})).controls, nil) -- never set: the game's default, not stored
+		expect.equal(Saves.clean({ controls = { run = "fly" } }).controls.run, "always")
+	end)
 end
