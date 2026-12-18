@@ -8,6 +8,7 @@ local Chapters = require(ReplicatedStorage.World.Chapters)
 local Detail = require(script.Parent.Detail)
 local Mover = require(script.Parent.Mover)
 local Quest = require(script.Parent.Quest)
+local Void = require(script.Parent.Void)
 
 local HALF = 320
 local SPAN = HALF * 2
@@ -29,7 +30,8 @@ local FLOOR = -846
 local WELL = Vector3.new(-285, FLOOR, -185)
 local WELL_HALF = 15
 local TUNNEL_HEIGHT = 44
-local DOORWAY = WELL + Vector3.new(0, -Kit.ChuteDrop, 225)
+-- The tunnel comes out beyond the shaft's far wall, so nothing lies under the shaft where its floor used to be
+local DOORWAY = Vector3.new(WELL.X, FLOOR - Kit.ChuteDrop, HALF + 60)
 
 local function sideFrame(side: number): CFrame
 	return CFrame.Angles(0, -side * math.pi / 2, 0) * CFrame.new(-HALF, 0, -HALF)
@@ -85,6 +87,35 @@ local function buildShell(parent: Instance)
 			local turn = CFrame.Angles(0, side * math.pi / 2, 0)
 			collar:trim("CollarGroove", "Dark", Vector3.new(0, y, 0) + turn * Vector3.new(0, 0, 84.9), Vector3.new(150, 5, 1), turn)
 			collar:glow(Vector3.new(0, y - 7, 0) + turn * Vector3.new(50, 0, 85), Vector3.new(26, 1.4, 0.6), nil, Chapters.at(y).colors.main).CFrame *= turn
+		end
+	end
+	-- There is no floor: walls, ribs, core and pipes go on down until the haze has them. The tunnel to the first
+	-- warren goes out through the +Z wall, which is side 2; its x there is HALF - WELL.X.
+	local far = Void.far(parent)
+	local deep = FLOOR - Void.reach(1)
+	local middle, tall = (BOTTOM + deep) / 2, BOTTOM - deep
+	local tunnel = FLOOR - Kit.ChuteDrop
+	for side = 0, 3 do
+		local kit = Kit.new(far, sideFrame(side))
+		local centre, size = Vector3.new(SPAN / 2, middle, -40), Vector3.new(SPAN + 100, tall, 20)
+		if side == 2 then
+			local x = HALF - WELL.X
+			Void.holed(kit, "WallFar", "Mega", centre, size, { x - 21, x + 21, tunnel - 9, tunnel + TUNNEL_HEIGHT + 4 })
+		else
+			Void.slab(kit, "WallFar", "Mega", centre, size, true)
+		end
+		for rib = 1, 4 do
+			if not (side == 2 and rib == 4) then -- that one would stand in the tunnel's wall
+				Void.slab(kit, "RibFar", "Mega", Vector3.new(rib * 128, middle - 0.6, -16), Vector3.new(34, tall, 32), true)
+			end
+		end
+	end
+	local core = Kit.new(far, CFrame.identity)
+	Void.slab(core, "CoreFar", "Mega", Vector3.new(0, middle, 0), Vector3.new(130, tall, 130), true)
+	local count, piece = Void.chunks(tall, Void.MAX)
+	for i = 1, count do
+		for _, corner in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+			core:pipe(Vector3.new(corner[1] * 82, BOTTOM - (i - 0.5) * piece, corner[2] * 82), piece, 30 - i % 2 * 0.2, CFrame.Angles(0, 0, math.rad(90)), "Mega")
 		end
 	end
 	shell.Parent = parent
@@ -338,7 +369,8 @@ local function buildWell(world)
 	world:part("TunnelFloor", "Floor", Vector3.new(x, bottom - 4.4, (north + DOORWAY.Z) / 2), Vector3.new(38, 8, DOORWAY.Z - north))
 	world:part("TunnelRoof", "Panel", Vector3.new(x, bottom + TUNNEL_HEIGHT + 2, (south + DOORWAY.Z + 4) / 2), Vector3.new(38, 4, DOORWAY.Z - 4 - south))
 	local random = Random.new(12)
-	for i = 0, 5 do
+	local bays = math.floor((DOORWAY.Z - 4 - south - 14) / 30)
+	for i = 0, bays do
 		local z = south + 14 + i * 30
 		for _, side in { -1, 1 } do
 			world:part("TunnelColumn", "Rust", Vector3.new(x + side * 13, bottom + TUNNEL_HEIGHT / 2, z), Vector3.new(4, TUNNEL_HEIGHT, 6))
@@ -346,7 +378,7 @@ local function buildWell(world)
 			Detail.Round(world, "ColumnPipe", "Rust", Vector3.new(x + side * 12, bottom + TUNNEL_HEIGHT / 2, z + 5), TUNNEL_HEIGHT, 2.2, Detail.Upright)
 		end
 		-- Diamond windows throw light across the floor
-		if i < 5 then
+		if i < bays then
 			local side = if i % 2 == 0 then -1 else 1
 			local window = world:glow(Vector3.new(x + side * 14.8, bottom + 22, z + 15), Vector3.new(0.4, 11, 11), nil, world.colors.main)
 			window.CFrame *= CFrame.Angles(math.rad(45), 0, 0)
@@ -467,7 +499,12 @@ return function(layer: Instance, context): Vector3
 	kit:corner(endY, SIDES + 1)
 	context.addSpot(SIDES + 1, kit.frame * Vector3.new(35, endY + 4, 28))
 	local world = Kit.new(last, CFrame.identity, { main = Chapters[1].colors.main, accent = Chapters[2].colors.main })
-	world:holedFloor(FLOOR, 40, Vector2.new(350, 350), { WELL.X - WELL_HALF, WELL.X + WELL_HALF, WELL.Z - WELL_HALF, WELL.Z + WELL_HALF })
+	-- No floor: a collar round the head of the lift's well, and a gangway to it from the last corner
+	for _, side in { -1, 1 } do
+		world:part("WellHead", "Floor", WELL + Vector3.new(side * 25, -20, 0), Vector3.new(20, 40, 70))
+		world:part("WellHead", "Floor", WELL + Vector3.new(0, -20, side * 25), Vector3.new(30, 40, 20))
+	end
+	world:part("Gangway", "Floor", WELL + Vector3.new(0, -3, -55), Vector3.new(38, 6, 40))
 	buildWell(world)
 	last.Parent = layer
 	Quest.lift(layer, WELL, Kit.ChuteDrop, 1, Chapters[1].colors.main)

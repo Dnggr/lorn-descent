@@ -1,4 +1,5 @@
--- Builds the whole descent: twelve halls, each reached through the exit of the one above and a warren of tight spaces.
+-- Builds the whole descent: twelve halls, each reached through the exit of the one above and a warren of tight spaces,
+-- all inside one gorge whose ends are out of sight (see Void).
 -- Run in Edit mode: require(game.ServerStorage.Build.LayerOne)()
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
@@ -11,6 +12,7 @@ local Halls = require(ReplicatedStorage.World.Halls)
 local Kit = require(script.Parent.Kit)
 local settle = require(script.Parent.Settle)
 local buildWarren = require(script.Parent.Warren)
+local Void = require(script.Parent.Void)
 local BUILDERS = {
 	Shaft = require(script.Parent.Shaft), Well = require(script.Parent.Well),
 	Canyon = require(script.Parent.Canyon), Yard = require(script.Parent.Yard),
@@ -67,6 +69,9 @@ return function()
 
 	local context = newContext(layer)
 	local notes = {}
+	context.notes = notes
+	local stretches = {} -- what the gorge has to go round: { z0, z1, high, low, chapter }
+	local mouth: Vector3 = Vector3.zero
 	local gateDepth = 0
 	local door: Vector3 = Vector3.zero
 	for i, data in ipairs(Halls) do
@@ -83,24 +88,76 @@ return function()
 			if Halls[i - 1].chapter ~= hall.chapter and math.abs(Chapters[hall.chapter].top - top) > 1 then
 				table.insert(notes, `chapter {hall.chapter} top should be {top}`)
 			end
+			local from = door
 			door = buildWarren(layer, context, door, hall.chapter, i, if i == #Halls then 5 else 4 + hall.chapter % 2)
+			Void.pier(layer, layer:GetAttribute("Warren" .. i), layer:GetAttribute("WarrenSize" .. i), from, door, hall.chapter)
+			table.insert(stretches, { z0 = from.Z - 240, z1 = door.Z, high = from.Y + 150, low = door.Y, chapter = hall.chapter })
 		end
+		local entry = door
+		local hopsBefore = #context.hops
 		local result = BUILDERS[hall.build](folder, context, door, hall)
 		if typeof(result) == "Vector3" then
 			door = result
+			if i == 1 then
+				mouth = door
+			else
+				table.insert(stretches, { z0 = entry.Z, z1 = door.Z, high = entry.Y, low = door.Y, chapter = hall.chapter })
+			end
 		else
 			gateDepth = result
+			table.insert(stretches, { z0 = entry.Z, z1 = entry.Z + 900, high = entry.Y + 420, low = -gateDepth - 600, chapter = hall.chapter })
+		end
+		for index = hopsBefore + 1, #context.hops do
+			context.hops[index].hall = i
 		end
 		task.wait()
 	end
 	if math.abs(Chapters.gateDepth - gateDepth) > 1 then
 		table.insert(notes, `gateDepth should be {gateDepth}`)
 	end
+	-- The warrens that came before a hall's hops belong to that hall too
+	for _, hop in context.hops do
+		hop.hall = hop.hall or tonumber(string.match(hop.place, "^WARREN (%d+)"))
+	end
+
+	-- The gorge, in stretches a thousand studs long from just outside the shaft. Each is as high and as deep as
+	-- whatever is in it or beside it needs, plus as far again as that chapter's air can be seen through.
+	local spans = {}
+	local finish = stretches[#stretches].z1 + 400
+	local z = mouth.Z - 8
+	while z < finish do
+		local span = { z0 = z, z1 = math.min(z + 1000, finish), high = -math.huge, low = math.huge, top = -math.huge, bottom = math.huge }
+		for _, stretch in stretches do
+			if stretch.z1 > span.z0 - 1000 and stretch.z0 < span.z1 + 1000 then
+				span.top = math.max(span.top, Void.top(stretch.high, stretch.chapter))
+				span.bottom = math.min(span.bottom, stretch.low - Void.reach(stretch.chapter))
+				if stretch.z1 > span.z0 and stretch.z0 < span.z1 then
+					span.high, span.low = math.max(span.high, stretch.high), math.min(span.low, stretch.low)
+					span.chapter = span.chapter or stretch.chapter
+				end
+			end
+		end
+		table.insert(spans, span)
+		z = span.z1
+	end
+	Void.gorge(layer, spans, mouth.X, mouth)
+	task.wait()
+	for chapter = 1, #Chapters do
+		local own = {}
+		for _, span in spans do
+			if span.chapter == chapter then
+				table.insert(own, span)
+			end
+		end
+		Void.giants(layer, chapter, own, mouth.X, 40 + chapter)
+	end
+
 	-- Only what surrounds the player is loaded, so twelve halls cost a frame no more than one.
-	-- The skyline is the exception: it has to be there from every part of the roof.
+	-- The exceptions have to be seen from far off: the skyline from the roof, and the gorge with its far shapes.
 	local roof = layer.Hall1.Roof
 	for _, model in layer:GetDescendants() do
-		if model:IsA("Model") and model.ModelStreamingMode == Enum.ModelStreamingMode.Persistent and not roof:IsAncestorOf(model) and model ~= roof then
+		if model:IsA("Model") and model.ModelStreamingMode == Enum.ModelStreamingMode.Persistent and not roof:IsAncestorOf(model) and model ~= roof
+			and not Void.keeps(model) then
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		end
 	end
@@ -124,6 +181,7 @@ return function()
 	spawn.CFrame = CFrame.new(-285, 0.2, -760) * CFrame.Angles(0, math.pi, 0)
 	spawn.Parent = workspace
 
+	workspace:SetAttribute("Grey", Halls.grey == true)
 	workspace.FallenPartsDestroyHeight = -40000
 	StarterPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
 	StarterPlayer.EnableMouseLockOption = false
