@@ -17,6 +17,9 @@ local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local Records = require(script.Parent:WaitForChild("Records"))
 local Together = require(script.Parent:WaitForChild("Together"))
 local Saves = require(World:WaitForChild("Saves"))
+local Story = require(World:WaitForChild("Story"))
+local Halls = require(World:WaitForChild("Halls"))
+local MENU_WINDOW = 120 -- seconds after the save is read that the menu's go-to stays open (Together:goTo)
 local SAVE_INTERVAL = 90 -- seconds between saves while playing
 local LEAVE_TRIES = 5 -- a save on leaving is tried this often, waiting 1, 2, 4, 8 s between
 local CLOSE_TRIES = 4 -- on close, within Roblox's 30 s
@@ -39,7 +42,7 @@ taskDone.Parent = remotes
 local learnedRemote = Instance.new("RemoteEvent")
 learnedRemote.Name = "Learned"
 learnedRemote.Parent = remotes
--- For the analytics only: the menu closed. It moves no progress. (Falls are seen here, by World/FallWatch.)
+-- For the analytics only: the menu closed. It moves no progress. (Deaths are seen here, by World/FallWatch.)
 local menuClosed = Instance.new("RemoteEvent")
 menuClosed.Name = "MenuClosed"
 menuClosed.Parent = remotes
@@ -83,6 +86,24 @@ local function spotFor(index: number): Vector3?
 	return spot and spot.Value
 end
 
+-- Where the game puts players back after a death: every pad's spot, and 0, the roof's spawn (before the first pad).
+-- World/FallWatch counts a death when a body arrives at one of these further than its speed could carry it.
+local backSpots = {}
+for index = 1, LAST_CHECKPOINT do
+	backSpots[index] = spotFor(index)
+end
+local spawnLocation = workspace:FindFirstChildOfClass("SpawnLocation")
+if spawnLocation then
+	backSpots[0] = spawnLocation.Position + Vector3.yAxis * (spawnLocation.Size.Y / 2 + 3)
+end
+local STANDING_REACH = 10 -- studs from a pad's spot that count as standing on it, for the analytics
+
+-- How far apart two pads stand, for World/Timing's check that a pad was travelled to.
+local function padDistance(a: number, b: number): number
+	local from, to = backSpots[a], backSpots[b]
+	return if from and to then (to - from).Magnitude else 0
+end
+
 -- One set of lit things for everyone here, and who may be taken to whom (ServerScriptService/Together)
 local layer = workspace:WaitForChild("LayerOne")
 local items, terminals = Together.survey(layer, CollectionService:GetTagged("TaskItem"))
@@ -96,6 +117,7 @@ local function apply(state, data)
 	state.run = data.run or 0
 	state.checkpoint = math.clamp(data.checkpoint, 0, LAST_CHECKPOINT)
 	state.heard, state.tasks, state.learned, state.funnel = data.heard, data.tasks, data.learned, data.funnel
+	state.walked = data.walked
 	-- saves from before times were kept have neither; the seconds are play, not wall time
 	state.descent = Timing.cleanDescent(data.descent)
 	state.bests = Timing.cleanBests(data.bests)
@@ -107,7 +129,7 @@ local function toData(state)
 	return {
 		run = if state.unread then nil else state.run,
 		checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
-		descent = state.descent, bests = state.bests,
+		walked = state.walked, descent = state.descent, bests = state.bests,
 	}
 end
 
@@ -121,7 +143,11 @@ local function load(player: Player)
 		descent = Timing.fresh(), bests = Timing.cleanBests(nil),
 		since = nil, -- os.clock() from when this session's play is counted into descent.elapsed; nil before play starts
 		finished = nil, -- the last descent's summary, from the gate until the next descent begins
-		watch = FallWatch.new(), -- falls, from where the body was
+		watch = FallWatch.new(), -- deaths, from where the body went
+		root = nil, -- the body being watched; a new one starts the watch again
+		standing = 0, -- the pad this player last stood on in this session (0: not yet), for the analytics
+		walked = {}, -- chapters reached on foot, for their badges (World/Badges.forWalk)
+		menuUntil = os.clock() + MENU_WINDOW, -- the menu's go-to is open until then, or until the player leaves it
 	}
 	states[player] = state
 	for attempt = 1, if okStore then 3 else 0 do
@@ -151,8 +177,8 @@ local function load(player: Player)
 	player:SetAttribute("Logs", #state.heard) -- shown in the menu and the ending: something to complete
 	-- Badges for what was done before they existed, or while they could not be given
 	Records.known(player, state.bests.descent)
-	for index = 1, state.checkpoint do
-		Records.award(player, Badges.forPad(index))
+	for _, chapter in state.walked do
+		Records.award(player, { "chapter" .. chapter })
 	end
 	Records.award(player, Badges.forHeard(#state.heard))
 end
@@ -274,9 +300,7 @@ getProgress.OnServerInvoke = function(player: Player)
 	end
 	-- Rejoined at the gate: the descent's summary again, from what was saved (the best before it is not kept)
 	if not state.finished and state.checkpoint == LAST_CHECKPOINT then
-		local pads = state.descent.pads
-		local first, last = pads["1"], pads[tostring(LAST_CHECKPOINT)]
-		state.finished = { seconds = if first and last then last - first else nil, falls = state.descent.falls, chain = state.descent.chain }
+		state.finished = { seconds = Timing.wholeOf(state.descent), falls = state.descent.falls, chain = state.descent.chain }
 	end
 	return {
 		checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks, learned = state.learned,
@@ -290,9 +314,10 @@ learnedRemote.OnServerEvent:Connect(function(player: Player, id: any)
 	if state and state.loaded and Lessons.valid(id) and not table.find(state.learned, id) then
 		table.insert(state.learned, id)
 		state.dirty = true
-		Analytics.event(player, "Lesson", 1, Funnel.fields(state.checkpoint, "Lesson - " .. id))
-		if id == "hook" then -- learned by taking a hold
-			mark(player, Funnel.step("First Hook"))
+		-- Where the player is now, not the deepest pad they have saved
+		Analytics.event(player, "Lesson", 1, Funnel.fields(state.standing, "Lesson - " .. id))
+		if id == "hook" then -- learned by taking a hold: once ever, with the seconds since this session began
+			Analytics.event(player, "First Hook", os.time() - state.joinedAt, Funnel.fields(state.standing))
 		end
 	end
 end)
@@ -314,6 +339,7 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 	end
 	if index == 0 then -- took the gate's way back to the roof: a new descent
 		state.checkpoint = 0
+		FallWatch.moved(state.watch) -- sent back to the roof by the gate: not a death
 		state.run += 1 -- so this descent wins over an older save of the last, whichever server writes last
 		state.tasks = {}
 		state.descent, state.finished = Timing.fresh(), nil
@@ -332,10 +358,18 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		end
 		state.checkpoint = index
 		state.dirty = true
+		state.menuUntil = nil -- on a pad: the menu has been left, whatever the client says
 		player:SetAttribute("Saved", index)
 		startClock(state)
-		Records.award(player, Badges.forPad(index))
-		local finished, whole = Timing.reach(state.descent, index, elapsed(state))
+		-- A chapter's badge is for reaching it on foot
+		local walk = Badges.forWalk(index, state.descent.carriedInto)
+		local chapter = Story.hallOf[index] and Halls[Story.hallOf[index]].chapter
+		if #walk > 0 and chapter and not table.find(state.walked, chapter) then
+			table.insert(state.walked, chapter)
+		end
+		Records.award(player, walk)
+		-- Timed only if each pad was travelled to, every hall's first in order (World/Timing)
+		local finished, whole = Timing.reach(state.descent, index, elapsed(state), padDistance)
 		if finished then
 			local before = Timing.best(state.bests, finished.hall, finished.seconds)
 			timed:FireClient(player, { hall = finished.hall, seconds = finished.seconds, before = before })
@@ -371,13 +405,20 @@ taskDone.OnServerEvent:Connect(function(player: Player, chapter: any, index: any
 	end
 end)
 
--- The menu's buttons are on the client; whether this is a solo server is the server's to say.
+-- The menu's buttons are on the client; whether this is a solo server is the server's to say: a reserved server is
+-- one (Menu.server teleports solo players to one), and in Studio, where nobody can be moved, the Solo button's
+-- answer marks the player (ChoseSolo, set by Menu.server).
+local function solo(player: Player): boolean
+	return game.PrivateServerId ~= "" or player:GetAttribute("ChoseSolo") == true
+end
+
+-- The menu's buttons are on the client.
 menuClosed.OnServerEvent:Connect(function(player: Player)
 	local state = states[player]
 	if state and state.loaded and not state.menu then
 		state.menu = true
 		startClock(state)
-		mark(player, Funnel.step("Menu Closed"), { CustomField01 = if game.PrivateServerId ~= "" then "Mode - Solo" else "Mode - Multiplayer" })
+		mark(player, Funnel.step("Menu Closed"), { CustomField01 = if solo(player) then "Mode - Solo" else "Mode - Multiplayer" })
 	end
 end)
 
@@ -404,12 +445,42 @@ goTo.OnServerInvoke = function(player: Player, userId: any, from: any): string
 	startClock(state)
 	Timing.carry(state.descent, index, elapsed(state)) -- a descent with a lift in it is not timed whole
 	FallWatch.moved(state.watch)
+	state.menuUntil = nil
 	player:SetAttribute("Saved", index)
-	Records.award(player, Badges.forPad(index))
+	-- No chapter badge: those are for chapters reached on foot. Taken to the gate itself: the descent ends here, so
+	-- the ending is told, without a time (a carried descent has none) and without the gate's badges.
+	if index == LAST_CHECKPOINT then
+		state.finished = { falls = state.descent.falls, chain = state.descent.chain }
+		timed:FireClient(player, { descent = state.finished })
+	end
 	task.spawn(pcall, player.RequestStreamAroundAsync, player, spot, 5)
 	carriedRemote:FireClient(player, spot, index, mate.DisplayName)
 	return "going"
 end
+
+-- A death: one count, for the ending, the no-fall badge and the analytics alike. pad: where the player is put
+-- back, or the pad they last stood on.
+local function died(player: Player, state, pad: number)
+	state.descent.falls += 1
+	state.dirty = true
+	player:SetAttribute("Falls", state.descent.falls)
+	Analytics.event(player, "Fall", 1, Funnel.fields(pad))
+end
+
+-- The client's word of a death: counted unless its put-back was already seen (World/FallWatch.report).
+local diedRemote = Instance.new("RemoteEvent")
+diedRemote.Name = "Died"
+diedRemote.Parent = remotes
+local diedPace = Funnel.pace(0.5)
+diedRemote.OnServerEvent:Connect(function(player: Player)
+	local state = states[player]
+	if state and state.loaded and diedPace:allow(player, os.clock()) and FallWatch.report(state.watch, os.clock()) then
+		died(player, state, state.standing)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player: Player)
+	diedPace:forget(player)
+end)
 
 -- Falls, from where each body was (World/FallWatch); and where everyone is, for the others' markers and depth line
 -- (a far body may not be streamed to a client, an attribute on its player always is).
@@ -430,11 +501,17 @@ local function watchBodies()
 			if tell and player.Parent then
 				player:SetAttribute("At", root.Position)
 			end
-			if FallWatch.step(state.watch, root.Position.Y, dt) then
-				Analytics.event(player, "Fall", 1, Funnel.fields(state.checkpoint))
-				state.descent.falls += 1
-				state.dirty = true
-				player:SetAttribute("Falls", state.descent.falls)
+			if root ~= state.root then
+				state.root = root -- a new body: it is put where the player belongs, which is no death
+				FallWatch.moved(state.watch)
+			end
+			local on = FallWatch.nearest(root.Position, backSpots, STANDING_REACH)
+			if on then
+				state.standing = on
+			end
+			local back = FallWatch.step(state.watch, root.Position, dt, backSpots, os.clock())
+			if back then
+				died(player, state, back)
 			end
 		end
 	end
@@ -454,6 +531,25 @@ end)
 local function joined(player: Player)
 	load(player)
 	mark(player, Funnel.step("Joined"))
+	local state = states[player]
+	if state and state.loaded and game.PrivateServerId ~= "" then
+		-- A solo server skips the menu, so its step is taken here, as solo
+		state.menu = true
+		mark(player, Funnel.step("Menu Closed"), { CustomField01 = "Mode - Solo" })
+	end
+end
+
+-- In Studio, DevWarp moves the player as a checkpoint would; the client says so, and it is no death.
+if game:GetService("RunService"):IsStudio() then
+	local devMoved = Instance.new("RemoteEvent")
+	devMoved.Name = "DevMoved"
+	devMoved.Parent = remotes
+	devMoved.OnServerEvent:Connect(function(player: Player)
+		local state = states[player]
+		if state then
+			FallWatch.moved(state.watch)
+		end
+	end)
 end
 Players.PlayerAdded:Connect(joined)
 for _, player in Players:GetPlayers() do

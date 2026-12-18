@@ -41,6 +41,9 @@ return function(t)
 	t.test("the gate finishes the last hall and the whole descent", function()
 		local descent = Timing.fresh()
 		Timing.reach(descent, 1, 3)
+		for hall = 2, #Halls - 1 do
+			Timing.reach(descent, Timing.startOf(hall), 100 * hall)
+		end
 		Timing.reach(descent, Timing.startOf(#Halls), 2000)
 		local done, whole = Timing.reach(descent, GATE, 2222)
 		expect.equal(done.hall, #Halls)
@@ -104,6 +107,57 @@ return function(t)
 		expect.equal(Timing.ending({ seconds = 2300, best = nil, falls = 1, chain = 2 }), "Descent 38:20 · 1 fall · longest chain 2")
 		-- begun before times were kept: what is known
 		expect.equal(Timing.ending({ falls = 2, chain = 0 }), "2 falls")
+	end)
+
+	-- Pads a straight line apart, 300 studs between each: the least time between two is distance over top speed
+	local function apart(a: number, b: number): number
+		return math.abs(b - a) * 300
+	end
+	local function played(upTo: number, gap: number)
+		local descent = Timing.fresh()
+		local results = {}
+		for index = 1, upTo do
+			local hall, whole = Timing.reach(descent, index, index * gap, apart)
+			results[index] = { hall = hall, whole = whole }
+		end
+		return descent, results
+	end
+
+	t.test("a descent played pad by pad at a believable pace has a whole time", function()
+		local descent, results = played(GATE, 20)
+		expect.equal(results[GATE].whole, (GATE - 1) * 20)
+		expect.falsy(descent.broken)
+	end)
+
+	t.test("the first pad and the gate alone are no descent: every hall's first pad must be reached, in order", function()
+		local descent = Timing.fresh()
+		Timing.reach(descent, 1, 0, apart)
+		local _, whole = Timing.reach(descent, GATE, 5000, apart)
+		expect.equal(whole, nil)
+		-- every pad but one hall's first
+		local skipped = Timing.fresh()
+		local skip = Timing.startOf(7)
+		local last = nil
+		for index = 1, GATE do
+			if index ~= skip then
+				local _, w = Timing.reach(skipped, index, index * 30, apart)
+				last = w
+			end
+		end
+		expect.equal(last, nil)
+	end)
+
+	t.test("a pad reached sooner than the player could travel to it breaks the descent's time", function()
+		local descent = Timing.fresh()
+		Timing.reach(descent, 1, 0, apart)
+		Timing.reach(descent, 2, 0.4, apart) -- 300 studs in 0.4 s: faster than anything in the game moves
+		expect.truthy(descent.broken)
+		for index = 3, GATE do
+			local hall, whole = Timing.reach(descent, index, index * 20, apart)
+			expect.equal(hall, nil) -- no hall time either, in a broken descent
+			expect.equal(whole, nil)
+		end
+		expect.truthy(Timing.cleanDescent({ elapsed = 1, pads = {}, broken = true }).broken)
 	end)
 
 	t.test("a descent carried to a friend's pad has no whole time, and no time for the hall it was carried into", function()

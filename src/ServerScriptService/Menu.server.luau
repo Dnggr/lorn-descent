@@ -20,6 +20,7 @@ local asked = {}
 -- "failed" when a private server could not be had.
 solo.OnServerInvoke = function(player: Player): string
 	if RunService:IsStudio() or game.PrivateServerId ~= "" then
+		player:SetAttribute("ChoseSolo", true) -- for the analytics: in Studio solo is "here", and still solo
 		return "here" -- Studio cannot move players; a private server is already solo
 	end
 	if asked[player] and os.clock() - asked[player] < 10 then

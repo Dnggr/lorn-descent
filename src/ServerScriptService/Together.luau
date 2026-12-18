@@ -16,7 +16,7 @@ local Together = {}
 Together.__index = Together
 
 export type Options = {
-	states: { [any]: any }, -- player -> Progress's state: { loaded, tasks, checkpoint, menu, dirty }
+	states: { [any]: any }, -- player -> Progress's state: { loaded, tasks, checkpoint, menu, menuUntil, dirty }
 	board: Instance, -- where the attributes go: the workspace
 	items: { [string]: Vector3 }, -- "6.2" -> where it stands
 	terminals: { Vector3 },
@@ -162,7 +162,10 @@ function Together:goTo(player, mate, from: any, now: number): (string, number?)
 	if not theirs or not theirs.loaded or not Team.canJoin(state.checkpoint, theirs.checkpoint) then
 		return "not deeper", nil
 	end
-	if not ((from == "menu" and not state.menu) or (from == "terminal" and self:atTerminal(player))) then
+	-- The menu's way is only before the player first leaves it, and only within the window the server opened when
+	-- the save was read (menuUntil): a client that never says the menu closed does not keep it open.
+	local fromMenu = from == "menu" and not state.menu and state.menuUntil ~= nil and now <= state.menuUntil
+	if not (fromMenu or (from == "terminal" and self:atTerminal(player))) then
 		return "not here", nil
 	end
 	if not self.joinPace:allow(player, now) then

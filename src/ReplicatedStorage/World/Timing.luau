@@ -2,11 +2,16 @@
 -- seconds played in this descent (so a rejoin carries on where it stopped). Pure: Progress does the keeping.
 local Halls = require(script.Parent.Halls)
 local Story = require(script.Parent.Story)
+local Config = require(script.Parent.Parent.Movement.Config)
 
 local GATE = #Story -- the last checkpoint is the gate
 local HALLS = #Halls
 
 local Timing = {}
+
+-- Studs a second nothing in the game outruns: the fastest fall, and half again for a swing's whip. A pad reached
+-- sooner than this allows from the last one was not travelled to, and the descent is no longer timed.
+Timing.TOP_SPEED = Config.TerminalSpeed * 1.5
 
 local starts = {}
 for index = 1, GATE - 1 do
@@ -26,8 +31,13 @@ function Timing.endOf(hall: number): number
 	return if hall >= HALLS then GATE else starts[hall + 1]
 end
 
--- carried: the player was taken to a friend's pad on the way, so the descent as a whole was not theirs to time.
-export type Descent = { elapsed: number, pads: { [string]: number }, falls: number, chain: number, carried: boolean? }
+-- carried: the player was taken to a friend's pad on the way, so the descent as a whole was not theirs to time;
+-- carriedInto, the chapter they were taken into (its badge is not theirs). broken: a pad was reached faster than
+-- anyone could travel to it, so nothing more in this descent is timed. last: the deepest pad reached in it.
+export type Descent = {
+	elapsed: number, pads: { [string]: number }, falls: number, chain: number,
+	carried: boolean?, carriedInto: number?, broken: boolean?, last: number?,
+}
 
 function Timing.fresh(): Descent
 	return { elapsed = 0, pads = {}, falls = 0, chain = 0 }
@@ -45,6 +55,9 @@ function Timing.cleanDescent(saved: any): Descent
 	end
 	descent.elapsed, descent.falls, descent.chain = count(saved.elapsed), count(saved.falls), count(saved.chain)
 	descent.carried = if saved.carried == true then true else nil
+	descent.carriedInto = if type(saved.carriedInto) == "number" then saved.carriedInto else nil
+	descent.broken = if saved.broken == true then true else nil
+	descent.last = if type(saved.last) == "number" and saved.last >= 1 and saved.last <= GATE then saved.last else nil
 	if type(saved.pads) == "table" then
 		for key, seconds in saved.pads do
 			local index = tonumber(key)
@@ -77,15 +90,42 @@ function Timing.cleanBests(saved: any): Bests
 	return bests
 end
 
--- A pad reached for the first time in this descent, at this many seconds into it. Returns the hall it finishes
--- ({ hall, seconds }) if that hall's first pad was reached in this descent too, and at the gate the whole descent's
--- seconds from the first pad.
-function Timing.reach(descent: Descent, index: number, elapsed: number): ({ hall: number, seconds: number }?, number?)
+-- Whether every hall's first pad was reached in this descent, each after the one above it.
+local function inOrder(descent: Descent): boolean
+	local before = -math.huge
+	for hall = 1, HALLS do
+		local at = descent.pads[tostring(starts[hall])]
+		if not at or at < before then
+			return false
+		end
+		before = at
+	end
+	return true
+end
+
+-- A pad reached for the first time in this descent, at this many seconds into it. distance(a, b), if given, is how
+-- far apart two pads stand: a pad reached sooner after the last than Timing.TOP_SPEED allows breaks the descent.
+-- Returns the hall it finishes ({ hall, seconds }) if that hall's first pad was reached in this descent too, and at
+-- the gate the whole descent's seconds from the first pad, if every hall's first pad was reached in order on the way.
+function Timing.reach(descent: Descent, index: number, elapsed: number, distance: ((number, number) -> number)?): ({ hall: number, seconds: number }?, number?)
 	local key = tostring(index)
 	if descent.pads[key] then
 		return nil, nil
 	end
+	local last = descent.last
+	if distance and last and descent.pads[tostring(last)] then
+		local least = distance(last, index) / Timing.TOP_SPEED
+		if elapsed - descent.pads[tostring(last)] < least then
+			descent.broken = true
+		end
+	end
 	descent.pads[key] = elapsed
+	if not last or index > last then
+		descent.last = index
+	end
+	if descent.broken then
+		return nil, nil
+	end
 	local finished = nil
 	for hall = 1, HALLS do
 		if Timing.endOf(hall) == index then
@@ -96,16 +136,29 @@ function Timing.reach(descent: Descent, index: number, elapsed: number): ({ hall
 		end
 	end
 	local whole = nil
-	if index == GATE and descent.pads["1"] and not descent.carried then
+	if index == GATE and descent.pads["1"] and not descent.carried and inOrder(descent) then
 		whole = elapsed - descent.pads["1"]
 	end
 	return finished, whole
+end
+
+-- The whole descent's seconds as kept, for a summary told again after a rejoin at the gate; nil if it is not timed.
+function Timing.wholeOf(descent: Descent): number?
+	local first, last = descent.pads["1"], descent.pads[tostring(GATE)]
+	if not first or not last or descent.carried or descent.broken or not inOrder(descent) then
+		return nil
+	end
+	return last - first
 end
 
 -- Taken to a friend's pad: from there on is played (a hall begun at its first pad is timed), but the hall it lands
 -- in midway has no start, the hall it may end is not finished by it, and the descent gets no whole time.
 function Timing.carry(descent: Descent, index: number, elapsed: number)
 	descent.carried = true
+	descent.carriedInto = if Story.hallOf[index] then Halls[Story.hallOf[index]].chapter else nil
+	if not descent.last or index > descent.last then
+		descent.last = index -- the next pad's pace is judged from here
+	end
 	local key = tostring(index)
 	if not descent.pads[key] then
 		descent.pads[key] = elapsed

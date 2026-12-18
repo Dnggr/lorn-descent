@@ -11,8 +11,9 @@ return function(t)
 		expect.equal(Funnel.STEPS[1], "Joined")
 		expect.equal(Funnel.STEPS[2], "Menu Closed")
 		expect.equal(Funnel.STEPS[3], "First Checkpoint")
-		expect.equal(Funnel.STEPS[4], "First Hook")
-		expect.equal(#Funnel.STEPS, 4 + (#Halls - 1) + 1) -- then halls 2 to 12, then the gate
+		-- the first hook is a custom event: a player taken to a friend reaches halls before ever hooking
+		expect.equal(Funnel.step("First Hook"), nil)
+		expect.equal(#Funnel.STEPS, 3 + (#Halls - 1) + 1) -- then halls 2 to 12, then the gate
 		expect.equal(Funnel.STEPS[#Funnel.STEPS], "The Gate")
 		for step, name in Funnel.STEPS do
 			expect.truthy(type(name) == "string" and #name > 0 and #name <= 50)
@@ -24,6 +25,7 @@ return function(t)
 		expect.equal(Funnel.STEPS[Funnel.hallStep(4)], "Hall 04 · II The Column")
 		expect.equal(Funnel.STEPS[Funnel.hallStep(12)], "Hall 12 · IV The Yard")
 		expect.equal(Funnel.hallStep(1), Funnel.step("First Checkpoint")) -- the first pad is in hall 1
+		expect.equal(Funnel.hallStep(2), Funnel.step("First Checkpoint") + 1) -- no gap: every step can come in order
 	end)
 
 	t.test("every checkpoint belongs to a hall, top to bottom", function()

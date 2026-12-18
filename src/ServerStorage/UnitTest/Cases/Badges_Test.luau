@@ -54,4 +54,12 @@ return function(t)
 		expect.equal(#Badges.forHeard(GATE - 1), 0)
 		expect.equal(Badges.forHeard(GATE)[1], "logs")
 	end)
+
+	t.test("a chapter's badge is for reaching it on foot, not for being taken to a friend in it", function()
+		local chapterThree = Timing.startOf(7) -- Lantern Rows, the first hall of chapter III
+		expect.equal(Badges.forWalk(chapterThree, nil)[1], "chapter3")
+		expect.equal(Badges.forWalk(chapterThree + 2, 3)[1], nil) -- carried into chapter III, walking on inside it
+		expect.equal(Badges.forWalk(Timing.startOf(10), 3)[1], "chapter4") -- carried into III, then walked down to IV
+		expect.equal(#Badges.forWalk(0, nil), 0)
+	end)
 end

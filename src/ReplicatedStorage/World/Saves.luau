@@ -2,7 +2,8 @@
 -- a stale read on a new server (a solo teleport), a session that could not read its save, a server that closed late.
 -- Pure: Progress calls it inside UpdateAsync with what is stored and what this server holds.
 --
--- What is earned for ever is joined: logs heard, lessons learned and funnel steps are unions, bests the lower.
+-- What is earned for ever is joined: logs heard, lessons learned, funnel steps and chapters reached on foot are
+-- unions, bests the lower.
 -- What belongs to one descent (checkpoint, what is lit, the descent's clock and counts) follows `run`, the number
 -- of the descent: a new descent begun from the gate wins over an older save of the last one, however deep that was;
 -- within one descent the checkpoint is the deeper and the counts the larger. A save whose run is nil is a session
@@ -57,7 +58,12 @@ local function descentOf(value: any)
 			end
 		end
 	end
-	return { elapsed = count(d.elapsed), pads = pads, falls = count(d.falls), chain = count(d.chain), carried = if d.carried == true then true else nil }
+	local carriedInto = if type(d.carriedInto) == "number" then d.carriedInto else nil
+	return {
+		elapsed = count(d.elapsed), pads = pads, falls = count(d.falls), chain = count(d.chain),
+		carried = if d.carried == true or carriedInto then true else nil, carriedInto = carriedInto,
+		broken = if d.broken == true then true else nil, last = if type(d.last) == "number" then d.last else nil,
+	}
 end
 
 local function bestsOf(value: any)
@@ -81,7 +87,7 @@ function Saves.clean(value: any)
 		run = if type(v.run) == "number" and v.run >= 0 and v.run % 1 == 0 then v.run else nil,
 		checkpoint = if checkpoint and checkpoint >= 0 and checkpoint % 1 == 0 then checkpoint else 0,
 		heard = list(v.heard, "number"), tasks = list(v.tasks, "string"), learned = list(v.learned, "string"),
-		funnel = list(v.funnel, "number"),
+		funnel = list(v.funnel, "number"), walked = list(v.walked, "number"),
 		descent = descentOf(v.descent), bests = bestsOf(v.bests),
 	}
 end
@@ -94,6 +100,7 @@ function Saves.merge(stored: any, mine: any)
 	local merged = {
 		run = math.max(runA, runB),
 		heard = union(a.heard, b.heard), learned = union(a.learned, b.learned), funnel = union(a.funnel, b.funnel),
+		walked = union(a.walked, b.walked), -- chapters reached on foot, for their badges
 		bests = { halls = table.clone(a.bests.halls), descent = lower(a.bests.descent, b.bests.descent) },
 	}
 	for key, seconds in b.bests.halls do
@@ -114,6 +121,8 @@ function Saves.merge(stored: any, mine: any)
 	merged.descent = {
 		elapsed = math.max(da.elapsed, db.elapsed), pads = pads, falls = math.max(da.falls, db.falls),
 		chain = math.max(da.chain, db.chain), carried = if da.carried or db.carried then true else nil,
+		carriedInto = da.carriedInto or db.carriedInto, broken = if da.broken or db.broken then true else nil,
+		last = if da.last or db.last then math.max(da.last or 0, db.last or 0) else nil,
 	}
 	return merged
 end

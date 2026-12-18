@@ -32,6 +32,16 @@ function Badges.forPad(index: number): { string }
 	return if hall then { "chapter" .. Halls[hall].chapter } else {}
 end
 
+-- A pad reached on foot: its chapter's badge, unless the player was taken to a friend inside that chapter in this
+-- descent (carriedInto, World/Timing). A chapter walked into later still counts.
+function Badges.forWalk(index: number, carriedInto: number?): { string }
+	local hall = Story.hallOf[index]
+	if not hall or Halls[hall].chapter == carriedInto then
+		return {}
+	end
+	return { "chapter" .. Halls[hall].chapter }
+end
+
 -- The gate reached. summary is World/Timing's: a descent with no time was not timed from the first pad, so
 -- whether it fell on the way is not known, and it earns nothing for that.
 function Badges.forGate(summary): { string }

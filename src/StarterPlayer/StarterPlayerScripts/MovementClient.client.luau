@@ -121,7 +121,13 @@ local function onCharacter(character: Model)
 	new.onDeath = function()
 		-- A far boom and a word, a moment before the dark
 		deaths += 1
-		player:SetAttribute("Deaths", deaths) -- the server counts falls itself, from where the body went (World/FallWatch)
+		player:SetAttribute("Deaths", deaths)
+		-- The server counts deaths itself from where the body goes; this word covers a death on the pad it comes
+		-- back to, which no path shows (World/FallWatch)
+		local diedRemote = remotes:FindFirstChild("Died")
+		if diedRemote then
+			diedRemote:FireServer()
+		end
 		sound.play("Fallen")
 		hud.fallen(Readout.fallen(deaths))
 		task.wait(0.35)
@@ -480,6 +486,10 @@ if RunService:IsStudio() then
 	player:GetAttributeChangedSignal("DevWarp"):Connect(function()
 		local to = player:GetAttribute("DevWarp")
 		if controller and typeof(to) == "Vector3" then
+			local devMoved = remotes:FindFirstChild("DevMoved")
+			if devMoved then
+				devMoved:FireServer() -- so the server does not count it as a death (World/FallWatch)
+			end
 			checkpoint = to
 			task.spawn(settle, controller, to)
 		end

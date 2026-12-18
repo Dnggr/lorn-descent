@@ -96,7 +96,17 @@ return function(t)
 		expect.equal(pad, 9)
 		expect.equal((together:goTo(a, b, "terminal", 2)), "wait")
 		states[a].menu = false
+		states[a].menuUntil = 60
 		expect.equal((together:goTo(a, b, "menu", 7)), "going")
 		expect.equal((together:goTo(a, b, "sideways", 20)), "not here")
+	end)
+
+	t.test("the menu's go-to is only for a player who has not yet left it, within a time the server keeps", function()
+		local together, states, _, a, b = setUp()
+		states[a].menu = false -- the client never said the menu closed
+		states[a].menuUntil = 30
+		expect.equal((together:goTo(a, b, "menu", 40)), "not here") -- the server's window is over all the same
+		states[a].menuUntil = nil -- never opened (a solo server, or a state from before)
+		expect.equal((together:goTo(a, b, "menu", 1)), "not here")
 	end)
 end

@@ -110,4 +110,14 @@ return function(t)
 		expect.equal(merged.bests.descent, 800)
 	end)
 
+	t.test("chapters reached on foot are a union; a descent broken or carried on either server stays so", function()
+		local merged = Saves.merge(
+			save({ walked = { 1, 2 }, descent = { elapsed = 10, pads = {}, falls = 0, chain = 0, broken = true } }),
+			save({ walked = { 3 }, descent = { elapsed = 20, pads = {}, falls = 0, chain = 0, carriedInto = 3 } })
+		)
+		expect.equal(#merged.walked, 3)
+		expect.truthy(merged.descent.broken)
+		expect.equal(merged.descent.carriedInto, 3)
+		expect.truthy(merged.descent.carried)
+	end)
 end

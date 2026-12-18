@@ -19,9 +19,11 @@ local function hallName(hall: number): string
 	return title(Halls[hall].name)
 end
 
--- 1 joined, 2 the menu closed, 3 the first pad (in hall 1, on the roof: it comes before any steel to hook),
--- 4 the first hold taken, then each hall from the second on (a chapter starts at halls 4, 7 and 10), then the gate.
-Funnel.STEPS = { "Joined", "Menu Closed", "First Checkpoint", "First Hook" }
+-- 1 joined, 2 the menu closed, 3 the first pad (in hall 1, on the roof), then each hall from the second on (a chapter
+-- starts at halls 4, 7 and 10), then the gate. Only what must come in this order is a step: the first hold taken is
+-- the custom event "First Hook", because a player taken to a friend can reach deep halls before ever hooking.
+-- (Renumbered once, on 2026-12-18, before the place was published; from publishing on, never again.)
+Funnel.STEPS = { "Joined", "Menu Closed", "First Checkpoint" }
 for hall = 2, #Halls do
 	local chapter = Chapters[Halls[hall].chapter]
 	table.insert(Funnel.STEPS, string.format("Hall %02d · %s %s", hall, chapter.number, hallName(hall)))
@@ -39,7 +41,7 @@ end
 
 -- The step for reaching a hall. Hall 1 is reached at the first checkpoint.
 function Funnel.hallStep(hall: number): number
-	return if hall == 1 then NUMBER["First Checkpoint"] else 3 + hall
+	return if hall == 1 then NUMBER["First Checkpoint"] else 2 + hall
 end
 
 -- Which hall a checkpoint is in, or nil for a number that is no checkpoint.
