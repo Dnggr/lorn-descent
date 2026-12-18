@@ -39,4 +39,14 @@ return function(t)
 			error(`{#problems} problems:\n{table.concat(problems, "\n")}`)
 		end
 	end)
+
+	t.test("in the Mouth every piece is held, through what it touches, by the walls or the roof", function()
+		local proof = workspace:FindFirstChild("Proof")
+		if not proof then
+			return
+		end
+		local mouth = Survey.mouth(proof)
+		expect.truthy(mouth.parts > 500)
+		expect.equal(table.concat(mouth.problems, "\n"), "")
+	end)
 end

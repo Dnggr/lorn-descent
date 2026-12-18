@@ -1,0 +1,88 @@
+-- Tests for ReplicatedStorage.Movement.Reach: moves judged from the movement numbers alone.
+return function(t)
+	local Movement = game:GetService("ReplicatedStorage").Movement
+	local Reach = require(Movement.Reach)
+	local C = require(Movement.Config)
+	local expect = t.expect
+
+	local function box(x0, x1, z0, z1, topY, thick)
+		thick = thick or 2
+		return { cf = CFrame.new((x0 + x1) / 2, topY - thick / 2, (z0 + z1) / 2), size = Vector3.new(x1 - x0, thick, z1 - z0) }
+	end
+
+	t.test("a running jump carries 26.6 studs before it has dropped 6, as the routes were measured", function()
+		expect.near(Reach.jumpRange(6), 26.6, 0.1)
+		expect.near(Reach.jumpRange(0), 2 * C.JumpSpeed / C.Gravity * C.SprintSpeed, 1e-6)
+		expect.near(Reach.SAFE_DROP, 17.47, 0.01)
+	end)
+
+	t.test("a gap of 16 with a drop of 6 is jumped fairly; a gap of 26 is not", function()
+		local from = box(-6, 6, -40, 0, 0)
+		expect.truthy((Reach.jump(from, box(-6, 6, 16, 50, -6), true, {})))
+		local ok, why = Reach.jump(from, box(-6, 6, 26, 60, -6), true, {})
+		expect.falsy(ok)
+		expect.truthy(why ~= nil)
+	end)
+
+	t.test("a step off 14 lands unhurt; one of 30 hurts", function()
+		local from = box(-6, 6, -40, 0, 0)
+		expect.truthy((Reach.jump(from, box(-6, 6, 0, 40, -14), false, {})))
+		expect.falsy((Reach.jump(from, box(-6, 6, 0, 40, -30), false, {})))
+	end)
+
+	t.test("a jump that would hit a beam on the way is not made", function()
+		local from = box(-6, 6, -40, 0, 0)
+		local beam = { name = "beam", cf = CFrame.new(0, 7.5, 4.5), size = Vector3.new(20, 2, 2) }
+		local ok, why = Reach.jump(from, box(-6, 6, 16, 50, -6), true, { beam })
+		expect.falsy(ok)
+		expect.truthy(string.find(why, "beam", 1, true))
+	end)
+
+	t.test("a swing from a hold above carries across a gap no jump could, with time to let go", function()
+		local from = box(-6, 6, -40, 0, 0)
+		local to = box(-8, 8, 55, 90, -4)
+		expect.falsy((Reach.jump(from, to, true, {})))
+		local ok, why, facts = Reach.swing(from, to, Vector3.new(0, 20, 35), true, { to })
+		expect.truthy(ok)
+		expect.truthy(facts.window >= Reach.WINDOW)
+		expect.equal(why, nil)
+	end)
+
+	t.test("a hold out of reach is no swing", function()
+		local from = box(-6, 6, -40, 0, 0)
+		local ok, why = Reach.swing(from, box(-8, 8, 55, 90, -4), Vector3.new(0, 30, 90), true, {})
+		expect.falsy(ok)
+		expect.truthy(string.find(why, "away", 1, true))
+	end)
+
+	t.test("a wall-run carries 36 along a wall to a ledge 5 lower; without the wall it falls short", function()
+		local from = box(-12, 0, -40, 0, 0)
+		local to = box(-12, 0, 36, 80, -5)
+		local wall = { cf = CFrame.new(-13, -10, 18), size = Vector3.new(2, 40, 44) }
+		local ok = Reach.wallRun(Vector3.new(-10.6, 0, 0), to, wall, Vector3.xAxis, {})
+		expect.truthy(ok)
+		expect.falsy((Reach.jump(from, to, true, {})))
+	end)
+
+	t.test("slabs: 35 degrees is run down, 45 is not; a beam 4 up is slid under, 6 up walked under", function()
+		local lean = function(deg)
+			return { cf = CFrame.Angles(math.rad(deg), 0, 0), size = Vector3.new(10, 1, 40) }
+		end
+		expect.truthy((Reach.slope(lean(35))))
+		expect.falsy((Reach.slope(lean(45))))
+		expect.truthy((Reach.under(0, 4)))
+		expect.falsy((Reach.under(0, 6)))
+		expect.falsy((Reach.under(0, 2)))
+	end)
+
+	t.test("lowering: a hold at an edge, rope let out by taps onto a floor 90 below", function()
+		local from = box(-10, 10, -30, 0, 0)
+		local to = box(-20, 20, -10, 40, -90)
+		local ok, why, facts = Reach.lower(from, to, Vector3.new(0, -2, 1.5), {})
+		expect.truthy(ok)
+		expect.equal(why, nil)
+		expect.truthy(facts.taps >= 2 and facts.taps <= 4)
+		local deep = box(-20, 20, -10, 40, -130)
+		expect.falsy((Reach.lower(from, deep, Vector3.new(0, -2, 1.5), {})))
+	end)
+end

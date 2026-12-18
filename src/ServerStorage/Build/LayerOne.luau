@@ -214,5 +214,7 @@ return function()
 	Lighting.EnvironmentSpecularScale = 0
 	Lighting.GeographicLatitude = 20
 	Chapters.apply(0)
+	-- The Mouth: the new descent's proof, away from the map (Build/Proof); its own checks are Build/MouthCheck
+	require(script.Parent.Proof)()
 	return `layer built: {#layer:GetDescendants()} instances, gate at {gateDepth}. {table.concat(notes, "; ")}`
 end

@@ -1,0 +1,123 @@
+-- Checks the built Mouth (workspace.Proof) against its table (Build/MouthWays), in Edit:
+--   every place to stand is built where the table says, and every hold, with the Hook attribute;
+--   every edge proves with Movement/Reach, and the body's flight along it passes through nothing that was built
+--     (the table's own boxes are checked by Reach; this finds the rest: brackets, cables' blocks, columns, walls);
+--   the wall run along is a wall the run takes (collides, not marked NoWallRun);
+--   from the apron's edge, each way's first piece can be seen.
+-- Returns a list of problems (empty when all is well) and a summary.
+-- Run: require(game.ServerStorage.Build.MouthCheck)()
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Reach = require(ReplicatedStorage.Movement.Reach)
+local W = require(script.Parent.MouthWays)
+
+local BODY = 1.2
+
+return function()
+	local proof = workspace:FindFirstChild("Proof")
+	if not proof then
+		return { "the Mouth is not built" }, ""
+	end
+	local problems = {}
+	local origin = W.ORIGIN
+	local stands, holds = {}, {}
+	for _, part in proof:GetDescendants() do
+		if part:IsA("BasePart") then
+			local name = part:GetAttribute("Stand")
+			if name then
+				stands[name] = part
+			end
+			if part:GetAttribute("Hook") then
+				holds[string.gsub(part.Name, "^Hold", "")] = part
+			end
+		end
+	end
+	for name, stand in W.stands do
+		local part = stands[name]
+		if not part then
+			table.insert(problems, `{name}: not built`)
+		elseif (part.Position - (origin + stand.cf.Position)).Magnitude > 0.05 or (part.Size - stand.size).Magnitude > 0.05 then
+			table.insert(problems, `{name}: built away from where the table puts it`)
+		end
+	end
+	for name, hold in W.holds do
+		local part = holds[name]
+		if not part then
+			table.insert(problems, `hold {name}: not built`)
+		elseif (part.Position - (origin + hold.at)).Magnitude > 0.05 then
+			table.insert(problems, `hold {name}: built away from where the table puts it`)
+		end
+	end
+
+	-- Flights through what was built
+	local flights, points = 0, 0
+	for _, edge in W.edges do
+		local ok, why, facts = W.prove(edge, Reach)
+		local label = `{edge.way} {edge.from} to {edge.to} ({edge.kind})`
+		if not ok then
+			table.insert(problems, `{label}: {why}`)
+			continue
+		end
+		if not facts or not facts.path then
+			continue
+		end
+		flights += 1
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local skip = { stands[edge.from], stands[edge.to] }
+		if edge.hold and holds[edge.hold] then
+			table.insert(skip, holds[edge.hold])
+		end
+		params.FilterDescendantsInstances = skip
+		params.RespectCanCollide = true
+		for i = 1, #facts.path, 2 do
+			local p = origin + facts.path[i]
+			points += 1
+			local hit = workspace:GetPartBoundsInRadius(p, BODY, params)
+			if #hit > 0 then
+				table.insert(problems, `{label}: the flight passes through {hit[1].Name} at {math.floor(facts.path[i].Y)}`)
+				break
+			end
+		end
+	end
+
+	-- The walls run along
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	for _, edge in W.edges do
+		if edge.kind == "wallrun" then
+			local from = origin + edge.start
+			local hit = workspace:Raycast(from, -edge.normal * 4, params)
+			if not hit then
+				table.insert(problems, `{edge.from} to {edge.to}: no wall beside the run`)
+			elseif hit.Instance:GetAttribute("NoWallRun") then
+				table.insert(problems, `{edge.from} to {edge.to}: the wall is too smooth to run`)
+			end
+		end
+	end
+
+	-- What can be seen from the edge: rays to points on each first piece's top
+	local eye = origin + W.EDGE_EYE
+	local seen = {}
+	for way, name in W.FIRST do
+		local stand = W.stands[name]
+		local half = stand.size / 2
+		local count = 0
+		for _, fx in { -0.8, -0.4, 0, 0.4, 0.8 } do
+			for _, fz in { -0.8, -0.4, 0, 0.4, 0.8 } do
+				local point = origin + (stand.cf * Vector3.new(fx * half.X, half.Y, fz * half.Z))
+				local hit = workspace:Raycast(eye, (point - eye) * 1.01, params)
+				if hit and hit.Instance == stands[name] then
+					count += 1
+				end
+			end
+		end
+		seen[way] = count
+		if count == 0 then
+			table.insert(problems, `way {way}: its first piece ({name}) cannot be seen from the edge`)
+		end
+	end
+	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d",
+		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0)
+	return problems, summary
+end

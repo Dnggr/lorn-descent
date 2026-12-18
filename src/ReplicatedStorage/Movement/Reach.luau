@@ -1,0 +1,355 @@
+-- Whether a move between two places can be made, worked out from the movement numbers alone (Config, Motion), with
+-- no player and no bot. Pure: tested by ServerStorage.UnitTest.Cases.Reach_Test, and used on the Mouth's table of
+-- edges (Build/MouthWays) by MouthWays_Test and, against the built parts, by Build/MouthCheck.
+--
+-- A place to stand is a box: { cf = CFrame of its middle, size = Vector3 }; its top face is walked on. A move is
+-- flown with the game's own air and rope maths, a sixtieth of a second at a time, from a run-up at full speed.
+-- "Fair" means it is made with room to spare: a jump from well short of the edge, a wall-run that starts late, a
+-- swing let go of over a window of time and not one frame.
+local C = require(script.Parent.Config)
+local Motion = require(script.Parent.Motion)
+
+local Reach = {}
+
+local DT = 1 / 60
+local HOVER = C.HoverHeight
+local BODY = 1.2 -- radius of the body, as far as hitting things goes
+Reach.MARGIN = 1.25 -- reach must be this much more than asked
+Reach.SAFE_DROP = (C.SafeImpact * C.SafeImpact) / (2 * C.Gravity) -- a step off this high lands unhurt
+Reach.MAX_SLOPE = 38 -- degrees a slab may lean and still be run down with room (MaxSlopeY is 45.6)
+Reach.WINDOW = 0.15 -- seconds a swing's let-go must be good for
+Reach.HOOK = C.GrappleRange * 0.9 -- a hold this far is hooked without needing the snap's edge
+
+-- How far a running jump carries before it has dropped drop studs (drop may be negative: landing higher).
+function Reach.jumpRange(drop: number, speed: number?): number
+	local s = speed or C.SprintSpeed
+	local v = C.JumpSpeed
+	local root = v * v + 2 * C.Gravity * drop
+	if root < 0 then
+		return 0
+	end
+	return s * (v + math.sqrt(root)) / C.Gravity
+end
+
+-- The speed a body lands at, falling from rest through drop studs (or from a jump's top, if jumped).
+function Reach.impact(drop: number, jumped: boolean?): number
+	local up = if jumped then C.JumpSpeed * C.JumpSpeed else 0
+	return math.sqrt(math.max(up + 2 * C.Gravity * drop, 0))
+end
+
+-- The top face of a box: centre, and the box's frame.
+local function top(box): (Vector3, CFrame)
+	return box.cf * Vector3.new(0, box.size.Y / 2, 0), box.cf
+end
+
+-- Whether a point is over the top face of a box (within its outline, ignoring height), shrunk by inset.
+local function over(box, point: Vector3, inset: number?): boolean
+	local at = box.cf:PointToObjectSpace(point)
+	local half = box.size / 2 - Vector3.new(1, 0, 1) * (inset or 0)
+	return math.abs(at.X) <= half.X and math.abs(at.Z) <= half.Z
+end
+
+-- The height of a box's top face under a point (boxes may lean, as a slab that fell).
+local function surfaceY(box, point: Vector3): number
+	local cf = box.cf
+	local up = cf.UpVector
+	local centre = cf * Vector3.new(0, box.size.Y / 2, 0)
+	-- the plane through centre with normal up: up . (p - centre) = 0
+	return centre.Y - (up.X * (point.X - centre.X) + up.Z * (point.Z - centre.Z)) / up.Y
+end
+Reach.surfaceY = surfaceY
+
+-- Whether a sphere of radius r at p cuts into a box.
+local function hits(box, p: Vector3, r: number): boolean
+	local at = box.cf:PointToObjectSpace(p)
+	local half = box.size / 2
+	local d = Vector3.new(math.max(math.abs(at.X) - half.X, 0), math.max(math.abs(at.Y) - half.Y, 0), math.max(math.abs(at.Z) - half.Z, 0))
+	return d.Magnitude < r
+end
+Reach.hits = hits
+
+-- Flies a body (its root) from start with velocity v. opts:
+--   target    the box to land on                     solids    boxes it must not hit (the target's own sides count)
+--   anchor    a hold: hooked once in range           hookAt    seconds after the start the hook is fired (0)
+--   release   seconds after the start the rope is let go (nil: never)
+--   payOut    studs of rope let out after the hook   wall      { normal, box } a wall run along from the start
+--   wallAt    seconds after the start the wall-run begins
+--   wish      the direction held (default: the way v points)
+-- Returns { landed, impact, time, path, why }.
+function Reach.fly(start: Vector3, v: Vector3, opts)
+	local p = start
+	local path = { p }
+	local wish = opts.wish or (if Vector3.new(v.X, 0, v.Z).Magnitude > 0.01 then Vector3.new(v.X, 0, v.Z).Unit else Vector3.zero)
+	local rope = nil
+	local fired = false
+	local wallUntil = nil
+	local t = 0
+	while t < (opts.limit or 6) do
+		t += DT
+		-- the hook: fired, flies at HookSpeed, takes hold at the length it finds
+		if opts.anchor and not fired and t >= (opts.hookAt or 0) then
+			fired = true
+			local distance = (opts.anchor - p).Magnitude
+			if distance > C.GrappleRange then
+				return { landed = false, why = "hold out of reach", path = path, time = t }
+			end
+			rope = { at = t + distance / C.HookSpeed, length = nil, paid = 0 }
+		end
+		if rope and not rope.length and t >= rope.at then
+			if v.Y < -C.HookTearSpeed then
+				return { landed = false, why = "hook tears", path = path, time = t }
+			end
+			rope.length = math.clamp((p - opts.anchor).Magnitude, C.MinRope, C.MaxRope)
+		end
+		if rope and opts.release and t >= opts.release then
+			rope = nil
+		end
+		-- a wall-run, along the wall at its own speed
+		if opts.wall and t >= (opts.wallAt or 0) and wallUntil == nil then
+			wallUntil = t + C.WallRunTime
+			v = Vector3.new(v.X, math.max(v.Y * 0.3, -8), v.Z)
+		end
+		if wallUntil and t < wallUntil and opts.wall and over(opts.wall.box, p - opts.wall.normal * C.WallReach) then
+			v = Motion.wallRun(v, opts.wall.normal, DT)
+		else
+			if wallUntil and t < wallUntil then
+				wallUntil = -1 -- off the end of the wall
+			end
+			v = Motion.air(v, wish, DT)
+		end
+		local correction = Vector3.zero
+		if rope and rope.length then
+			local reel = 0
+			if opts.payOut and rope.paid < opts.payOut then
+				reel = -C.ReelOutSpeed
+				rope.paid += C.ReelOutSpeed * DT
+			end
+			local length
+			v, length, correction = Motion.rope(p, v, opts.anchor, rope.length, reel, DT)
+			rope.length = length
+		end
+		local before = p
+		p += (v + correction) * DT
+		table.insert(path, p)
+		-- landing: the feet come down through the target's top, over it
+		local target = opts.target
+		if target and v.Y <= 0 and over(target, p, 0.5) then
+			local floor = surfaceY(target, p)
+			if before.Y - HOVER >= floor - 0.5 and p.Y - HOVER <= floor then
+				return { landed = true, impact = -v.Y, time = t, path = path }
+			end
+		end
+		for _, solid in opts.solids or {} do
+			if hits(solid, p, BODY) then
+				return { landed = false, why = "hits " .. (solid.name or "something"), path = path, time = t }
+			end
+		end
+		if p.Y < start.Y - 400 then
+			break
+		end
+	end
+	return { landed = false, why = "falls short", path = path, time = t }
+end
+
+-- The edge of the from-box in the direction of to, at the from-box's top: where the run-up ends.
+local function lip(from, to: Vector3): Vector3
+	local centre = top(from)
+	local dir = Vector3.new(to.X - centre.X, 0, to.Z - centre.Z).Unit
+	-- walk out from the middle until off the box
+	local step, at = 0.25, centre
+	for _ = 1, 4000 do
+		local nextAt = at + dir * step
+		if not over(from, nextAt) then
+			break
+		end
+		at = nextAt
+	end
+	return Vector3.new(at.X, surfaceY(from, at), at.Z)
+end
+Reach.lip = lip
+
+local function judge(result, what: string)
+	if not result.landed then
+		return false, what .. ": " .. (result.why or "misses")
+	end
+	if result.impact > C.SafeImpact then
+		return false, string.format("%s: lands at %.0f, hurts (over %d)", what, result.impact, C.SafeImpact)
+	end
+	return true, nil
+end
+
+-- A running jump (or, jumped = false, a step off) from the box from to the box to, taking off toward aim (a point
+-- on the target; its middle if not given), from start (a point at the lip; found if not given). Made fairly: also from MARGIN-short of the lip, and at walking pace for
+-- a step off. solids: what must not be hit. Returns ok, why, the run's facts.
+function Reach.jump(from, to, jumped: boolean, solids, aim: Vector3?, start: Vector3?)
+	local goal = aim or top(to)
+	local edge = start or lip(from, goal)
+	local dir = Vector3.new(goal.X - edge.X, 0, goal.Z - edge.Z).Unit
+	local gap = Vector3.new(goal.X - edge.X, 0, goal.Z - edge.Z).Magnitude
+	local facts = { edge = edge, dir = dir, drop = edge.Y - surfaceY(to, goal), gap = gap }
+	local up = if jumped then C.JumpSpeed else 0
+	-- full speed from the lip, and from short of it by the margin a player needs
+	local short = if jumped then math.min(4, gap * (1 - 1 / Reach.MARGIN)) else 0
+	for _, back in { 0, short } do
+		local start = edge - dir * back + Vector3.yAxis * HOVER
+		local r = Reach.fly(start, dir * C.SprintSpeed + Vector3.yAxis * up, { target = to, solids = solids, limit = 4 })
+		local ok, why = judge(r, if back > 0 then "from " .. math.floor(back) .. " short" else "at full speed")
+		if not ok then
+			return false, why, facts
+		end
+		facts.impact = math.max(facts.impact or 0, r.impact)
+		facts.path = facts.path or r.path
+	end
+	return true, nil, facts
+end
+
+-- A swing: run off the lip of from toward aim (or the anchor), jumped or not, hook the anchor at once, and let go
+-- at some moment to land on to. Fair when the good moments to let go last WINDOW seconds or more.
+function Reach.swing(from, to, anchor: Vector3, jumped: boolean, solids, aim: Vector3?)
+	local goal = aim or anchor
+	local edge = lip(from, goal)
+	local dir = Vector3.new(goal.X - edge.X, 0, goal.Z - edge.Z).Unit
+	local start = edge + Vector3.yAxis * HOVER
+	local facts = { edge = edge, reach = (anchor - start).Magnitude }
+	if facts.reach > Reach.HOOK then
+		return false, string.format("the hold is %.0f away, more than %.0f", facts.reach, Reach.HOOK), facts
+	end
+	local v = dir * C.SprintSpeed + Vector3.yAxis * (if jumped then C.JumpSpeed else 0)
+	-- The player may fire at once or a moment later (at the top of the jump, say): the best moment is taken, and
+	-- for it the let-go must have a window
+	local lastWhy = "never lands"
+	facts.window = 0
+	for _, hookAt in { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8 } do
+		local best, run = 0, 0
+		local bestFacts = nil
+		for release = hookAt + 0.2, hookAt + 5, DT * 2 do
+			local r = Reach.fly(start, v, { target = to, solids = solids, anchor = anchor, hookAt = hookAt, release = release, limit = release + 3 })
+			local ok, why = judge(r, "let go at " .. string.format("%.1f", release))
+			if ok then
+				run += DT * 2
+				if run > best then
+					best = run
+					bestFacts = { path = r.path, release = release, impact = r.impact }
+				end
+			else
+				run = 0
+				lastWhy = why
+				if r.why == "hold out of reach" or r.why == "hook tears" then
+					break
+				end
+			end
+		end
+		if best > facts.window then
+			facts.window, facts.hookAt = best, hookAt
+			facts.path, facts.release, facts.impact = bestFacts.path, bestFacts.release, bestFacts.impact
+		end
+	end
+	if facts.window < Reach.WINDOW then
+		return false, string.format("let-go window %.2f s (%s)", facts.window, lastWhy), facts
+	end
+	return true, nil, facts
+end
+
+-- A wall-run: jump at start (a point on the floor at the lip, hard by the wall) along the wall (normal points out
+-- of it), run it, and land on to. Fair when it is made whether the run catches at once or a quarter second late.
+function Reach.wallRun(start: Vector3, to, wall, normal: Vector3, solids)
+	local goal = top(to)
+	local along = Vector3.new(goal.X - start.X, 0, goal.Z - start.Z)
+	along = (along - normal * along:Dot(normal)).Unit
+	local facts = { edge = start, length = Vector3.new(goal.X - start.X, 0, goal.Z - start.Z).Magnitude }
+	for _, late in { 0.02, 0.25 } do
+		local r = Reach.fly(start + Vector3.yAxis * HOVER, along * C.SprintSpeed + Vector3.yAxis * C.JumpSpeed,
+			{ target = to, solids = solids, wall = { normal = normal, box = wall }, wallAt = late, limit = 4, wish = along })
+		local ok, why = judge(r, if late > 0.1 then "caught late" else "caught at once")
+		if not ok then
+			return false, why, facts
+		end
+		facts.path = facts.path or r.path
+		facts.impact = math.max(facts.impact or 0, r.impact)
+	end
+	return true, nil, facts
+end
+
+-- Whether one floor runs into the next: some point on the outline of a's top lies over b's top (or within a
+-- stride of it) at nearly the same height, going down by no more than a step. Either way round.
+function Reach.touching(a, b): (boolean, string?)
+	local function samples(box)
+		local list = {}
+		local half = box.size / 2
+		for _, fx in { -1, -0.5, 0, 0.5, 1 } do
+			for _, fz in { -1, -0.5, 0, 0.5, 1 } do
+				if math.abs(fx) == 1 or math.abs(fz) == 1 then
+					table.insert(list, box.cf * Vector3.new(fx * half.X, half.Y, fz * half.Z))
+				end
+			end
+		end
+		return list
+	end
+	for _, pair in { { a, b }, { b, a } } do
+		for _, p in samples(pair[1]) do
+			local at = pair[2].cf:PointToObjectSpace(p)
+			local half = pair[2].size / 2
+			if math.abs(at.X) <= half.X + 1.5 and math.abs(at.Z) <= half.Z + 1.5 then
+				local step = p.Y - surfaceY(pair[2], p)
+				if math.abs(step) <= 2.2 then
+					return true, nil
+				end
+			end
+		end
+	end
+	return false, "the two do not meet"
+end
+
+-- A slab leaning from one level to the next, run or slid down: not steeper than MAX_SLOPE.
+function Reach.slope(box): (boolean, string?, number)
+	local angle = math.deg(math.acos(math.clamp(box.cf.UpVector.Y, -1, 1)))
+	if angle > Reach.MAX_SLOPE then
+		return false, string.format("leans %.0f degrees, more than %d", angle, Reach.MAX_SLOPE), angle
+	end
+	return true, nil, angle
+end
+
+-- A low way under something across a floor: room to slide under, not to stand.
+function Reach.under(floor: number, ceiling: number): (boolean, string?)
+	local room = ceiling - floor
+	local low = C.SlideHoverHeight + 0.9 + 0.3 -- the body down, and a little air
+	local stand = HOVER + 2.3 + 0.2 -- the top of a standing body, and a little air
+	if room < low then
+		return false, string.format("%.1f under it: no room even sliding", room)
+	elseif room >= stand then
+		return false, string.format("%.1f under it: walked under, not slid", room)
+	end
+	return true, nil
+end
+
+-- Lowering on the rope: step off the lip of from, hook the anchor beside it, let out (tapped) rope to come down
+-- onto to. The rope needed must be within MaxRope with room, and the hang over the target.
+function Reach.lower(from, to, anchor: Vector3, solids)
+	local edge = lip(from, anchor)
+	local hang = Vector3.new(anchor.X, surfaceY(to, anchor), anchor.Z)
+	local need = anchor.Y - (hang.Y + HOVER)
+	local facts = { need = need, taps = 0 }
+	if not over(to, hang, 1) then
+		return false, "the rope does not hang over the place below", facts
+	end
+	if need > C.MaxRope * 0.92 then
+		return false, string.format("needs %.0f of rope, more than %.0f", need, C.MaxRope * 0.92), facts
+	end
+	if (anchor - (edge + Vector3.yAxis * HOVER)).Magnitude > 14 then
+		return false, "the hold is not by the edge", facts
+	end
+	-- fly it: step off, hook, let out enough, then let go just over the floor
+	local dir = Vector3.new(anchor.X - edge.X, 0, anchor.Z - edge.Z)
+	dir = if dir.Magnitude > 0.01 then dir.Unit else Vector3.zAxis
+	local start = edge + Vector3.yAxis * HOVER
+	local first = (anchor - start).Magnitude
+	local payOut = math.max(need - first, 0)
+	facts.taps = math.ceil(payOut / 30)
+	local r = Reach.fly(start, dir * 8, { target = to, solids = solids, anchor = anchor, hookAt = 0.05, payOut = payOut + 1,
+		release = 0.3 + (payOut + 6) / C.ReelOutSpeed, limit = 12, wish = Vector3.zero })
+	local ok, why = judge(r, "lowered")
+	facts.path = r.path
+	return ok, why, facts
+end
+
+return Reach

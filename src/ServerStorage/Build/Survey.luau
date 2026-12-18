@@ -4,6 +4,7 @@
 --   dressing standing up through a deck the route walks on, or in the air a hop flies through.
 -- Run after a rebuild: require(game.ServerStorage.Build.Survey)(workspace.LayerOne)
 -- Returns { halls = { [i] = counts }, problems = { string } } and a printable report.
+-- Survey.mouth(workspace.Proof) looks over the Mouth (Build/Proof) the same way, piece by piece: see there.
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -92,7 +93,77 @@ local function baseOf(model: Instance): Vector3
 	return cframe.Position - Vector3.yAxis * size.Y / 2
 end
 
-return function(layer: Instance)
+local Survey = {}
+
+-- The Mouth is built of plain parts, each a piece of a works (Build/Works). Every part must be held: touching, within
+-- HOLD studs, another part that is held, back to the walls and the roof (parts with the attribute Root). Lamps,
+-- rails, rebar and cables count like anything else: a bulb with nothing round it, a cable ending in the air, is
+-- found the same way. Returns { parts, held, problems }.
+local HOLD = 0.3
+function Survey.mouth(proof: Instance)
+	local list = {}
+	for _, part in proof:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(list, part)
+		end
+	end
+	local wasQuery = {}
+	for _, part in list do
+		wasQuery[part] = part.CanQuery
+		part.CanQuery = true
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { proof }
+	local held, queue = {}, {}
+	for _, part in list do
+		if part:GetAttribute("Root") then
+			held[part] = true
+			table.insert(queue, part)
+		end
+	end
+	local n = 0
+	while #queue > 0 do
+		local part = table.remove(queue)
+		for _, other in workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.one * HOLD * 2, params) do
+			if not held[other] then
+				held[other] = true
+				table.insert(queue, other)
+			end
+		end
+		n += 1
+		if n % 300 == 0 then
+			task.wait()
+		end
+	end
+	for part, was in wasQuery do
+		part.CanQuery = was
+	end
+	local problems, loose = {}, {}
+	local count = 0
+	for _, part in list do
+		if held[part] then
+			count += 1
+		else
+			loose[part.Name] = (loose[part.Name] or 0) + 1
+		end
+	end
+	for name, k in loose do
+		local where = ""
+		for _, part in list do
+			if part.Name == name and not held[part] then
+				local at = part.Position - proof:GetAttribute("Origin")
+				where = string.format(" (one at %d, %d, %d)", at.X, at.Y, at.Z)
+				break
+			end
+		end
+		table.insert(problems, `the Mouth: {k} {name} held by nothing{where}`)
+	end
+	table.sort(problems)
+	return { parts = #list, held = count, problems = problems }
+end
+
+local function survey(layer: Instance)
 	local problems = {}
 	local function note(text: string)
 		table.insert(problems, text)
@@ -406,3 +477,9 @@ return function(layer: Instance)
 	end
 	return { halls = halls, problems = problems }, table.concat(lines, "\n")
 end
+
+return setmetatable(Survey, {
+	__call = function(_, layer: Instance)
+		return survey(layer)
+	end,
+})
