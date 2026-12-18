@@ -101,12 +101,15 @@ end
 -- How far from its near end each band round a far mass sits: close together where it is seen best, wider apart
 -- as the haze takes it, so it reads as storeys and not as stripes.
 Void.BANDS = { 30, 90, 170, 280, 430, 640, 920, 1300 }
+-- The one light left on a far mass: an old bulb behind dirty glass, not a sign
+Void.EMBER = Color3.fromRGB(122, 92, 62)
 
 -- Detail on a tall plain mass that reads from far off in a few parts, since what is always loaded is drawn from
--- every hall: bands round it, a lit row of windows between some of them, and ribs up the faces a hall looks at.
+-- every hall: bands round it, rows of dead windows between some of them (one short run still dimly lit), and ribs
+-- up the faces a hall looks at.
 -- from is the height of the end nearest the route and dir which way the mass runs from it (-1 down, 1 up);
 -- faces says which pair of faces the rows and ribs go on ("x" or "z", in the kit's space). most caps the bands,
--- rows the lit rows on each face; ribs is the length of the ribs (0 for none).
+-- rows the rows of windows on each face; ribs is the length of the ribs (0 for none); ember leaves a few lit.
 function Void.dress(kit, centre: Vector3, size: Vector3, from: number, dir: number, faces: string, opts)
 	local most, rows, ribs = opts.bands or #Void.BANDS, opts.rows or 2, opts.ribs or 0
 	local length = size.Y
@@ -124,12 +127,21 @@ function Void.dress(kit, centre: Vector3, size: Vector3, from: number, dir: numb
 		-- between band 2r-1 and 2r: the first gaps, the ones best seen
 		local k = row * 2 - 1
 		local y = from + dir * (Void.BANDS[k] + Void.BANDS[k + 1]) / 2
+		-- A row of dead windows on each face; on the nearest row of one face a few still lit, dim and warm. The
+		-- place is dead: no machine colours out here
 		for _, side in { -1, 1 } do
-			local color = if (row + side) % 2 == 0 then kit.colors.main else kit.colors.accent
 			if faces == "z" then
-				kit:glow(Vector3.new(centre.X, y, centre.Z + side * (size.Z / 2 + 0.25)), Vector3.new(across * 0.62, 1.4, 0.5), nil, color)
+				kit:trim("FarWindows", "Dark", Vector3.new(centre.X, y, centre.Z + side * (size.Z / 2 + 0.25)), Vector3.new(across * 0.62, 2.4, 0.5))
 			else
-				kit:glow(Vector3.new(centre.X + side * (size.X / 2 + 0.25), y, centre.Z), Vector3.new(0.5, 1.4, across * 0.62), nil, color)
+				kit:trim("FarWindows", "Dark", Vector3.new(centre.X + side * (size.X / 2 + 0.25), y, centre.Z), Vector3.new(0.5, 2.4, across * 0.62))
+			end
+			if opts.ember and row == 1 and side == 1 then
+				local along = across * 0.18
+				if faces == "z" then
+					kit:glow(Vector3.new(centre.X - along, y, centre.Z + size.Z / 2 + 0.55), Vector3.new(across * 0.08, 1.6, 0.3), nil, Void.EMBER)
+				else
+					kit:glow(Vector3.new(centre.X + size.X / 2 + 0.55, y, centre.Z - along), Vector3.new(0.3, 1.6, across * 0.08), nil, Void.EMBER)
+				end
 			end
 		end
 	end
@@ -165,7 +177,7 @@ function Void.pier(layer: Instance, centre: Vector3, size: Vector3, door: Vector
 	local deep = Void.reach(chapter)
 	Void.slab(kit, "PierStem", "Mega", Vector3.new(centre.X, low - deep / 2, middle), Vector3.new(half * 2, deep, long - 0.4), true)
 	-- The stem goes down out of sight: storeys, a few lit windows and ribs, so it is a building and not a post
-	Void.dress(kit, Vector3.new(centre.X, low - deep / 2, middle), Vector3.new(half * 2, deep, long - 0.4), low, -1, "z", { bands = 7, rows = 2, ribs = 1500 })
+	Void.dress(kit, Vector3.new(centre.X, low - deep / 2, middle), Vector3.new(half * 2, deep, long - 0.4), low, -1, "z", { bands = 7, rows = 2, ribs = 1500, ember = true })
 	-- The faces the doorways are in
 	for _, face in { { at = door, z = door.Z + 2 }, { at = out, z = out.Z - 2 } } do
 		Void.holed(kit, "PierFace", "Mega", Vector3.new(centre.X, (low + high + 300) / 2, face.z), Vector3.new(half * 2 + 40, high + 300 - low, 4),

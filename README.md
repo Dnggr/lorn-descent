@@ -80,8 +80,9 @@ Two halls of one kind are told apart by their own `lamp` colour, a set `piece` s
 A hall's route is either hand-made in `Build/Routes.luau` or drawn from a `seed`, within that chapter's difficulty in `LEVELS`.
 A made route is as long as the hall asks: `hops` for a hall round a core, `runs` (odd) and `reach` for a street.
 
-`Build/Void.luau` makes the big structure: the gorge's walls and its caps beyond the haze, the piers, and the giant
-columns, viaducts and window blocks in the middle distance. Its header says how far each chapter's air can be seen through.
+`Build/Void.luau` makes the big structure: the gorge's walls and its caps beyond the haze, the piers, and the
+viaducts and window blocks in the middle distance. No column stands the height of the gorge; far masses are banded
+by storeys with rows of dead windows, a few dimly lit (`Void.dress`). Its header says how far each chapter's air can be seen through.
 Halls build only what is near their route; what goes on above and below is a plain "far end".
 `Build/Warren.luau` makes the tight spaces; `DreadClient` makes them uneasy.
 

@@ -39,8 +39,8 @@ return function(t)
 		local model = Instance.new("Model")
 		local kit = Kit.new(model, CFrame.identity)
 		local centre, size = Vector3.new(0, -3250, 0), Vector3.new(120, 6500, 300)
-		Void.dress(kit, centre, size, 0, -1, "z", { rows = 2, ribs = 1500 })
-		local bands, glows, ribs = {}, 0, 0
+		Void.dress(kit, centre, size, 0, -1, "z", { rows = 2, ribs = 1500, ember = true })
+		local bands, glows, dead, ribs = {}, 0, 0, 0
 		for _, part in model:GetChildren() do
 			expect.truthy(not part.CanCollide and not part.CastShadow)
 			if part.Name == "FarBand" then
@@ -50,6 +50,11 @@ return function(t)
 			elseif part.Name == "Glow" then
 				glows += 1
 				expect.truthy(part.Position.Y < 0 and part.Position.Y > -1300)
+				-- muted: an old bulb, dim and near grey, never a machine colour
+				local c = part.Color
+				expect.truthy(math.max(c.R, c.G, c.B) <= 0.55 and math.max(c.R, c.G, c.B) - math.min(c.R, c.G, c.B) <= 0.3)
+			elseif part.Name == "FarWindows" then
+				dead += 1
 			elseif part.Name == "FarRib" then
 				ribs += 1
 			end
@@ -59,9 +64,10 @@ return function(t)
 		for k = 3, #bands do
 			expect.truthy(bands[k] - bands[k - 1] > bands[k - 1] - bands[k - 2]) -- storeys, not stripes
 		end
-		expect.equal(glows, 4)
+		expect.equal(dead, 4)
+		expect.equal(glows, 1)
 		expect.equal(ribs, 4)
-		expect.truthy(#model:GetChildren() <= 16)
+		expect.truthy(#model:GetChildren() <= 17)
 		model:Destroy()
 	end)
 
