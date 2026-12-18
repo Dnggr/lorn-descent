@@ -45,6 +45,8 @@ You see your own body in first person, from the neck down, with the grapple laun
 
 The camera's shake (`World/Shake`) drifts in slow swells and never jumps between frames; no two jolts are alike, and while the city moves things rattle at no set beat.
 
+**Light.** Under the lid the dark is deep and the lamps are strong, so they make pools of light. The nearest lamps throw shadows and show as cones in the haze (`World/Lamps`, `LightClient`). How many throw shadows is settled while playing by how long the graphics card takes over a frame, to hold 150 frames a second: none on a weak machine, up to five on a strong one, and only then a lens blur on far things. The launcher carries a small lamp, and the corners of the view fall away into dark.
+
 `Halls.standIns = true` asks Roblox to draw unloaded halls in the distance as cheap stand-ins. Turn it on only after the place is published with Team Create on, then rebuild; before that it only fills the log with failed downloads. Builders can be hooked too, until they lose patience.
 
 Touch has on-screen buttons.

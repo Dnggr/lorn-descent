@@ -50,7 +50,22 @@ Redemption 2"; more immersion.
 - Distant stand-ins (SLIM) are wired but off (`Halls.standIns`): turned on in an unpublished place they produced
   only failed downloads.
 
+## Lighting (2026-12-18, at the user's word, before the map is dressed)
+- The place was already on Roblox's realistic lighting with textured materials; no lamp threw a shadow and the
+  air between lamps was bright.
+- Now: ambient light under the lid at 0.6 of each mood, lamps at 1.5, shadows from the nearest lamps, cones of lit
+  haze under up to 8 lamps, a sheen on steel, a small lamp on the launcher, a vignette, more contrast and bloom.
+- Measured GPU time in Studio, 24 views at each of 7 depths. Before: 2.4 to 4.0 ms. Everything on (5 shadow lamps,
+  lens blur): 8.9 to 11.4 ms. By part: lens blur about 1.9 ms, each lamp's shadows about 0.6, the hand lamp's 0.4,
+  sheen 0.2, shafts nothing measurable.
+- So shadows follow a budget of 6 ms (`Lamps.budget`), and the hand lamp throws none. On this machine it settled
+  at 2 shadow lamps and no blur: 5.1 to 6.2 ms mean, 5.8 to 7.5 worst. 150 frames a second allows 6.7.
+- The Lamps choice tests were written with the code and never seen failing; the budget and blur tests were seen failing first.
+- To be redone when the grey map is dressed.
+
 ## Not checked
+- Real frame rate: Studio is capped at 60, so the figures are graphics card time only.
+- The look was seen in one street of hall 2 only. The roof, wells, warrens and chapters III and IV were not looked at.
 - Two real players together; a player arriving or leaving mid-game; a far-off player's body loading and unloading.
 - Solo play outside Studio.
 - The body was looked at standing, running and with the hook out. Sliding, wall-running, climbing and falling poses

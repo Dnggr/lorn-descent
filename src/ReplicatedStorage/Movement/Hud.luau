@@ -59,6 +59,19 @@ function Hud.create()
 		BackgroundTransparency = 1, Rotation = 45,
 	}, gui))
 
+	-- The corners of the view fall away into dark, as through a lens
+	local edges = make("ScreenGui", { Name = "Vignette", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1 }, playerGui)
+	for _, edge in {
+		{ UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90, false }, { UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 90, true },
+		{ UDim2.fromScale(0.22, 1), UDim2.fromScale(0, 0), 0, false }, { UDim2.fromScale(0.22, 1), UDim2.fromScale(0.78, 0), 0, true },
+	} do
+		local frame = make("Frame", { Size = edge[1], Position = edge[2], BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0 }, edges)
+		make("UIGradient", {
+			Rotation = edge[3],
+			Transparency = if edge[4] then NumberSequence.new(1, 0.72) else NumberSequence.new(0.72, 1),
+		}, frame)
+	end
+
 	local stamina = bar(gui, -46, 220)
 	local health = bar(gui, -38, 220)
 	local speed = label(gui, {

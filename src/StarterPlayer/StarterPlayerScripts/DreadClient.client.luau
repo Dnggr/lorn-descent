@@ -96,7 +96,7 @@ local function updateLamps(eye: Vector3)
 		lamp.Transparency = if lit then 0 else 0.75
 		local light = lamp:FindFirstChildOfClass("PointLight")
 		if light then
-			light.Brightness = if lit then 0.9 else 0.08
+			light.Brightness = if lit then 1.5 else 0.08
 		end
 	end
 end

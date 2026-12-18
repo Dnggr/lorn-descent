@@ -1,6 +1,7 @@
 -- Chapters are places stacked by depth. Each has a title, light colours for the map builder, and a mood
 -- that fades into the next one on the slide between them. top is just inside that slide.
 local Lighting = game:GetService("Lighting")
+local Lamps = require(script.Parent.Lamps)
 
 local rgb = Color3.fromRGB
 
@@ -65,6 +66,7 @@ Chapters.gateDepth = 11598.5 -- studs from the roof to the gate; LayerOne checks
 Chapters.lid = -880 -- under the shaft's floor there is no sun, whatever the chapter
 Chapters.shade = 1 -- how bright the air between things is; tight spaces dim it so their lamps matter
 Chapters.fog = 1 -- the weather thickens and thins the haze with this
+Chapters.lens = false -- far things blurred as through a lens; LightClient turns it on where frames allow
 Chapters.clarity = 1 -- how thick the air is, 1 as designed; lookouts thin it so the far side can be seen
 local FADE = 120
 
@@ -98,9 +100,11 @@ function Chapters.apply(y: number)
 	Lighting.ClockTime = mood.ClockTime + (math.max(mood.ClockTime, 18.05) - mood.ClockTime) * buried
 	Lighting.Brightness = mood.Brightness + (math.min(mood.Brightness, 0.6) - mood.Brightness) * buried
 	Lighting.ExposureCompensation = mood.Exposure
+	-- Under the lid the dark is deep, so that lamps make pools of light and throw shadows worth seeing
 	local black = Color3.new()
-	Lighting.Ambient = black:Lerp(mood.Ambient, Chapters.shade)
-	Lighting.OutdoorAmbient = black:Lerp(mood.OutdoorAmbient, Chapters.shade)
+	Lighting.Ambient = black:Lerp(mood.Ambient:Lerp(Lamps.dark(mood.Ambient), buried), Chapters.shade)
+	Lighting.OutdoorAmbient = black:Lerp(mood.OutdoorAmbient:Lerp(Lamps.dark(mood.OutdoorAmbient), buried), Chapters.shade)
+	Lighting.EnvironmentSpecularScale = 0.35 -- a sheen on steel
 	local air = ensure("Atmosphere") :: Atmosphere
 	air.Color = mood.AirColor
 	air.Decay = mood.AirDecay
@@ -110,11 +114,18 @@ function Chapters.apply(y: number)
 	local grade = ensure("ColorCorrectionEffect") :: ColorCorrectionEffect
 	grade.TintColor = mood.Tint
 	grade.Saturation = mood.Saturation
-	grade.Contrast = mood.Contrast
+	grade.Contrast = mood.Contrast + 0.07 * buried
 	local bloom = ensure("BloomEffect") :: BloomEffect
-	bloom.Intensity = 0.7
-	bloom.Size = 28
-	bloom.Threshold = 1.1
+	bloom.Intensity = 0.9
+	bloom.Size = 30
+	bloom.Threshold = 1
+	-- What is far away goes soft, as through a lens; nothing near does
+	local lens = ensure("DepthOfFieldEffect") :: DepthOfFieldEffect
+	lens.Enabled = Chapters.lens
+	lens.NearIntensity = 0
+	lens.FarIntensity = 0.28
+	lens.FocusDistance = 60
+	lens.InFocusRadius = 150
 end
 
 return Chapters

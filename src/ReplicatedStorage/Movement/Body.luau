@@ -49,6 +49,11 @@ local function gear(character: Model): Attachment?
 	piece(model, hand, "HandStrap", Vector3.new(hand.Size.X + 0.06, 0.13, hand.Size.Z + 0.06), CFrame.new(0, hand.Size.Y * 0.12, 0), LEATHER, Enum.Material.Leather)
 	local lamp = piece(model, arm, "Lamp", Vector3.new(0.07, 0.07, 0.05), CFrame.new(-0.13, size.Y * 0.05, out - 0.13), Color3.fromRGB(255, 196, 120), Enum.Material.Neon)
 	lamp.CastShadow = false
+	-- A small lamp of the player's own: it lights the hands, and the wall being climbed
+	local glow = Instance.new("PointLight")
+	glow.Color = lamp.Color
+	glow.Range, glow.Brightness = 18, 0.45
+	glow.Parent = lamp
 	local muzzle = Instance.new("Attachment")
 	muzzle.Name = "Muzzle"
 	muzzle.Position = Vector3.new(0, -size.Y * 0.7, out - 0.02)

@@ -87,7 +87,7 @@ function Kit:glow(position: Vector3, size: Vector3, range: number?, color: Color
 	if range then
 		local light = Instance.new("PointLight")
 		light.Range = range
-		light.Brightness = 0.9
+		light.Brightness = 1.5
 		light.Color = part.Color
 		light.Parent = part
 	end
