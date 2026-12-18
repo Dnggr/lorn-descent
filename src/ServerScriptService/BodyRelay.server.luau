@@ -4,6 +4,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Wire = require(ReplicatedStorage:WaitForChild("Movement"):WaitForChild("Wire"))
+local World = ReplicatedStorage:WaitForChild("World")
+local Funnel = require(World:WaitForChild("Funnel"))
+local Team = require(World:WaitForChild("Team"))
 
 local folder = Instance.new("Folder")
 folder.Name = "BodyRemotes"
@@ -49,4 +52,19 @@ happened.OnServerEvent:Connect(function(player: Player, name: any, amount: any)
 	if allowed(player, "happened") and Wire.checkEvent(name, amount) then
 		toOthers(happened, player, name, amount)
 	end
+end)
+
+-- A point marked for everyone (World/Team): a real point near the player, one every two seconds at most.
+local ping = Instance.new("RemoteEvent")
+ping.Name = "Ping"
+ping.Parent = folder
+local pingPace = Funnel.pace(2)
+ping.OnServerEvent:Connect(function(player: Player, target: any)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and Team.pingOk(target, root.Position) and pingPace:allow(player, os.clock()) then
+		ping:FireAllClients(player.UserId, target)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player: Player)
+	pingPace:forget(player)
 end)

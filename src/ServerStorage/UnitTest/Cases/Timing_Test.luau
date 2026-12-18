@@ -105,4 +105,21 @@ return function(t)
 		-- begun before times were kept: what is known
 		expect.equal(Timing.ending({ falls = 2, chain = 0 }), "2 falls")
 	end)
+
+	t.test("a descent carried to a friend's pad has no whole time, and no time for the hall it was carried into", function()
+		local descent = Timing.fresh()
+		Timing.reach(descent, 1, 0)
+		Timing.carry(descent, Timing.startOf(6) + 1, 100) -- went to a friend in the middle of hall 6
+		expect.equal(descent.carried, true)
+		local hall = Timing.reach(descent, Timing.endOf(6), 300)
+		expect.equal(hall, nil) -- hall 6 was not played from its start
+		Timing.reach(descent, Timing.startOf(8), 400)
+		local eight = Timing.reach(descent, Timing.endOf(8), 520)
+		expect.equal(eight.seconds, 120) -- a hall played whole after the carry still counts
+		local _, whole = Timing.reach(descent, #Story, 900)
+		expect.equal(whole, nil)
+		-- kept through a save
+		expect.equal(Timing.cleanDescent({ elapsed = 5, pads = {}, carried = true }).carried, true)
+		expect.equal(Timing.cleanDescent({ elapsed = 5, pads = {} }).carried, nil)
+	end)
 end

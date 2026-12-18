@@ -1,5 +1,7 @@
 -- Each hall's task (the Chapter attribute on map parts holds the hall's number): things to switch on, the exit they open, the lift, and the remnants who explain it.
--- The map is moved locally, so every player has their own descent. The server only remembers what is done.
+-- What is lit is the server's, one set for everyone here (World/Team): this asks, the server checks the player is at
+-- the thing and sets "Lit6_2" and "Open6" on the workspace, and every client shows them. Doors move here, from those.
+-- The lift is moved here too, for whoever stands on it: each player rides their own copy, opened by the shared state.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -15,6 +17,7 @@ local Tasks = require(World:WaitForChild("Tasks"))
 local Timing = require(World:WaitForChild("Timing"))
 local Board = require(World:WaitForChild("Board"))
 local Story = require(World:WaitForChild("Story"))
+local Team = require(World:WaitForChild("Team"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 local layer = workspace:WaitForChild("LayerOne")
 
@@ -47,6 +50,7 @@ local function line(y: number, size: number, transparency: number): TextLabel
 	return label
 end
 local title, counter = line(20, 16, 0.1), line(42, 14, 0.35)
+local mates = line(62, 13, 1) -- "Ash set a fuse · 2/3": what the others have done, for a while
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function rootPart(): BasePart?
@@ -101,12 +105,27 @@ local function refreshAll()
 	for _, model in CollectionService:GetTagged("TaskPanel") do
 		refreshPanel(model)
 	end
-	for chapter in ipairs(Tasks) do
-		-- A grey map has nothing to switch on, so every way down is open
-		workspace:SetAttribute("Open" .. chapter, Tasks.complete(done, chapter) or workspace:GetAttribute("Grey") == true)
-	end
 	showObjective(math.max(shownHall, 1))
 end
+
+-- The server's set, as it stands: read whole once, then one attribute at a time
+local function readLit()
+	done = {}
+	for name, value in workspace:GetAttributes() do
+		local key = Team.keyOf(name)
+		if key and value == true then
+			done[key] = true
+		end
+	end
+end
+readLit()
+workspace.AttributeChanged:Connect(function(name: string)
+	local key = Team.keyOf(name)
+	if key then
+		done[key] = workspace:GetAttribute(name) == true or nil
+		refreshAll()
+	end
+end)
 
 CollectionService:GetInstanceAddedSignal("TaskItem"):Connect(refreshItem)
 CollectionService:GetInstanceAddedSignal("TaskPanel"):Connect(refreshPanel)
@@ -184,27 +203,55 @@ end)
 
 -- Prompts ----------------------------------------------------------------------------------------
 
+-- Asks the server; what it answers (remotes.Lit, below) is what shows.
 local function switchOn(model: Instance)
 	local chapter, index = model:GetAttribute("Chapter"), model:GetAttribute("Index")
-	local key = Tasks.key(chapter, index)
-	if done[key] then
-		return
+	if not done[Tasks.key(chapter, index)] then
+		remotes.Task:FireServer(chapter, index)
 	end
-	done[key] = true
-	remotes.Task:FireServer(chapter, index)
-	workspace:SetAttribute("TaskPing", os.clock())
-	for _, part in model:GetDescendants() do
-		if part.Name == "TaskSpin" then
-			TweenService:Create(part, TweenInfo.new(2.4, Enum.EasingStyle.Quad), {
-				CFrame = part.CFrame * CFrame.Angles(0, math.rad(170), 0),
-			}):Play()
+end
+
+local function spin(chapter: number, index: number)
+	for _, model in CollectionService:GetTagged("TaskItem") do
+		if model:GetAttribute("Chapter") == chapter and model:GetAttribute("Index") == index then
+			for _, part in model:GetDescendants() do
+				if part.Name == "TaskSpin" then
+					TweenService:Create(part, TweenInfo.new(2.4, Enum.EasingStyle.Quad), {
+						CFrame = part.CFrame * CFrame.Angles(0, math.rad(170), 0),
+					}):Play()
+				end
+			end
 		end
 	end
-	refreshAll()
-	showObjective(chapter)
-	local finished = Tasks.complete(done, chapter)
-	Panel.say(if finished then Tasks[chapter].done else Tasks[chapter].progress)
 end
+
+-- Someone switched a thing on: the one who did hears it in full, the others get a line and a softer sound.
+local matesShown = 0
+remotes:WaitForChild("Lit").OnClientEvent:Connect(function(who: number, name: string, chapter: number, index: number, count: number)
+	if type(chapter) ~= "number" or not Tasks[chapter] or type(index) ~= "number" then
+		return
+	end
+	done[Tasks.key(chapter, index)] = true -- the attribute may come a moment after
+	refreshAll()
+	spin(chapter, index)
+	local finished = Tasks.complete(done, chapter)
+	if who == player.UserId then
+		workspace:SetAttribute("TaskPing", os.clock())
+		showObjective(chapter)
+		Panel.say(if finished then Tasks[chapter].done else Tasks[chapter].progress)
+		return
+	end
+	workspace:SetAttribute("TerminalPing", os.clock())
+	mates.Text = Team.litLine(tostring(name), chapter, count) .. (if finished then " · the way down is open" else "")
+	mates.TextTransparency = 0.3
+	matesShown += 1
+	local mine = matesShown
+	task.delay(7, function()
+		if matesShown == mine then
+			TweenService:Create(mates, TweenInfo.new(1.5), { TextTransparency = 1 }):Play()
+		end
+	end)
+end)
 
 local spoken = {} -- who -> lines heard
 local function talk(who: string)
@@ -285,8 +332,11 @@ workspace:GetAttributeChangedSignal("NewDescent"):Connect(function()
 	if type(heard) == "number" then
 		ending ..= (if finished then " · " else "\n") .. Board.logs(heard, #Story)
 	end
-	done, spoken, finished, longest = {}, {}, nil, 0
-	refreshAll()
+	spoken, finished, longest = {}, nil, 0
+	task.delay(1, function() -- the server clears this player's lit things, and the halls go dark if nobody else has them
+		readLit()
+		refreshAll()
+	end)
 	Panel.say(ending)
 end)
 
@@ -303,11 +353,6 @@ task.spawn(function()
 	local ok, progress = pcall(function()
 		return remotes:WaitForChild("GetProgress"):InvokeServer()
 	end)
-	if ok and progress and progress.tasks then
-		for _, key in progress.tasks do
-			done[key] = true
-		end
-	end
 	if ok and progress and type(progress.finished) == "table" then
 		finished = progress.finished -- rejoined at the gate
 	end

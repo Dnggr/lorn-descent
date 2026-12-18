@@ -35,6 +35,11 @@ function Readout.depth(y: number): string
 	return Readout.group(Readout.metres(y)) .. " m"
 end
 
+-- A distance in studs, in the same metres: "42 m".
+function Readout.distance(studs: number): string
+	return Readout.group(math.floor(math.max(studs, 0) * METRES_PER_STUD)) .. " m"
+end
+
 function Readout.checkpoint(index: number, y: number): string
 	return `CHECKPOINT {index}/{Readout.total} · {Readout.depth(y)}`
 end

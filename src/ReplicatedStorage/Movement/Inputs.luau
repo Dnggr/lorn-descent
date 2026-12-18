@@ -11,6 +11,8 @@ local ACTIONS = {
 	{ name = "Grapple", keys = { K.MouseLeftButton, K.ButtonR2 }, touch = "HOOK", at = UDim2.new(1, -60, 1, -190) },
 	{ name = "ReelIn", keys = { K.E, K.ButtonR1 }, touch = "IN", at = UDim2.new(1, -60, 1, -280) },
 	{ name = "ReelOut", keys = { K.Q, K.ButtonL1 }, touch = "OUT", at = UDim2.new(1, -140, 1, -240) },
+	-- Marks the point looked at for the others (MatesClient)
+	{ name = "Ping", keys = { K.G, K.DPadUp }, touch = "PING", at = UDim2.new(1, -235, 1, -155), small = true },
 }
 
 local Inputs = {}
@@ -41,7 +43,7 @@ function Inputs.create()
 			button.Text = def.touch
 			button.AnchorPoint = Vector2.new(0.5, 0.5)
 			button.Position = def.at
-			button.Size = UDim2.fromOffset(68, 68)
+			button.Size = if def.small then UDim2.fromOffset(52, 52) else UDim2.fromOffset(68, 68)
 			button.BackgroundColor3 = Color3.new(0, 0, 0)
 			button.BackgroundTransparency = 0.55
 			button.TextColor3 = Color3.new(1, 1, 1)

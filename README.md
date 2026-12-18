@@ -22,6 +22,7 @@ Between every two halls is a **warren**: corridors, crawlways, stairs and gaps b
 Each warren is inside a pier that stands in the gorge.
 
 There are no floors to land on. A fall of 200 studs with nothing held ends at the last checkpoint (`VoidFall` in `Movement/Config.luau`).
+The server counts falls itself, from where the body went (a long fast drop, then put back far higher: `World/FallWatch`).
 
 Remnants along the way talk. A board at each exit sends players back to anything they missed.
 **Viewing scopes** fly the camera through a place, to take in its size.
@@ -35,6 +36,8 @@ Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of 
 | Grapple (hold) | Left mouse | R2 |
 | Reel in / out | E / Q | R1 / L1 |
 | Use, talk, look | F | X |
+| Mark a point for the others | G | D-pad up |
+| Go to the deepest player (at a terminal) | T | Y |
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
 The hook **snaps**: aim within 8 degrees of a hold with nothing in the way and it takes that hold; the ring on screen sits on the hold it would take (`SnapAngle` in `Movement/Config`).
@@ -43,7 +46,7 @@ Hook a **wire** and you roll downhill along it.
 You see your own body in first person, from the neck down, with the grapple launcher strapped to the right forearm; the rope leaves its barrel.
 `Movement/Pose` works out how the body is held from a few numbers (state, speed, stride, where the hook is), `Movement/Body` puts that on the character's joints and builds the launcher, and `Movement/Effects` adds dust, sparks, a flash at the launcher and streaks of air at speed. All three are built on each client and take any character, so other players' bodies use them too.
 
-**Multiplayer** is co-op with shared progress. Each game tells the others how its body is held and where its hook is twelve times a second (`Movement/Wire`, passed on by `BodyRelay`), and every client draws the others' bodies, launchers and ropes from that (`Movement/Others`). The **main menu** offers solo play (a private server of your own; in Studio it just starts) or multiplayer (the server you are in). Set the most players per server to 7 in the place's settings on the Roblox website: a script cannot. Tests and tools pass the menu with `player:SetAttribute("Menu", false)`.
+**Multiplayer** is co-op with shared progress. Each game tells the others how its body is held and where its hook is twelve times a second (`Movement/Wire`, passed on by `BodyRelay`), and every client draws the others' bodies, launchers and ropes from that (`Movement/Others`). Players find each other by quiet markers (name and metres) over anyone far, hidden or off the screen, held at the screen's edge, and by ticks on the depth line (`World/Markers`, `MatesClient`); G (D-pad up, or PING on touch) marks a point for everyone for six seconds. At any terminal (T) or in the menu a player can **go to** whoever is at the deepest pad: the server gives that pad and puts them on it. What is switched on is the **server's, one set for everyone** in the server (`ServerScriptService/Together`, `World/Team`): whoever lights a thing, it is lit and saved for all, the others get a line, and the exit opens for everyone; a player who joins brings what their save lit. The hall 1 lift is still moved by each client for whoever rides it, opened by the shared state. The **main menu** offers solo play (a private server of your own; in Studio it just starts) or multiplayer (the server you are in). Set the most players per server to 7 in the place's settings on the Roblox website: a script cannot. Tests and tools pass the menu with `player:SetAttribute("Menu", false)`.
 
 The camera's shake (`World/Shake`) drifts in slow swells and never jumps between frames; no two jolts are alike, and while the city moves things rattle at no set beat.
 

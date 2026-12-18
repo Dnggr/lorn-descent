@@ -8,8 +8,8 @@ local Readout = require(script.Parent.Parent:WaitForChild("World"):WaitForChild(
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 70, 50)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use"
+local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use   G mark"
+local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use   UP mark"
 local TRACK = 140 -- pixels from roof to gate on the descent mark
 
 local function make(class: string, props, parent: Instance?)
@@ -111,6 +111,7 @@ function Hud.create()
 	})
 	depth.TextXAlignment = Enum.TextXAlignment.Right
 	local track = make("Frame", {
+		Name = "DepthTrack", -- MatesClient adds the others' ticks to it
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -25, 0, 82), Size = UDim2.fromOffset(1, TRACK),
 		BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0,
 	}, gui)

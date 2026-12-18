@@ -26,7 +26,8 @@ function Timing.endOf(hall: number): number
 	return if hall >= HALLS then GATE else starts[hall + 1]
 end
 
-export type Descent = { elapsed: number, pads: { [string]: number }, falls: number, chain: number }
+-- carried: the player was taken to a friend's pad on the way, so the descent as a whole was not theirs to time.
+export type Descent = { elapsed: number, pads: { [string]: number }, falls: number, chain: number, carried: boolean? }
 
 function Timing.fresh(): Descent
 	return { elapsed = 0, pads = {}, falls = 0, chain = 0 }
@@ -43,6 +44,7 @@ function Timing.cleanDescent(saved: any): Descent
 		return descent
 	end
 	descent.elapsed, descent.falls, descent.chain = count(saved.elapsed), count(saved.falls), count(saved.chain)
+	descent.carried = if saved.carried == true then true else nil
 	if type(saved.pads) == "table" then
 		for key, seconds in saved.pads do
 			local index = tonumber(key)
@@ -94,10 +96,24 @@ function Timing.reach(descent: Descent, index: number, elapsed: number): ({ hall
 		end
 	end
 	local whole = nil
-	if index == GATE and descent.pads["1"] then
+	if index == GATE and descent.pads["1"] and not descent.carried then
 		whole = elapsed - descent.pads["1"]
 	end
 	return finished, whole
+end
+
+-- Taken to a friend's pad: from there on is played (a hall begun at its first pad is timed), but the hall it lands
+-- in midway has no start, the hall it may end is not finished by it, and the descent gets no whole time.
+function Timing.carry(descent: Descent, index: number, elapsed: number)
+	descent.carried = true
+	local key = tostring(index)
+	if not descent.pads[key] then
+		descent.pads[key] = elapsed
+	end
+	local hall = Story.hallOf[index]
+	if hall and starts[hall] and starts[hall] ~= index then
+		descent.pads[tostring(starts[hall])] = nil -- that hall was not played whole
+	end
 end
 
 -- Keeps a time if it is the best. which: a hall's number, or "descent". Returns the best before it, and whether

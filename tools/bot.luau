@@ -4,7 +4,8 @@
 -- 3. On the client:  require(game.ReplicatedStorage.DevBot)   Delete DevBot afterwards. Results collect in shared.bot.log; shared.bot.done turns true at the end.
 -- Set shared.only = { [12] = true } first to replay chosen hops.
 -- shared.bot.seconds adds up the time of landed hops per hall, for the length of each chapter.
--- After the hops it switches on every hall's three things and checks each exit opens: shared.bot.tasks.
+-- After the hops it switches on every hall's three things and checks each exit opens: shared.bot.tasks. The server
+-- owns what is lit, so the bot uses each prompt as a player does and waits for the server to say it is on.
 -- shared.onlyTasks = true skips the hops; shared.onlyHalls = { [5] = true } limits the tasks to chosen halls.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -283,7 +284,9 @@ local function doTasks()
 				prompt:InputHoldBegin()
 				task.wait(prompt.HoldDuration + 0.4)
 				prompt:InputHoldEnd()
-				task.wait(0.3)
+				-- The server decides, and says so to everyone: wait for its answer
+				local asked = os.clock()
+				repeat task.wait(0.1) until not prompt.Enabled or os.clock() - asked > 3
 			end
 			local done = prompt and not prompt.Enabled
 			table.insert(results, string.format("%d %s at %.1f%s", index, if done then "on" else "NOT ON", distance, if fell then " (fell)" else ""))

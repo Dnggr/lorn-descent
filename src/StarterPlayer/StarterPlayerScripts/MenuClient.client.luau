@@ -102,6 +102,65 @@ task.spawn(function()
 	row(answer.mine, 50, 0.4)
 end)
 
+-- Going straight to a friend who is deeper (World/Team): the server gives this player that friend's pad
+local Team = require(World:WaitForChild("Team"))
+local joinButtons = {}
+local close
+local closed = false
+local function showFriends()
+	if closed then
+		return
+	end
+	for _, item in joinButtons do
+		item:Destroy()
+	end
+	table.clear(joinButtons)
+	local list = {}
+	for _, other in Players:GetPlayers() do
+		local pad = other:GetAttribute("Saved")
+		if other ~= player and type(pad) == "number" then
+			table.insert(list, { name = other.DisplayName, userId = other.UserId, pad = pad })
+		end
+	end
+	for at, mate in Team.deeper(list, player:GetAttribute("Saved") or 0) do
+		if at > 3 then
+			break
+		end
+		local item = make("TextButton", {
+			Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5,
+			Text = `go to {mate.name} · pad {mate.pad}`, TextColor3 = WHITE, Font = Enum.Font.RobotoMono, TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = -10 + at, AutoButtonColor = true,
+		}, board)
+		make("UIPadding", { PaddingLeft = UDim.new(0, 8) }, item)
+		item.Activated:Connect(function()
+			item.Text = "going..."
+			local ok, answer = pcall(function()
+				return ReplicatedStorage:WaitForChild("ProgressRemotes"):WaitForChild("GoToMate"):InvokeServer(mate.userId, "menu")
+			end)
+			if ok and answer == "going" then
+				close()
+			else
+				item.Text = "they cannot be reached just now"
+			end
+		end)
+		table.insert(joinButtons, item)
+	end
+end
+local function watchSaved(other: Player)
+	other:GetAttributeChangedSignal("Saved"):Connect(showFriends)
+end
+Players.PlayerAdded:Connect(function(other)
+	watchSaved(other)
+	showFriends()
+end)
+Players.PlayerRemoving:Connect(function()
+	task.defer(showFriends)
+end)
+for _, other in Players:GetPlayers() do
+	watchSaved(other)
+end
+showFriends()
+
 -- Held still while the menu is up
 local open = true
 local function hold(character: Model?)
@@ -113,11 +172,12 @@ end
 player.CharacterAdded:Connect(hold)
 task.spawn(hold, player.Character)
 
-local function close()
+function close()
 	if not open then
 		return
 	end
 	open = false
+	closed = true
 	task.spawn(function() -- for the analytics: the server says whether this was solo
 		ReplicatedStorage:WaitForChild("ProgressRemotes"):WaitForChild("MenuClosed"):FireServer()
 	end)

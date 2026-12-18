@@ -121,8 +121,7 @@ local function onCharacter(character: Model)
 	new.onDeath = function()
 		-- A far boom and a word, a moment before the dark
 		deaths += 1
-		player:SetAttribute("Deaths", deaths)
-		remotes.Fell:FireServer() -- counted for the analytics, where the server last saw this player
+		player:SetAttribute("Deaths", deaths) -- the server counts falls itself, from where the body went (World/FallWatch)
 		sound.play("Fallen")
 		hud.fallen(Readout.fallen(deaths))
 		task.wait(0.35)
@@ -435,6 +434,19 @@ workspace:GetAttributeChangedSignal("GoTo"):Connect(function()
 		settle(controller, destination)
 		hud.fade(1, 0.4)
 	end
+end)
+
+-- Taken to a friend (World/Team): the server has given this player the friend's pad; go there, and fall back to it.
+remotes:WaitForChild("Carried").OnClientEvent:Connect(function(spot: Vector3, index: number, name: string)
+	if typeof(spot) ~= "Vector3" or type(index) ~= "number" or not controller then
+		return
+	end
+	deepest = math.max(deepest, index)
+	hud.fade(0, 0.35)
+	checkpoint = spot
+	settle(controller, spot)
+	hud.fade(1, 0.5)
+	hud.notice(`with {name} · {Readout.checkpoint(index, spot.Y)}`)
 end)
 
 -- Returning players pick up at the deepest terminal they reached. A save that is slow (or never comes: Studio, an
