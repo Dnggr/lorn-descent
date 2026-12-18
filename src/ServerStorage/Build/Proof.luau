@@ -376,12 +376,19 @@ return function()
 	works:lowCrane(330, -430, -54, pit.x1, 120, 70)
 	works:transfer(264, -262, -54, pit.x1)
 	works:transfer(408, -370, -54, pit.x1)
-	works.dressing = false
-
+	task.wait()
+	-- the fine grain of the cut faces, each wall its own: the left wall's run along is kept bare
+	for i, wall in walls do
+		works:skin(wall[1], wall[2], wall[3], wall[4], -570, if i == 1 then { { 150, 230 } } else {}, -80)
+		task.wait()
+	end
+	-- lines across the void, and cable loops slung under what spans it (found by rays: the works must be placed)
 	model:SetAttribute("Origin", W.ORIGIN)
 	model:SetAttribute("Start", W.ORIGIN + START + V(0, 3, 0))
 	model:SetAttribute("Landing", W.ORIGIN + LANDING + V(0, 3, 0))
 	model.Parent = workspace
+	local strung, hung = works:wires(walls, 180, 9)
+	works.dressing = false
 	local gone = prune(model, works.extras)
-	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away)`
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung)`
 end

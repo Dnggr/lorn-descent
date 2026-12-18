@@ -764,4 +764,316 @@ function Works:transfer(z: number, y: number, frameX: number, wallX: number)
 	self:lamp(V((frameX + wallX) / 2, y - 1.4, z + 4), 30)
 end
 
+-- The fine grain of a pit wall: what the storeys behind it show on the cut face, in bands between the storey lines.
+-- Louvres over the dark of a plant floor, strip windows behind their mullions, cladding plates and their seams,
+-- fins, conduit runs. Long parts rather than many: a slat or a sill is one part across a bay or the whole wall, cut
+-- only where it would cover a room, a doorway or a lit window already there, or come near a way. Nothing of it stands
+-- more than a stud and a half off the face. Arguments as pitWall, down to bottom; clear as pitWall's (kept bare
+-- from the top down to clearTo).
+function Works:skin(face: Vector3, normal: Vector3, width: number, top: number, bottom: number, clear: { { number } }, clearTo: number)
+	local r = self.random
+	local V = Vector3.new
+	local across = normal:Cross(Vector3.yAxis).Unit
+	local alongX = math.abs(across.X) > 0.5
+	local sign = if alongX then across.X else across.Z
+	local faceAlong = if alongX then face.X else face.Z
+	-- what the wall shows already, in the wall's own terms (k along it, y up): never covered
+	local holes = {}
+	for _, p in self.parent:GetDescendants() do
+		local n = p.Name
+		if p:IsA("BasePart") and (n == "Opening" or n == "CellDark" or n == "CellLit" or n == "LitWindow" or n == "BackWindow") then
+			local rel = p.Position - self.origin - face
+			if math.abs(rel:Dot(normal)) < 2 then
+				local k = rel:Dot(across)
+				local hw = p.Size.X / 2 + 1.5
+				table.insert(holes, { k - hw, k + hw, p.Position.Y - p.Size.Y / 2 - 2.5, p.Position.Y + p.Size.Y / 2 + 3 })
+			end
+		end
+	end
+	for _, range in clear do
+		local a, b = (range[1] - faceAlong) * sign, (range[2] - faceAlong) * sign
+		table.insert(holes, { math.min(a, b) - 8, math.max(a, b) + 8, clearTo, top + 10 })
+	end
+	local function free(k0: number, k1: number, y0: number, y1: number): boolean
+		for _, h in holes do
+			if k1 > h[1] and k0 < h[2] and y1 > h[3] and y0 < h[4] then
+				return false
+			end
+		end
+		return true
+	end
+	local function box(k0: number, k1: number, y0: number, y1: number, depth: number): (CFrame, Vector3)
+		local c = V(face.X, (y0 + y1) / 2, face.Z) + across * ((k0 + k1) / 2) + normal * (depth / 2)
+		return CFrame.lookAlong(c, -normal), V(k1 - k0, y1 - y0, depth)
+	end
+	local made = 0
+	-- One run of relief on the face from (k0, y0) to (k1, y1), depth off it: tested in short lengths along its long
+	-- side, and built as one part for each unbroken stretch that is clear.
+	local function run(name: string, look: string, k0: number, k1: number, y0: number, y1: number, depth: number, shadow: boolean?)
+		local long = (k1 - k0) >= (y1 - y0)
+		local a, b = if long then k0 else y0, if long then k1 else y1
+		local steps = math.max(1, math.ceil((b - a) / 6))
+		local from = nil
+		local function flush(to: number)
+			if from and to - from >= 2.5 then
+				local cf, size
+				if long then
+					cf, size = box(from, to, y0, y1, depth)
+				else
+					cf, size = box(k0, k1, from, to, depth)
+				end
+				local part = self:part(name, look, cf, size, false)
+				part.CastShadow = shadow == true
+				made += 1
+			end
+			from = nil
+		end
+		for i = 0, steps - 1 do
+			local s0, s1 = a + (b - a) * i / steps, a + (b - a) * (i + 1) / steps
+			local ok
+			if long then
+				local cf, size = box(s0, s1, y0, y1, depth)
+				ok = free(s0, s1, y0, y1) and not self:blocked(cf, size, 2)
+			else
+				local cf, size = box(k0, k1, s0, s1, depth)
+				ok = free(k0, k1, s0, s1) and not self:blocked(cf, size, 2)
+			end
+			if ok then
+				from = from or s0
+			else
+				flush(s0)
+			end
+		end
+		flush(b)
+	end
+
+	-- the kinds of band
+	local kinds = {}
+	function kinds.louvre(k0, k1, y0, y1)
+		run("LouvreBack", "dark", k0, k1, y0, y1, 0.1)
+		local pitch = r:NextNumber(3.6, 5.6)
+		local thick = r:NextNumber(0.5, 0.9)
+		for y = y1 - pitch * 0.6, y0 + 0.5, -pitch do
+			run("Louvre", "concrete", k0, k1, y - thick / 2, y + thick / 2, r:NextNumber(1, 1.3), true)
+		end
+		if k1 - k0 > 90 and r:NextNumber() < 0.6 then -- frames standing up through it, a bay apart
+			for k = k0 + 60, k1 - 10, 60 do
+				run("LouvreFrame", "concrete", k - 0.8, k + 0.8, y0, y1, 1.4, true)
+			end
+		end
+	end
+	function kinds.windows(k0, k1, y0, y1)
+		local tall = r:NextNumber(2.6, 5)
+		local pitch = tall + r:NextNumber(3, 6.5)
+		for y = y1 - pitch, y0 + 0.5, -pitch do
+			run("Glazing", "dark", k0, k1, y, y + tall, 0.12)
+			run("Sill", "concrete", k0, k1, y - 0.6, y, r:NextNumber(0.7, 1.1), true)
+		end
+		local gap = r:NextNumber(7, 11) * (if k1 - k0 > 200 then 1.5 else 1)
+		for k = k0 + gap / 2, k1 - 1, gap do
+			run("Mullion", "concrete", k - 0.35, k + 0.35, y0, y1, 0.5)
+		end
+	end
+	function kinds.panel(k0, k1, y0, y1)
+		local pitch = r:NextNumber(9, 16)
+		for y = y1 - pitch, y0 + 1, -pitch do
+			run("Seam", "soot", k0, k1, y - 0.2, y + 0.2, 0.12)
+		end
+		local gap = r:NextNumber(20, 40)
+		for k = k0 + gap, k1 - 2, gap do
+			run("Seam", "soot", k - 0.2, k + 0.2, y0, y1, 0.12)
+		end
+		for _ = 1, math.floor((k1 - k0) / 40) do -- plates over the cladding, a little proud
+			local w, h = r:NextNumber(8, 26), r:NextNumber(5, math.min(16, y1 - y0 - 2))
+			local k = r:NextNumber(k0, k1 - w)
+			local y = r:NextNumber(y0, y1 - h)
+			run("Plate", "concrete", k, k + w, y, y + h, 0.4, true)
+		end
+	end
+	function kinds.fins(k0, k1, y0, y1)
+		local span = math.min(k1 - k0, r:NextNumber(36, 80))
+		local s = r:NextNumber(k0, k1 - span)
+		run("FinBack", "dark", s, s + span, y0, y1, 0.1)
+		local gap = r:NextNumber(3.4, 5)
+		for k = s + gap / 2, s + span - 0.5, gap do
+			run("Fin", "concrete", k - 0.3, k + 0.3, y0, y1, r:NextNumber(1, 1.5), true)
+		end
+		run("FinHead", "concrete", s, s + span, y1 - 1, y1, 1.6, true)
+		run("FinHead", "concrete", s, s + span, y0, y0 + 1, 1.6, true)
+	end
+	function kinds.conduit(k0, k1, y0, y1)
+		local y = y0 + r:NextNumber(2, math.max(2.5, (y1 - y0) * 0.5))
+		for _ = 1, r:NextInteger(3, 7) do
+			local d = r:NextNumber(0.5, 1.4)
+			if y + d > y1 - 1 then
+				break
+			end
+			run("Conduit", if r:NextNumber() < 0.5 then "rust" else "steel", k0, k1, y, y + d, d, true)
+			y += d + r:NextNumber(0.3, 1.2)
+		end
+		local gap = r:NextNumber(22, 34)
+		for k = k0 + gap / 2, k1 - 1, gap do -- the saddles it is clipped to the wall by
+			run("ConduitClip", "rust", k - 0.25, k + 0.25, y0 + 1, y + 0.5, 1.5)
+		end
+	end
+	local wide = { "louvre", "louvre", "panel", "conduit", "windows" }
+	local narrow = { "louvre", "louvre", "windows", "panel", "fins", "conduit", "plain", "plain" }
+
+	-- the joints of the great panels, top to bottom: a few dark lines the whole height
+	for k = -width / 2 + r:NextNumber(20, 60), width / 2 - 10, r:NextNumber(90, 160) do
+		run("PanelJoint", "soot", k - 0.3, k + 0.3, bottom, top - 2, 0.15)
+	end
+	-- bands between the storey lines, a storey or two tall, cut at the ribs into stretches of two to five bays
+	local i = 0
+	local line = top - 14
+	while line - 36 >= bottom do
+		local storeys = if r:NextNumber() < 0.45 then 2 else 1
+		local y1, y0 = line - 1.5, math.max(bottom, line - 36 * storeys) + 1.5
+		if r:NextNumber() < 0.3 then
+			kinds[wide[r:NextInteger(1, #wide)]](-width / 2 + 2, width / 2 - 2, y0, y1)
+		else
+			local k = -width / 2 + 2
+			while k < width / 2 - 4 do
+				local k1 = math.min(width / 2 - 2, -width / 2 + 30 + 60 * math.floor((k + width / 2) / 60 + r:NextInteger(2, 5)) - 2.2)
+				if k1 - k < 20 then
+					k1 = width / 2 - 2
+				end
+				local kind = narrow[r:NextInteger(1, #narrow)]
+				if kind ~= "plain" then
+					-- not every band fills its storeys: some sit low or high in them
+					local a, b = y0, y1
+					if y1 - y0 > 40 and r:NextNumber() < 0.5 then
+						local h = r:NextNumber(24, y1 - y0)
+						if r:NextNumber() < 0.5 then b = a + h else a = b - h end
+					end
+					kinds[kind](k + 2.4, k1 - 2.4, a, b)
+				end
+				k = k1 + 2.2
+			end
+		end
+		line -= 36 * storeys
+		i += 1
+		if i % 3 == 0 then
+			task.wait()
+		end
+	end
+	return made
+end
+
+-- Lines across the void: cables, strung from a wall to whatever they meet across the pit (the far wall, a column
+-- of the frame, a crane), each sagging in two or three lengths; and hanging bundles, cable loops slung under
+-- cranes, beams and bridges. Rays find what they meet, so the works must be in the workspace. Each length is kept
+-- six studs off any way. walls: as Proof's table ({ face, normal, width, top }).
+function Works:wires(walls, count: number, bundles: number): (number, number)
+	local r = self.random
+	local V = Vector3.new
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { self.parent }
+	local function strung(points: { Vector3 }, thick: number): boolean
+		for j = 1, #points - 1 do
+			local a, b = points[j], points[j + 1]
+			if self:blocked(CFrame.lookAt((a + b) / 2, b), V(thick, thick, (b - a).Magnitude), 6) then
+				return false
+			end
+		end
+		for j = 1, #points - 1 do
+			local part = self:bar("Wire", "soot", points[j], points[j + 1], thick, thick, false)
+			part.CastShadow = false
+		end
+		return true
+	end
+	local function sag(a: Vector3, b: Vector3, drop: number, n: number): { Vector3 }
+		local points = {}
+		for j = 0, n do
+			local t = j / n
+			table.insert(points, a:Lerp(b, t) - Vector3.yAxis * (4 * drop * t * (1 - t)))
+		end
+		return points
+	end
+	local made, hung = 0, 0
+	local tries = 0
+	while made < count and tries < count * 30 do
+		tries += 1
+		local wall = walls[r:NextInteger(1, #walls)]
+		local face, normal, width, top = wall[1], wall[2], wall[3], wall[4]
+		local across = normal:Cross(Vector3.yAxis).Unit
+		local y = if r:NextNumber() < 0.45 then r:NextNumber(-225, top - 8) else r:NextNumber(-720, -225)
+		if normal.Z > 0.5 and y > -40 then
+			continue -- not right under the apron's edge, across the first look down
+		end
+		local a = V(face.X, y, face.Z) + across * r:NextNumber(-width / 2 + 6, width / 2 - 6)
+		local dir = (CFrame.fromAxisAngle(Vector3.yAxis, r:NextNumber(-1.25, 1.25))
+			* CFrame.fromAxisAngle(across, r:NextNumber(-0.5, 0.45))):VectorToWorldSpace(normal)
+		local hit = workspace:Raycast(self.origin + a + normal * 0.3, dir * 700, params)
+		if hit then
+			local b = hit.Position - self.origin
+			local length = (b - a).Magnitude
+			if length > 50 then
+				local thick = r:NextNumber(0.15, 0.4)
+				local points = sag(a, b, length * r:NextNumber(0.015, 0.07), if length > 200 then 3 else 2)
+				if strung(points, thick) then
+					made += 1
+				end
+			end
+		end
+		if tries % 40 == 0 then
+			task.wait()
+		end
+	end
+	-- the bundles: loops of cable slung from what is overhead, found by looking up from the void
+	tries = 0
+	while hung < bundles and tries < bundles * 60 do
+		tries += 1
+		local at = V(r:NextNumber(-200, 200), r:NextNumber(-500, -60), r:NextNumber(40, 520))
+		local hit = workspace:Raycast(self.origin + at, Vector3.yAxis * 300, params)
+		if hit and hit.Normal.Y < -0.9 then
+			local root = hit.Position - self.origin
+			local along = if r:NextNumber() < 0.5 then Vector3.xAxis else Vector3.zAxis
+			local deep = r:NextNumber(40, 150)
+			local made0 = made
+			-- both ends of a loop are on the underside of what it hangs from
+			local function under(p: Vector3): Vector3?
+				local up = workspace:Raycast(self.origin + p - Vector3.yAxis * 1, Vector3.yAxis * 3, params)
+				return up and up.Normal.Y < -0.9 and up.Position - self.origin or nil
+			end
+			local drift = V(r:NextNumber(-1, 1), 0, r:NextNumber(-1, 1)) * r:NextNumber(0, 0.08)
+			for _ = 1, r:NextInteger(5, 12) do
+				local p = under(root + along * r:NextNumber(-16, 16))
+				local q = p and under(p + along * r:NextNumber(3, 16) * (if r:NextNumber() < 0.5 then -1 else 1))
+				if not (p and q) then
+					continue
+				end
+				local low = deep * r:NextNumber(0.3, 1)
+				local thick = r:NextNumber(0.2, 0.55)
+				local lean = drift * low + V(r:NextNumber(-1.5, 1.5), 0, r:NextNumber(-1.5, 1.5))
+				local points
+				if r:NextNumber() < 0.45 then
+					-- a cut strand, hanging straight but for a kink
+					local kink = p:Lerp(p + lean - Vector3.yAxis * low, r:NextNumber(0.4, 0.8)) + V(r:NextNumber(-0.8, 0.8), 0, r:NextNumber(-0.8, 0.8))
+					points = { p, kink, p + lean - Vector3.yAxis * low }
+				else
+					-- a loop: down from p, round the bottom, up to q
+					local w = q - p
+					points = {
+						p,
+						p + w * 0.08 + lean * 0.85 - Vector3.yAxis * low * 0.85,
+						p + w * 0.5 + lean - Vector3.yAxis * low,
+						p + w * 0.92 + lean * 0.85 - Vector3.yAxis * low * 0.85,
+						q,
+					}
+				end
+				if strung(points, thick) then
+					made += 1
+				end
+			end
+			if made > made0 then
+				hung += 1
+				task.wait()
+			end
+		end
+	end
+	return made, hung
+end
+
 return Works
