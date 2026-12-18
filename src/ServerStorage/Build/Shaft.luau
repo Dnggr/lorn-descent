@@ -231,6 +231,22 @@ local function buildRoof(parent: Instance)
 		horizon:part("Giant", "Mega", Vector3.new(x, height / 2 + foot, z),
 			Vector3.new(random:NextNumber(160, 420), height, random:NextNumber(160, 420)))
 	end
+	-- The first hook, in view and in reach from the spawn and over nothing that can kill: a lit girder on two posts
+	-- across a ditch six studs deep between two plinths. Swing over it, or drop in and climb out. Before this the
+	-- nearest hold was a builder 480 studs on, and the first steel by the first pad hangs over the void.
+	local practice = -698 -- z of the girder; the spawn is at z -760, facing +z down the avenue
+	for _, z in { practice - 24, practice + 24 } do
+		kit:part("Plinth", "Deck", Vector3.new(-285, 3, z), Vector3.new(36, 6, 24))
+	end
+	for _, z in { practice - 39, practice + 39 } do
+		kit:part("PlinthStep", "Deck", Vector3.new(-285, 1.5, z), Vector3.new(36, 3, 6))
+	end
+	kit:part("DitchStep", "Deck", Vector3.new(-285, 1.5, practice + 10), Vector3.new(10, 3, 4)) -- the way out of the ditch
+	for _, x in { -309, -261 } do
+		kit:part("GirderPost", "Rust", Vector3.new(x, 17, practice), Vector3.new(2.4, 34, 2.4))
+	end
+	kit:part("SwingGirder", "Rust", Vector3.new(-285, 34, practice), Vector3.new(50, 2.4, 2.4))
+	kit:glow(Vector3.new(-285, 32.6, practice), Vector3.new(44, 0.4, 1.2), 40)
 	for _, spot in { Vector3.new(-372, 0, -640), Vector3.new(-198, 0, -480) } do
 		kit:part("Shed", "Broken", spot + Vector3.new(0, 7, 0), Vector3.new(26, 14, 18))
 		kit:door(spot.X, 0, spot.Z + 9.2)

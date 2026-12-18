@@ -99,6 +99,18 @@ function Lamps.blur(on: boolean, shadows: number, mean: number, high: number, ca
 	return shadows >= Lamps.SHADOWS and calm >= Lamps.ADD_AFTER and room(mean, high, Lamps.LENS_COST)
 end
 
+-- Whether the sun throws shadows, on the roof. Measured on the roof's first pad: about 0.9 ms, a fixed cost of its
+-- cascades however few things cast (switching off every caster below the lid, or the skyline's, changed nothing).
+-- It is the last thing given up, only once no lamp throws one, and taken back only when it fits; the sun's light,
+-- its colour, the haze and its rays stay either way.
+Lamps.SUN_COST = 0.9
+function Lamps.sun(on: boolean, shadows: number, mean: number, high: number, calm: number): boolean
+	if on then
+		return shadows > 0 or not over(mean, high)
+	end
+	return calm >= Lamps.ADD_AFTER and room(mean, high, Lamps.SUN_COST)
+end
+
 function Lamps.dark(color: Color3): Color3
 	return Color3.new(color.R * Lamps.DARK, color.G * Lamps.DARK, color.B * Lamps.DARK)
 end

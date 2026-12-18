@@ -129,7 +129,7 @@ getBoard.OnServerInvoke = function(player: Player)
 		end
 		place = Board.place(page, player.UserId)
 	end
-	return { lines = lines, mine = Board.mine(place, bests[player]) }
+	return { lines = lines, mine = Board.mine(place, bests[player]), has = bests[player] ~= nil }
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)

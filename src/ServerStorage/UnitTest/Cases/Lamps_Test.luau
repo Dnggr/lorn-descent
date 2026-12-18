@@ -120,4 +120,17 @@ return function(t)
 		expect.near(dim.G / dim.R, 0.5, 0.02)
 		expect.near(dim.B / dim.R, 0.25, 0.02)
 	end)
+
+	t.test("the sun's shadows are the last thing given up, and taken back only with room for them", function()
+		-- over the mark with lamp shadows still on: those go first, the sun's stay
+		expect.truthy(Lamps.sun(true, 1, 6.2, 6.8, 10))
+		-- over with no lamp shadow left: the sun's go
+		expect.falsy(Lamps.sun(true, 0, 6.2, 6.8, 10))
+		-- under the mark: kept
+		expect.truthy(Lamps.sun(true, 0, 5.1, 6.0, 10))
+		-- off: back only after calm, and only where they fit
+		expect.falsy(Lamps.sun(false, 0, 5.2, 6.0, 10)) -- 5.2 + their cost is over
+		expect.falsy(Lamps.sun(false, 0, 4.0, 5.0, 1)) -- not calm yet
+		expect.truthy(Lamps.sun(false, 0, 4.0, 5.0, 10))
+	end)
 end

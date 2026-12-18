@@ -54,4 +54,13 @@ return function(t)
 	t.test("the logs found", function()
 		expect.equal(Board.logs(12, 39), "logs 12/39")
 	end)
+
+	t.test("with no time on the board, the panel says what there is to earn, not only that nothing is done", function()
+		local lines = Board.offer(5, 39)
+		expect.truthy(#lines >= 3)
+		local all = table.concat(lines, "\n")
+		expect.truthy(string.find(all, "gate", 1, true) ~= nil)
+		expect.truthy(string.find(all, "5/39", 1, true) ~= nil)
+		expect.falsy(string.find(all, "you have not reached the gate", 1, true))
+	end)
 end

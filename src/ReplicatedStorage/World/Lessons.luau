@@ -17,10 +17,12 @@ Lessons.AGAIN = 40 -- before a lesson not taken up can come back
 -- Most urgent first. Each is learned by doing it (see the client's Tutor), never by reading it.
 local LIST = {
 	{
-		id = "tear", when = "red",
-		Keyboard = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
-		Touch = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
-		Gamepad = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
+		-- Urgent: shown at once, quiet or not, over any other. Its words fit both moments it comes at: the ring just
+		-- gone red in a fall, and back on a pad after a fall the hook could not catch.
+		id = "tear", when = "red", urgent = true,
+		Keyboard = "Red ring: falling too fast for the hook to hold. Hook before the drop, not in it.",
+		Touch = "Red ring: falling too fast for the hook to hold. Hook before the drop, not in it.",
+		Gamepad = "Red ring: falling too fast for the hook to hold. Hook before the drop, not in it.",
 	},
 	{
 		id = "grip", when = "gripLow",
@@ -84,6 +86,14 @@ function Lessons.text(id: string, input: string): string
 	return lesson[input] or lesson.Keyboard
 end
 
+-- Whether letting go of the rope at this velocity is a fling: carried on across at speed, not dropped after
+-- reeling straight up, nor falling.
+local FLING_SPEED = 30 -- studs a second across the ground
+function Lessons.flung(velocity: Vector3): boolean
+	local across = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	return across >= FLING_SPEED and velocity.Y > -25
+end
+
 function Lessons.valid(id: any): boolean
 	return type(id) == "string" and BY_ID[id] ~= nil
 end
@@ -105,6 +115,16 @@ end
 
 -- now: seconds. learned: { [id] = true }. Returns the id of the lesson to show, or nil.
 function Teacher:step(now: number, facts, learned): string?
+	-- An urgent lesson whose moment has come takes over at once, quiet or not
+	if not facts.card then
+		for _, lesson in LIST do
+			if lesson.urgent and lesson.id ~= self.current and not learned[lesson.id] and facts[lesson.when]
+				and now >= (self.again[lesson.id] or -math.huge) then
+				self.current, self.shownAt = lesson.id, now
+				return lesson.id
+			end
+		end
+	end
 	local current = self.current
 	if current then
 		if learned[current] then

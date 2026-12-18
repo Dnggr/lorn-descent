@@ -45,8 +45,10 @@ end
 
 -- Markers held at the edge can land on one another: each that would moves a line towards the middle of the screen
 -- (of `height` pixels) until it is clear. spots are { at: Vector2, edge: boolean }; returns where to draw each.
-function Markers.spread(spots: { { at: Vector2, edge: boolean } }, line: number, width: number, height: number): { Vector2 }
-	local placed = {}
+-- into, if given, is filled and returned instead of a new list (a caller that spreads every frame reuses one).
+function Markers.spread(spots: { { at: Vector2, edge: boolean } }, line: number, width: number, height: number, into: { Vector2 }?): { Vector2 }
+	local placed = into or {}
+	table.clear(placed)
 	for i, spot in spots do
 		local at = spot.at
 		if spot.edge then

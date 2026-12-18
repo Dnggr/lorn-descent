@@ -17,13 +17,13 @@ local SHOWN_FOR = 10 -- seconds it stays when opened by a terminal or a key
 local gui = Instance.new("ScreenGui")
 gui.Name = "BoardPanel"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
+gui.IgnoreGuiInset = false -- the same ground as the objective lines (TaskClient), so it can sit under them
 gui.DisplayOrder = 5
 gui.Enabled = false
 local frame = Instance.new("Frame")
 frame.Name = "Panel"
-frame.Position = UDim2.fromOffset(24, 96) -- under the objective lines, clear of the middle (prompts, chain count)
-frame.Size = UDim2.fromOffset(270, 0)
+frame.Position = UDim2.fromOffset(24, 86) -- under the objective lines (title, count, what the others did: to y 79)
+frame.Size = UDim2.fromOffset(350, 0) -- wide enough for the longest line of what there is to earn
 frame.AutomaticSize = Enum.AutomaticSize.Y
 frame.BackgroundColor3 = Color3.new(0, 0, 0)
 frame.BackgroundTransparency = 0.45
@@ -78,7 +78,19 @@ local function fill()
 			row(line, 1 + at, 0.35)
 		end
 	end
-	row(answer.mine, 50, 0.25)
+	if answer.has then
+		row(answer.mine, 50, 0.25)
+	else
+		-- No time yet (or no board to read, as in Studio): what there is to earn, the logs among it
+		for _, child in frame:GetChildren() do
+			if child:IsA("TextLabel") and child.LayoutOrder == 100 then
+				child:Destroy()
+			end
+		end
+		for at, line in Board.offer(if type(heard) == "number" then heard else 0, #Story) do
+			row(line, 50 + at, if at == 1 then 0.25 else 0.4)
+		end
+	end
 end
 
 local opened = 0

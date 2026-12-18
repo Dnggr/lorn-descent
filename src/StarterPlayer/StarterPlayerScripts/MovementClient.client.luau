@@ -130,6 +130,9 @@ local function onCharacter(character: Model)
 		end
 		sound.play("Fallen")
 		hud.fallen(Readout.fallen(deaths))
+		if new.velocity.Y < -C.HookTearSpeed then
+			tutor:fell() -- a fall the hook could not have caught: the red ring's lesson, back on the pad
+		end
 		task.wait(0.35)
 		respawn(new)
 		hud.fallen(nil)

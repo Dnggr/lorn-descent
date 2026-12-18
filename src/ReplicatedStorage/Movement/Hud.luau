@@ -32,11 +32,16 @@ local function bar(parent, y: number, width: number)
 	}, back)
 end
 
+local READABLE = 0.35 -- the dark edge's transparency on lines that must be read
+
 local function label(parent, props)
 	return make("TextLabel", {
 		BackgroundTransparency = 1, Font = Enum.Font.RobotoMono, TextColor3 = WHITE, TextSize = 13,
 		AnchorPoint = props.AnchorPoint, Position = props.Position, Size = props.Size,
 		TextTransparency = props.TextTransparency or 0, Text = "",
+		-- Lines that must be read anywhere (a lesson, a pad, a hall's time) get a soft dark edge: thin white alone
+		-- is lost on the sunlit roof. The edge fades with the text.
+		TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = props.stroke or 1,
 	}, parent)
 end
 
@@ -134,14 +139,14 @@ function Hud.create()
 	-- A line that comes and goes below the middle of the view: a checkpoint reached
 	local notice = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(420, 20),
-		TextTransparency = 1,
+		TextTransparency = 1, stroke = READABLE,
 	})
 	notice.TextSize = 15
 	local noticeCount = 0
 	-- Just under it, the lesson of the moment (see Movement/Tutor)
 	local lesson = label(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.75), Size = UDim2.new(1, -40, 0, 20),
-		TextTransparency = 1,
+		TextTransparency = 1, stroke = READABLE,
 	})
 	lesson.TextSize = 15
 	lesson.TextColor3 = Color3.fromRGB(255, 236, 206) -- the warm white of the prompts: something to do
@@ -162,7 +167,7 @@ function Hud.create()
 	local fallGui = make("ScreenGui", { Name = "Fallen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 11 }, playerGui)
 	local fallen = label(fallGui, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -40, 0, 24),
-		TextTransparency = 1,
+		TextTransparency = 1, stroke = READABLE,
 	})
 	fallen.TextSize = 18
 

@@ -79,4 +79,31 @@ return function(t)
 		expect.falsy(Lessons.valid("fly"))
 		expect.falsy(Lessons.valid(7))
 	end)
+
+	t.test("the red ring's lesson does not wait for the quiet between lessons: a fall is short", function()
+		local teacher = Lessons.teacher()
+		expect.equal(teacher:step(10, { aimHold = true }, {}), "hook")
+		local learned = { hook = true }
+		expect.equal(teacher:step(11, {}, learned), nil) -- the hook was taken: quiet now
+		expect.equal(teacher:step(11.2, { red = true }, learned), "tear") -- but not for the red ring
+	end)
+
+	t.test("the red ring's lesson takes over from one that is less urgent", function()
+		local teacher = Lessons.teacher()
+		expect.equal(teacher:step(10, { running = true }, {}), "slide")
+		expect.equal(teacher:step(10.5, { running = true, red = true }, {}), "tear")
+	end)
+
+	t.test("the red ring's words fit someone falling and someone just back on a pad", function()
+		local text = Lessons.text("tear", "Keyboard")
+		expect.truthy(string.find(text, "red", 1, true) or string.find(text, "Red", 1, true))
+		expect.falsy(string.find(text, "Throw it before you fall", 1, true)) -- the old line, said to someone already falling
+	end)
+
+	t.test("a fling is a release while carried fast, not a drop after reeling in", function()
+		expect.truthy(Lessons.flung(Vector3.new(50, 10, 0))) -- swung and let go: carried on across
+		expect.truthy(Lessons.flung(Vector3.new(30, 25, 30)))
+		expect.falsy(Lessons.flung(Vector3.new(4, 38, 2))) -- reeled straight up and let go
+		expect.falsy(Lessons.flung(Vector3.new(10, -60, 0))) -- dropping
+	end)
 end

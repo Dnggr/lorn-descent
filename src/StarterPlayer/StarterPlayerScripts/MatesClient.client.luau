@@ -54,7 +54,9 @@ local function marker(color: Color3): (Frame, TextLabel, Frame)
 	text.Font = Enum.Font.RobotoMono
 	text.TextSize = 12
 	text.TextColor3 = color
-	text.TextStrokeTransparency = 0.85
+	-- A soft dark edge, so a name reads on the sunlit roof as well as in the dark
+	text.TextStrokeColor3 = Color3.new(0, 0, 0)
+	text.TextStrokeTransparency = 0.55
 	text.Parent = frame
 	frame.Parent = gui
 	return frame, text, dot
@@ -87,7 +89,11 @@ local function add(other: Player)
 	tick.BackgroundColor3 = WHITE
 	tick.BackgroundTransparency = 0.45
 	tick.BorderSizePixel = 0
-	mates[other] = { frame = frame, text = text, dot = dot, tick = tick, shown = 0, blocked = false, lookIn = 0, metres = -1 }
+	mates[other] = {
+		frame = frame, text = text, dot = dot, tick = tick, shown = 0, blocked = false, lookIn = 0, metres = -1,
+		spot = { at = Vector2.zero, edge = false }, -- reused every frame
+		filter = {}, -- what the look past ignores: this body and theirs, refilled in place
+	}
 end
 local function remove(other: Player)
 	local mate = mates[other]
@@ -125,6 +131,8 @@ end
 
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
+-- Lists the markers' frame reuses, so nothing is made per frame
+local drawn, spots, placed = {}, {}, {}
 
 RunService:BindToRenderStep("MatesMarkers", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
 	local camera = workspace.CurrentCamera
@@ -133,7 +141,8 @@ RunService:BindToRenderStep("MatesMarkers", Enum.RenderPriority.Camera.Value + 2
 		return
 	end
 	local line = track()
-	local drawn, spots = {}, {}
+	table.clear(drawn)
+	table.clear(spots)
 	for other, mate in mates do
 		local position = whereIs(other)
 		if not position then
@@ -148,7 +157,9 @@ RunService:BindToRenderStep("MatesMarkers", Enum.RenderPriority.Camera.Value + 2
 		if mate.lookIn <= 0 then
 			mate.lookIn = LOOK_EVERY
 			local from = camera.CFrame.Position
-			rays.FilterDescendantsInstances = { player.Character, if other:IsA("Model") then other else other.Character }
+			local filter = mate.filter
+			filter[1], filter[2] = player.Character, if other:IsA("Model") then other else other.Character
+			rays.FilterDescendantsInstances = filter
 			local hit = workspace:Raycast(from, head - from, rays)
 			mate.blocked = hit ~= nil and (hit.Position - head).Magnitude > 3
 		end
@@ -156,7 +167,8 @@ RunService:BindToRenderStep("MatesMarkers", Enum.RenderPriority.Camera.Value + 2
 		mate.frame.Visible = mate.shown > 0.02
 		if mate.frame.Visible then
 			table.insert(drawn, mate)
-			table.insert(spots, { at = spot, edge = edge })
+			mate.spot.at, mate.spot.edge = spot, edge
+			table.insert(spots, mate.spot)
 		end
 		mate.text.TextTransparency = 1 - 0.65 * mate.shown
 		mate.dot.BackgroundTransparency = 1 - 0.75 * mate.shown
@@ -172,7 +184,7 @@ RunService:BindToRenderStep("MatesMarkers", Enum.RenderPriority.Camera.Value + 2
 		end
 	end
 	-- Two held at the same edge would sit on one another
-	for i, at in Markers.spread(spots, 18, 170, camera.ViewportSize.Y) do
+	for i, at in Markers.spread(spots, 18, 170, camera.ViewportSize.Y, placed) do
 		drawn[i].frame.Position = UDim2.fromOffset(at.X, at.Y)
 	end
 end)
@@ -190,7 +202,7 @@ local function showPing(who: number, target: Vector3)
 	dot.BackgroundTransparency = 1
 	text.Text = if from == player then "marked" else (if from then from.DisplayName else "someone")
 	text.TextTransparency = 0.2
-	local ping = { frame = frame, target = target, born = os.clock() }
+	local ping = { frame = frame, text = text, stroke = stroke, target = target, born = os.clock() }
 	table.insert(pings, ping)
 	sound.play("Link", 3, if from == player then 1.6 else 1.2) -- a soft tone, a little higher for one's own
 end
@@ -213,13 +225,8 @@ RunService.RenderStepped:Connect(function()
 		ping.frame.Position = UDim2.fromOffset(spot.X, spot.Y)
 		-- the last second, it fades
 		local fade = math.clamp(age - (Team.PING_SECONDS - 1), 0, 1)
-		for _, child in ping.frame:GetDescendants() do
-			if child:IsA("TextLabel") then
-				child.TextTransparency = 0.2 + 0.8 * fade
-			elseif child:IsA("UIStroke") then
-				child.Transparency = fade
-			end
-		end
+		ping.text.TextTransparency = 0.2 + 0.8 * fade
+		ping.stroke.Transparency = fade
 	end
 end)
 

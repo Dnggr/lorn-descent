@@ -1,6 +1,7 @@
 -- The board of best descents: an OrderedDataStore of whole seconds, lowest first, one key per player with the user
 -- id in a fixed pattern. Pure: ServerScriptService.Records reads and writes it, MenuClient shows it.
 local Timing = require(script.Parent.Timing)
+local Chapters = require(script.Parent.Chapters)
 
 local Board = {}
 
@@ -79,6 +80,17 @@ end
 
 function Board.logs(heard: number, total: number): string
 	return `logs {heard}/{total}`
+end
+
+-- For a player with no time yet (and in Studio, or a server that cannot read the board): what there is to earn.
+function Board.offer(heard: number, total: number): { string }
+	return {
+		`THE GATE IS {math.floor(Chapters.gateDepth * 0.28 / 100) * 100} M DOWN`,
+		"reach the gate and your time goes on this board",
+		"reach it without a fall: Nothing Held, Nothing Lost",
+		"a badge for each chapter reached on foot",
+		`{Board.logs(heard, total)} · hear every one: Every Voice`,
+	}
 end
 
 return Board

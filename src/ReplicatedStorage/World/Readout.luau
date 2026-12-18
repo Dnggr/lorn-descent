@@ -10,7 +10,7 @@ local FALLEN = {
 	"Nothing held.",
 	"The dark gave you back.",
 	"Not that way down.",
-	"It is not ready for you yet.",
+	"Down is slower than that.",
 	"Back to the last lamp.",
 }
 

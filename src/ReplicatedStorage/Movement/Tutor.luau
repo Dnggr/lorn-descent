@@ -22,6 +22,7 @@ function Tutor.new(hud, remote: RemoteEvent)
 	return setmetatable({
 		hud = hud, remote = remote, teacher = Lessons.teacher(), learned = {}, ready = false,
 		clock = 0, lookIn = 0, facts = {}, hookedFor = 0, idleFor = 0, wasHooked = false, gripSeen = false, shown = nil,
+		fellUntil = 0, -- after a death by falling, the red ring's lesson is shown back on the pad until then
 	}, Tutor)
 end
 
@@ -57,6 +58,11 @@ function Tutor:event(name: string, controller)
 	end
 end
 
+-- The player died in a fall: once back on a pad, tell them why the hook could not save it.
+function Tutor:fell()
+	self.fellUntil = self.clock + 10
+end
+
 local function menuOrVoice(): boolean
 	local player = Players.LocalPlayer
 	local gui = player:FindFirstChild("PlayerGui")
@@ -69,7 +75,9 @@ function Tutor:look(controller)
 	local state, speed = controller.state, controller.velocity.Magnitude
 	local hooked = controller.rope ~= nil and controller.rope.length ~= nil
 	local aim = if controller.rope then nil else controller:aim()
-	local red = aim ~= nil and controller:fallingTooFast()
+	-- Red: the ring has just turned red with a hold in reach (time left to learn), or the player is back on a pad
+	-- after a fall
+	local red = (aim ~= nil and controller:fallingTooFast()) or (self.clock < self.fellUntil and state == "Ground")
 	local facts = {
 		card = state == "Dead" or menuOrVoice(),
 		red = red,
@@ -109,7 +117,7 @@ function Tutor:step(dt: number, controller)
 	if reeling then
 		self:learn("reel")
 	end
-	if self.wasHooked and not controller.rope and state == "Air" and controller.velocity.Magnitude > 35 then
+	if self.wasHooked and not controller.rope and state == "Air" and Lessons.flung(controller.velocity) then
 		self:learn("fling")
 	end
 	self.wasHooked = hooked

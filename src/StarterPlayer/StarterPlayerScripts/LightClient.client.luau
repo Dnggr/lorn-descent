@@ -23,6 +23,7 @@ local frames: { number } = {}
 local calm = 0 -- seconds since the number of shadows or the lens last changed
 local holdOff, added, heldAt = Lamps.ADD_AFTER, false, Vector3.zero -- see Lamps.patience; somewhere new starts afresh
 local AFRESH = 200
+local sunShadows = true -- whether the sun throws shadows where there is sun (Lamps.sun)
 workspace:SetAttribute("ShadowLamps", allowed)
 
 local lights, slots = {}, {}
@@ -69,13 +70,16 @@ for index = 1, Lamps.SHAFTS do
 	beam.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.86), NumberSequenceKeypoint.new(0.5, 0.94), NumberSequenceKeypoint.new(1, 1),
 	})
+	-- A soft texture across it, as the searchlights have: a plain beam is a flat quad whose sides show as hard edges
+	beam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	beam.TextureMode, beam.TextureLength, beam.TextureSpeed = Enum.TextureMode.Stretch, 1, 0
 	beam.Enabled = false
 	beam.Parent = part
 	part.Parent = workspace
 	shafts[index] = { part = part, beam = beam, light = nil }
 end
 
-local function choose(eye: Vector3)
+local function choose(eye: Vector3, sunlit: boolean)
 	local list, distances, was = {}, {}, {}
 	for light in close do
 		local holder = light.Parent
@@ -131,7 +135,8 @@ local function choose(eye: Vector3)
 		shaft.beam.Color = ColorSequence.new(light.Color)
 	end
 	for _, shaft in shafts do
-		shaft.beam.Enabled = shaft.light ~= nil
+		-- In sunlight a cone of lit haze is lost against the sky, and its edges show: none above the lid
+		shaft.beam.Enabled = shaft.light ~= nil and not sunlit
 	end
 end
 
@@ -174,6 +179,17 @@ RunService.Heartbeat:Connect(function(dt: number)
 			holdOff = Lamps.ADD_AFTER
 		end
 		local now = if Chapters.lens and not lens then allowed else Lamps.budget(allowed, mean, high, calm, holdOff)
+		-- Where there is sun, its shadows are the last thing given up (Lamps.sun)
+		if eye.Y > Chapters.lid - 100 then
+			local keep = Lamps.sun(sunShadows, now, mean, high, calm)
+			if keep ~= sunShadows then
+				sunShadows, calm = keep, 0
+				table.clear(frames)
+			end
+			if not sunShadows then
+				now = math.min(now, allowed) -- the sun's come back before any lamp's
+			end
+		end
 		if now < allowed and added then
 			holdOff, heldAt = Lamps.patience(holdOff, calm), eye
 		end
@@ -187,9 +203,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 	sinceChoice += dt
 	if sinceChoice >= CHOOSE_EVERY then
 		sinceChoice = 0
-		choose(eye)
+		choose(eye, eye.Y > Chapters.lid - 100)
 	end
-	local sun = eye.Y > Chapters.lid - 100
+	local sun = eye.Y > Chapters.lid - 100 and sunShadows
 	if Lighting.GlobalShadows ~= sun then
 		Lighting.GlobalShadows = sun
 	end
