@@ -106,6 +106,36 @@ end
 -- Where there is no floor, a long fall with nothing held has to end somewhere. holdY is the height the fall is
 -- counted from: it follows the player while they hold on to anything, and the top of a jump.
 -- Returns the new holdY, and whether the player is lost.
+-- The hook's snap. Of the points within reach and within the cone, the one nearest the line of sight.
+-- cosine is the cosine of the cone's half angle.
+function Motion.snap(origin: Vector3, look: Vector3, points: { Vector3 }, range: number, cosine: number): number?
+	local best, bestDot = nil, cosine
+	for index, point in points do
+		local to = point - origin
+		local distance = to.Magnitude
+		if distance > 0.01 and distance <= range then
+			local dot = to:Dot(look) / distance
+			if dot >= bestDot then
+				best, bestDot = index, dot
+			end
+		end
+	end
+	return best
+end
+
+-- The place on a box that a line of sight passes closest to.
+function Motion.nearestOnBox(frame: CFrame, size: Vector3, origin: Vector3, look: Vector3): Vector3
+	local half = size / 2
+	local point = frame.Position
+	for _ = 1, 3 do
+		local along = math.max((point - origin):Dot(look), 0)
+		local at = frame:PointToObjectSpace(origin + look * along)
+		point = frame:PointToWorldSpace(Vector3.new(
+			math.clamp(at.X, -half.X, half.X), math.clamp(at.Y, -half.Y, half.Y), math.clamp(at.Z, -half.Z, half.Z)))
+	end
+	return point
+end
+
 function Motion.voidFall(holdY: number, y: number, held: boolean, limit: number): (number, boolean)
 	if held or y > holdY then
 		return y, false

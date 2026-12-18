@@ -175,4 +175,37 @@ return function(t)
 		expect.falsy(lost)
 		expect.equal(C.VoidFall, 200)
 	end)
+
+	local CONE = math.cos(math.rad(C.SnapAngle))
+
+	t.test("snap: of the points near the line of sight, the nearest to it is taken", function()
+		local points = { Vector3.new(3, 0, -40), Vector3.new(1, 0, -40), Vector3.new(-2, 1, -40) }
+		expect.equal(Motion.snap(Vector3.zero, FWD, points, C.GrappleRange, CONE), 2)
+	end)
+
+	t.test("snap: nothing out of reach, too far to the side, or behind", function()
+		expect.equal(Motion.snap(Vector3.zero, FWD, { Vector3.new(0, 0, -(C.GrappleRange + 1)) }, C.GrappleRange, CONE), nil)
+		expect.equal(Motion.snap(Vector3.zero, FWD, { Vector3.new(20, 0, -40) }, C.GrappleRange, CONE), nil)
+		expect.equal(Motion.snap(Vector3.zero, FWD, { Vector3.new(0, 0, 40) }, C.GrappleRange, CONE), nil)
+		expect.equal(Motion.snap(Vector3.zero, FWD, {}, C.GrappleRange, CONE), nil)
+	end)
+
+	t.test("snap: a point just inside the cone is taken, at any distance in reach", function()
+		local side = math.tan(math.rad(C.SnapAngle - 0.5))
+		expect.equal(Motion.snap(Vector3.zero, FWD, { Vector3.new(side * 10, 0, -10) }, C.GrappleRange, CONE), 1)
+		expect.equal(Motion.snap(Vector3.zero, FWD, { Vector3.new(side * 80, 0, -80) }, C.GrappleRange, CONE), 1)
+	end)
+
+	t.test("snap: the place on a long beam that the eye passes closest to", function()
+		-- a beam lying along X, thirty studs ahead, its near end five studs to the right of the line of sight
+		local point = Motion.nearestOnBox(CFrame.new(20, 0, -30), Vector3.new(30, 1, 1), Vector3.zero, FWD)
+		expect.near(point.X, 5, 1e-3)
+		expect.near(point.Y, 0, 1e-3)
+		expect.near(point.Z, -30, 0.51)
+	end)
+
+	t.test("snap: looked straight at, a beam is hooked where it is looked at", function()
+		local point = Motion.nearestOnBox(CFrame.new(0, 0, -30), Vector3.new(30, 1, 1), Vector3.new(4, 0, 0), FWD)
+		expect.near(point.X, 4, 1e-3)
+	end)
 end

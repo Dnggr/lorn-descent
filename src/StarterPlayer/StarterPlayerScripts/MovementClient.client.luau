@@ -151,7 +151,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	local position = controller.root.Position
 	-- Held: standing, sliding, on a wall or a rope. (Nothing here runs while a checkpoint loads; settle resets holdY.)
-	local held = controller.state ~= "Air" or controller.rope ~= nil
+	local rope = controller.rope
+	local held = controller.state ~= "Air" or (rope ~= nil and rope.length ~= nil) -- a hook still in flight holds nothing
 	local lost
 	holdY, lost = Motion.voidFall(if holdY == math.huge then position.Y else holdY, position.Y, held, C.VoidFall)
 	if lost or position.Y < (workspace:GetAttribute("KillY") or -math.huge) then

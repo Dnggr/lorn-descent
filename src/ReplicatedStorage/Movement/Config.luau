@@ -56,7 +56,7 @@ return {
 
 	-- Grapple
 	GrappleRange = 85, -- shorter than the rope, so one level can't be hooked from the level above
-	AimAssist = 1.2,
+	SnapAngle = 8, -- degrees from the line of sight within which the hook finds a hold by itself
 	HookSpeed = 420,
 	ReelInSpeed = 30,
 	ReelOutSpeed = 22,

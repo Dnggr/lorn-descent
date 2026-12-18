@@ -137,6 +137,10 @@ return function()
 				end
 			end
 		end
+		local before = spans[#spans]
+		if span.low == math.huge and before then -- past the last hall: the air is that of the stretch before
+			span.high, span.low = before.high, before.low
+		end
 		table.insert(spans, span)
 		z = span.z1
 	end

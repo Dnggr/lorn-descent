@@ -155,7 +155,9 @@ function Void.gorge(layer: Instance, spans, x: number, mouth: Vector3)
 			end
 		end
 	end
+	-- The ends reach into the side walls, so no line of sky shows where they meet
 	local first, last = spans[1], spans[#spans]
+	across += 40
 	Void.holed(kit, "GorgeEnd", "Mega", Vector3.new(x, (first.top + first.bottom) / 2, first.z0 + 4), Vector3.new(across, first.top - first.bottom, 8),
 		{ mouth.X - 19, mouth.X + 19, mouth.Y - 9, mouth.Y + 48 })
 	Void.slab(kit, "GorgeEnd", "Mega", Vector3.new(x, (last.top + last.bottom) / 2, last.z1 + 20), Vector3.new(across, last.top - last.bottom, 40))

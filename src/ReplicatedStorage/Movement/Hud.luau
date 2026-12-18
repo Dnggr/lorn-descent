@@ -82,7 +82,11 @@ function Hud.create()
 
 	function hud.update(controller)
 		local attached = controller.rope ~= nil
-		local inRange = attached or controller:aim() ~= nil
+		local aim = if attached then nil else controller:aim()
+		local inRange = attached or aim ~= nil
+		-- The ring sits on the hold the hook would take, which need not be dead centre
+		local spot = if aim then workspace.CurrentCamera:WorldToViewportPoint(aim.Position) else nil
+		ring.Parent.Position = if spot then UDim2.fromOffset(spot.X, spot.Y) else UDim2.fromScale(0.5, 0.5)
 		ring.Transparency = if inRange then 0.1 else 1
 		ring.Color = if not attached and controller:fallingTooFast() then RED else WHITE -- red: the hook would tear out
 		reticle.BackgroundTransparency = if inRange then 0 else 0.6

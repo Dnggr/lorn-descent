@@ -35,6 +35,7 @@ Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of 
 | Use, talk, look | F | X |
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
+The hook **snaps**: aim within 8 degrees of a hold with nothing in the way and it takes that hold; the ring on screen sits on the hold it would take (`SnapAngle` in `Movement/Config`).
 Hook a **wire** and you roll downhill along it. Builders can be hooked too, until they lose patience.
 
 Touch has on-screen buttons.

@@ -82,6 +82,24 @@ return function(t)
 		expect.truthy(seen > 40)
 	end)
 
+	t.test("no tower of the roof hangs down into the gorge", function()
+		local gorge = layer.Gorge
+		local centre, size = gorge:GetBoundingBox()
+		local seen = 0
+		for _, part in layer.Hall1.Roof:GetDescendants() do
+			if part:IsA("BasePart") and part.Name == "Giant" then
+				seen += 1
+				local offset = centre:PointToObjectSpace(part.Position)
+				if math.abs(offset.X) < (size.X + part.Size.X) / 2 and math.abs(offset.Z) < (size.Z + part.Size.Z) / 2 then
+					if part.Position.Y - part.Size.Y / 2 < Void.LID then
+						error(`{part:GetFullName()} at {part.Position} reaches down to {part.Position.Y - part.Size.Y / 2}`)
+					end
+				end
+			end
+		end
+		expect.equal(seen, 16)
+	end)
+
 	-- A giant that looks reachable and is not would be a trap: nothing holds a player up out there.
 	t.test("no giant is within 150 studs of the route", function()
 		local boxes = {}

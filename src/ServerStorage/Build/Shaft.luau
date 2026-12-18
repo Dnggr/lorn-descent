@@ -223,8 +223,12 @@ local function buildRoof(parent: Instance)
 		local angle = i / 16 * math.pi * 2
 		local height = random:NextNumber(900, 1900)
 		-- Every third one is still being built: it rises in one tremor and sinks in the next
-		local horizon = if i % 3 == 0 then Mover.new(kit, "RisingTower", Vector3.zero, { Shift = Vector3.yAxis * 170 }, true) else kit
-		horizon:part("Giant", "Mega", Vector3.new(math.cos(angle) * 2500, height / 2 - 300, math.sin(angle) * 2500),
+		local x, z = math.cos(angle) * 2500, math.sin(angle) * 2500
+		-- The gorge lies under some of them: those stand on its lid and keep still, or they would hang down into it
+		local over = z > 0 and math.abs(x - WELL.X) < Void.WIDE + 260
+		local horizon = if i % 3 == 0 and not over then Mover.new(kit, "RisingTower", Vector3.zero, { Shift = Vector3.yAxis * 170 }, true) else kit
+		local foot = if over then Void.LID + 30 else -300
+		horizon:part("Giant", "Mega", Vector3.new(x, height / 2 + foot, z),
 			Vector3.new(random:NextNumber(160, 420), height, random:NextNumber(160, 420)))
 	end
 	for _, spot in { Vector3.new(-372, 0, -640), Vector3.new(-198, 0, -480) } do

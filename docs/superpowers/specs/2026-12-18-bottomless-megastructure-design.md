@@ -88,11 +88,20 @@ press. The user walks it and approves the size before it is dressed.
 - The sight-line test now looks along the gorge and into its corners as well as sideways, up and down.
 - One rib in the shaft was left short by mistake and is back.
 
+## Asked for after the first pass (2026-12-18)
+The user asked for the hook to snap, reported frame drops, and asked for more bug fixes.
+- The hook takes the hold nearest the line of sight within 8 degrees, if nothing stands in front of it. The ring
+  on screen moves onto that hold. Checked in play: a hold 68 studs off was taken from 7.5 degrees away and not from 12.
+- Frame drops could not be reproduced in Studio, which is capped at 60 frames a second: standing, looking every
+  way at five depths, the bot playing 45 hops (1 frame of 9 290 over 24 ms), and flying 11 checkpoints at 90 studs
+  a second (5 of 4 479 over 22 ms, longest 28 ms). GPU time was 3.4 to 5 ms everywhere. Where and how the user
+  sees them is still to be asked.
+- The two roof towers over the gorge stand on its lid now, with a test. The gorge's end walls reach into its side
+  walls. A stretch of gorge past the last hall takes the air of the one before. A hook still in flight no longer
+  stops a fall being counted.
+
 ## Not checked, and open for the second pass
-- Two of the roof's horizon towers hang down inside the top of the gorge near hall 3.
-- Firing the hook in mid-fall restarts the fall count until it tears out; the older fall timer still ends the fall.
 - Turned back on, hatches would sit over a chute with no floor round them, and panels would stand off the deck.
-- The gorge's end walls meet its side walls edge to edge; a hairline of sky may show at the far end by the Yard.
 - Graphics quality 1: whether sky shows where far parts are not drawn. It could not be set from the tools.
 - A person riding the lift, a chute, a rope and a wire with the fall rule on (the bot plays without it).
 - Looked at from the player's eye: the shaft's bottom, hall 2 and hall 3. From the editor's camera: halls 3, 6

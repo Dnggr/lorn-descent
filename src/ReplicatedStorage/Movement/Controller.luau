@@ -31,6 +31,9 @@ function Controller.new(character: Model, actions)
 	local hookParams = RaycastParams.new()
 	hookParams.FilterType = Enum.RaycastFilterType.Exclude
 	hookParams.FilterDescendantsInstances = { character }
+	local hookOverlap = OverlapParams.new()
+	hookOverlap.FilterType = Enum.RaycastFilterType.Exclude
+	hookOverlap.FilterDescendantsInstances = { character }
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Exclude
 	overlap.FilterDescendantsInstances = { character }
@@ -43,6 +46,10 @@ function Controller.new(character: Model, actions)
 		actions = actions,
 		params = params,
 		hookParams = hookParams,
+		hookOverlap = hookOverlap,
+		holds = nil, -- the holds in reach, as last looked up
+		holdsAt = 0,
+		holdsFrom = Vector3.zero,
 		overlap = overlap,
 		connections = {},
 		time = 0,
@@ -197,14 +204,47 @@ end
 -- Grapple ---------------------------------------------------------------------------------------
 
 -- What the hook would hold right now: only parts marked Hook. Falls back to a fat cast so near misses still count.
-function Controller:aim(): RaycastResult?
+-- What the hook would take: the hold looked at, or failing that the hold nearest the line of sight within
+-- C.SnapAngle of it that nothing stands in front of. Returns Instance and Position, as a raycast does.
+function Controller:aim(): { Instance: BasePart, Position: Vector3 }?
 	local camera = workspace.CurrentCamera
-	local origin, direction = camera.CFrame.Position, camera.CFrame.LookVector * C.GrappleRange
-	local hit = workspace:Raycast(origin, direction, self.hookParams)
-	if not hit or not hit.Instance:GetAttribute("Hook") then
-		hit = workspace:Spherecast(origin, C.AimAssist, direction, self.hookParams)
+	local origin, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local hit = workspace:Raycast(origin, look * C.GrappleRange, self.hookParams)
+	if hit and hit.Instance:GetAttribute("Hook") then
+		return hit
 	end
-	return if hit and hit.Instance:GetAttribute("Hook") then hit else nil
+	-- The holds in reach are looked up a few times a second, not every frame
+	if not self.holds or self.time - self.holdsAt > 0.2 or (origin - self.holdsFrom).Magnitude > 6 then
+		local holds = {}
+		for _, part in workspace:GetPartBoundsInRadius(origin, C.GrappleRange + 12, self.hookOverlap) do
+			if part:GetAttribute("Hook") then
+				table.insert(holds, part)
+			end
+		end
+		self.holds, self.holdsAt, self.holdsFrom = holds, self.time, origin
+	end
+	local points, parts = {}, {}
+	for _, part in self.holds do
+		if part.Parent then
+			table.insert(points, Motion.nearestOnBox(part.CFrame, part.Size, origin, look))
+			table.insert(parts, part)
+		end
+	end
+	local cosine = math.cos(math.rad(C.SnapAngle))
+	for _ = 1, 4 do -- the nearest may be behind a wall: then the next nearest
+		local index = Motion.snap(origin, look, points, C.GrappleRange, cosine)
+		if not index then
+			return nil
+		end
+		local point, part = points[index], parts[index]
+		local blocked = workspace:Raycast(origin, point - origin, self.hookParams)
+		if not blocked or blocked.Instance == part or (blocked.Position - point).Magnitude < 1 then
+			return { Instance = part, Position = point }
+		end
+		table.remove(points, index)
+		table.remove(parts, index)
+	end
+	return nil
 end
 
 function Controller:fallingTooFast(): boolean
