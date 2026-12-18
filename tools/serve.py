@@ -8,7 +8,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 HERE = Path(__file__).resolve().parent
-TOOLS = {"/bot": HERE / "bot.luau"}
+TOOLS = {"/bot": HERE / "bot.luau", "/measure": HERE / "measure.luau"}
 SUFFIXES = ((".server.luau", "Script"), (".client.luau", "LocalScript"), (".luau", "ModuleScript"))
 
 

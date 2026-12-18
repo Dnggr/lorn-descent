@@ -14,6 +14,7 @@ local layer = workspace:WaitForChild("LayerOne")
 local BASE, PER_RANGE = 130, 3.2 -- wide lights are seen from further away
 local PER_FRAME = 40
 local CHOOSE_EVERY = 0.25
+local STUDIO = RunService:IsStudio()
 local JUDGE_EVERY = 0.5 -- often, so that turning to a slow view gives up a shadow before it is felt
 local WINDOW = 45 -- frames judged each time: the last third of a second at 150 a second, more at 60
 
@@ -170,6 +171,16 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	sinceJudged += dt
 	calm += dt
+	-- For measuring only (tools/measure.luau): in Studio, workspace's PinShadows holds that many shadow lamps and
+	-- the lens off, so a cost added to a hall shows in the frame time instead of in shadows given up
+	local pin = STUDIO and workspace:GetAttribute("PinShadows")
+	if type(pin) == "number" then
+		if allowed ~= pin or Chapters.lens then
+			allowed, Chapters.lens, calm = pin, false, 0
+			workspace:SetAttribute("ShadowLamps", allowed)
+		end
+		sinceJudged = 0
+	end
 	if sinceJudged >= JUDGE_EVERY and #frames >= 10 then
 		sinceJudged = 0
 		local mean, high = Lamps.spread(frames)

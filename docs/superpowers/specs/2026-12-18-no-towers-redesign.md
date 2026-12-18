@@ -22,6 +22,35 @@ and override the design where they differ.
   the test strip for new moves, then halls 8, 11, 4, 6, then the vistas, the Yard and the shaft.
 - Saves: three pads a hall in route order so indices keep their meaning; bests of changed halls are cleared.
 
+## Baseline
+Taken at 2e82224 with `tools/measure.luau` (its header says how to run it), in Studio on the development machine,
+60 fps cap. GPU: the mean and the worst of 24 views' means, looking round a little down from each hall's first pad;
+**pinned** is one shadow lamp and the lens off (`PinShadows`, read by `LightClient` in Studio only), unpinned is the
+game's own frame budget, with the shadow lamps it kept after the sweep (most at any moment). Bot seconds are landed
+hops plus warrens, from a full bot run (303/303 hops, 33/33 things lit, 11/11 exits open). Parts: route is anything
+under a `Route` folder; dressing is the other opaque parts. Repeat sweeps at one pad differ by about 0.1 to 0.2 ms.
+
+| Hall | instances | route | dressing | neon | lights | GPU pinned mean / worst | GPU unpinned mean / worst | shadow lamps | bot s |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 6542 | (own) | 5445 | 716 | 205 | 4.06 / 4.43 | 4.44 / 5.70 | 0 (most 2) | - |
+| 2 | 4064 | 460 | 2876 | 368 | 158 | 5.44 / 6.18 | 4.93 / 5.82 | 0 (most 1) | 139 |
+| 3 | 2627 | 341 | 1682 | 424 | 76 | 5.14 / 5.52 | 4.96 / 5.52 | 1 (most 1) | 114 |
+| 4 | 846 | 255 | 365 | 79 | 83 | 5.53 / 6.50 | 5.03 / 6.14 | 0 (most 1) | 92 |
+| 5 | 3055 | 286 | 2449 | 105 | 98 | 5.54 / 6.00 | 5.02 / 5.93 | 0 (most 1) | 104 |
+| 6 | 1562 | 270 | 997 | 137 | 82 | 5.41 / 5.83 | 4.95 / 5.78 | 0 (most 1) | 102 |
+| 7 | 5494 | 644 | 2761 | 1213 | 499 | 5.61 / 6.20 | 4.78 / 6.13 | 0 (most 0) | 96 |
+| 8 | 2745 | 491 | 1633 | 398 | 127 | 5.12 / 6.10 | 4.72 / 5.58 | 0 (most 1) | 119 |
+| 9 | 9089 | 738 | 6016 | 1095 | 656 | 5.53 / 6.21 | 4.95 / 6.04 | 0 (most 1) | 118 |
+| 10 | 4093 | 355 | 3339 | 154 | 108 | 5.40 / 5.86 | 4.64 / 5.96 | 0 (most 1) | 113 |
+| 11 | 3612 | 334 | 2920 | 163 | 87 | 5.52 / 6.06 | 4.81 / 5.73 | 0 (most 0) | 105 |
+| 12 | 2080 | (own) | 1439 | 445 | 105 | 5.40 / 6.30 | 4.99 / 5.85 | 0 (most 1) | 118 |
+
+No hall has transparent parts or emitters yet (hall 1 has 2 emitters or beams, hall 12 has 5). Bot seconds by chapter:
+I 253, II 298, III 333, IV 336. Always loaded (the gorge, the giants and every hall's far ends, the roof not counted):
+**1 015 parts**, the most of them `GiantColumn` 148, giants' glows 117, `GorgeWall` 112, `PierFace` 88, the Ossuary's
+`RibFar` 64, `PistonRail` 64. With one shadow lamp held, every hall but 1, 3 and 8 is already over 5.5 ms mean at its
+first pad: the budget holds them under by giving up that lamp, which is what the skeptic warned of.
+
 ---
 
 # The design
