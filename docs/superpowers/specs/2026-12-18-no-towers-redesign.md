@@ -282,3 +282,19 @@ Bot seconds (240 = 10 minutes): I 252, II 295, III 331, IV 335.
 4. Only if approved: the test strip for slide, rising mantle and fling (no plunge), plus the arc check in Survey.
 5. Hall 8, then 11 (pinned budget), 4 (stepped floors), 6.
 6. Vistas II to IV. The Yard and shaft as the owner decides. Full bot run and README.
+
+## Built so far
+**1. Baseline** (c4795f8): above.
+
+**2. The plain giants go.** The nine `GiantColumn`s a chapter are deleted from `Void.giants`. What stays plain in the
+middle and far distance is dressed with few parts, since it is always loaded (`Void.dress`): bands round it at
+widening steps away from the route (30, 90, 170, 280, 430, 640, 920 studs: storeys, not stripes), a lit row of
+windows in the first gaps on the faces a hall looks at, and ribs down the near 1 500 studs. Each pier stem has seven
+bands, two rows and four ribs; each pier mass two bands; each street's far blades three or four bands and a row or
+two. Always loaded: 1 015 parts before, 1 200 after (148 columns out, 333 dressing in: 18% over, inside the fifth).
+GPU with one shadow lamp, pads 6 to 36: within 0.1 to 0.2 ms of the baseline either way (halls 3 and 10 measured
+twice: 5.11 and 5.06, 5.46 and 5.50, against 5.14 and 5.40). The roof (hall 1) cannot be compared: two sweeps one
+after the other at pad 1 gave 3.78 and 6.12, so `PinShadows` now holds the sun's shadows off as well. Bot 303/303,
+33/33, 11/11; seconds unchanged. Looking out from pads 12, 24 and 33 toward where the nearest column stood: the
+column is gone; at 24 the gorge is now empty haze there, which is the design's doubt 4 ("losing the one huge place")
+until the vistas are built.

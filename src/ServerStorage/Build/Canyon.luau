@@ -264,10 +264,15 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	for _, side in { -1, 1 } do
 		local x, long = side * (WALL + 10), halfZ * 2 + 40
 		Void.slab(far, "Blade", "Mega", Vector3.new(x, (top + floor) / 2, 0), Vector3.new(20, top - floor + near * 2, long), true)
+		-- Past the near range only bands and a lit row: always loaded, so few parts
 		if high > top + near then
-			Void.slab(far, "BladeFar", "Mega", Vector3.new(x, (high + top + near) / 2, 0), Vector3.new(20, high - top - near, long), true)
+			local centre, size = Vector3.new(x, (high + top + near) / 2, 0), Vector3.new(20, high - top - near, long)
+			Void.slab(far, "BladeFar", "Mega", centre, size, true)
+			Void.dress(far, centre, size, top + near, 1, "x", { bands = 3, rows = 1 })
 		end
-		Void.slab(far, "BladeFar", "Mega", Vector3.new(x, (floor - near + low) / 2, 0), Vector3.new(20, floor - near - low, long), true)
+		local centre, size = Vector3.new(x, (floor - near + low) / 2, 0), Vector3.new(20, floor - near - low, long)
+		Void.slab(far, "BladeFar", "Mega", centre, size, true)
+		Void.dress(far, centre, size, floor - near, -1, "x", { bands = 4, rows = 2 })
 	end
 	local holeZ = z0 + holeAt
 	local mouth = Vector3.new(-LANE, floor, holeZ)

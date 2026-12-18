@@ -35,6 +35,53 @@ return function(t)
 		model:Destroy()
 	end)
 
+	t.test("a far mass is dressed in a few parts, bands widening away from its near end", function()
+		local model = Instance.new("Model")
+		local kit = Kit.new(model, CFrame.identity)
+		local centre, size = Vector3.new(0, -3250, 0), Vector3.new(120, 6500, 300)
+		Void.dress(kit, centre, size, 0, -1, "z", { rows = 2, ribs = 1500 })
+		local bands, glows, ribs = {}, 0, 0
+		for _, part in model:GetChildren() do
+			expect.truthy(not part.CanCollide and not part.CastShadow)
+			if part.Name == "FarBand" then
+				table.insert(bands, -part.Position.Y)
+				-- round the whole mass
+				expect.truthy(part.Size.X > size.X and part.Size.Z > size.Z)
+			elseif part.Name == "Glow" then
+				glows += 1
+				expect.truthy(part.Position.Y < 0 and part.Position.Y > -1300)
+			elseif part.Name == "FarRib" then
+				ribs += 1
+			end
+		end
+		table.sort(bands)
+		expect.equal(#bands, #Void.BANDS)
+		for k = 3, #bands do
+			expect.truthy(bands[k] - bands[k - 1] > bands[k - 1] - bands[k - 2]) -- storeys, not stripes
+		end
+		expect.equal(glows, 4)
+		expect.equal(ribs, 4)
+		expect.truthy(#model:GetChildren() <= 16)
+		model:Destroy()
+	end)
+
+	t.test("a built layer has no giant columns, and every pier stem is dressed", function()
+		local layer = workspace:FindFirstChild("LayerOne")
+		if not layer then
+			return
+		end
+		local stems, bands = 0, 0
+		for _, part in layer:GetDescendants() do
+			expect.truthy(part.Name ~= "GiantColumn")
+			if part.Name == "PierMass" then -- one to a pier; a stem is cut in several
+				stems += 1
+			elseif part.Name == "FarBand" then
+				bands += 1
+			end
+		end
+		expect.truthy(stems > 0 and bands >= stems * 4)
+	end)
+
 	t.test("the gorge is wider than any hall was, and nearer than the haze's reach", function()
 		for chapter = 1, 4 do
 			expect.truthy(Void.WIDE >= 480 and Void.WIDE < Void.reach(chapter))

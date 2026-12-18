@@ -171,10 +171,11 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	sinceJudged += dt
 	calm += dt
-	-- For measuring only (tools/measure.luau): in Studio, workspace's PinShadows holds that many shadow lamps and
-	-- the lens off, so a cost added to a hall shows in the frame time instead of in shadows given up
+	-- For measuring only (tools/measure.luau): in Studio, workspace's PinShadows holds that many shadow lamps, the
+	-- sun's shadows and the lens off, so a cost added to a hall shows in the frame time instead of in shadows given up
 	local pin = STUDIO and workspace:GetAttribute("PinShadows")
 	if type(pin) == "number" then
+		sunShadows = false -- on the roof the sun's shadows would come and go with the budget, so they are held off too
 		if allowed ~= pin or Chapters.lens then
 			allowed, Chapters.lens, calm = pin, false, 0
 			workspace:SetAttribute("ShadowLamps", allowed)

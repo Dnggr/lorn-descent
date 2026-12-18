@@ -98,10 +98,60 @@ local function into(list: { Part }, parts: { Part })
 	end
 end
 
+-- How far from its near end each band round a far mass sits: close together where it is seen best, wider apart
+-- as the haze takes it, so it reads as storeys and not as stripes.
+Void.BANDS = { 30, 90, 170, 280, 430, 640, 920, 1300 }
+
+-- Detail on a tall plain mass that reads from far off in a few parts, since what is always loaded is drawn from
+-- every hall: bands round it, a lit row of windows between some of them, and ribs up the faces a hall looks at.
+-- from is the height of the end nearest the route and dir which way the mass runs from it (-1 down, 1 up);
+-- faces says which pair of faces the rows and ribs go on ("x" or "z", in the kit's space). most caps the bands,
+-- rows the lit rows on each face; ribs is the length of the ribs (0 for none).
+function Void.dress(kit, centre: Vector3, size: Vector3, from: number, dir: number, faces: string, opts)
+	local most, rows, ribs = opts.bands or #Void.BANDS, opts.rows or 2, opts.ribs or 0
+	local length = size.Y
+	local placed = 0
+	for k, d in Void.BANDS do
+		if k > most or d > length - 12 then
+			break
+		end
+		placed = k
+		Void.slab(kit, "FarBand", if k % 2 == 0 then "Panel" else "Rust", Vector3.new(centre.X, from + dir * d, centre.Z),
+			Vector3.new(size.X + 3, if k % 2 == 0 then 4 else 7, size.Z + 3))
+	end
+	local across = if faces == "z" then size.X else size.Z
+	for row = 1, math.min(rows, placed - 1) do
+		-- between band 2r-1 and 2r: the first gaps, the ones best seen
+		local k = row * 2 - 1
+		local y = from + dir * (Void.BANDS[k] + Void.BANDS[k + 1]) / 2
+		for _, side in { -1, 1 } do
+			local color = if (row + side) % 2 == 0 then kit.colors.main else kit.colors.accent
+			if faces == "z" then
+				kit:glow(Vector3.new(centre.X, y, centre.Z + side * (size.Z / 2 + 0.25)), Vector3.new(across * 0.62, 1.4, 0.5), nil, color)
+			else
+				kit:glow(Vector3.new(centre.X + side * (size.X / 2 + 0.25), y, centre.Z), Vector3.new(0.5, 1.4, across * 0.62), nil, color)
+			end
+		end
+	end
+	if ribs > 0 then
+		local long = math.min(ribs, length)
+		local y = from + dir * long / 2
+		for _, side in { -1, 1 } do
+			for _, along in { -0.3, 0.3 } do
+				if faces == "z" then
+					kit:trim("FarRib", "Rust", Vector3.new(centre.X + along * across, y, centre.Z + side * (size.Z / 2 + 1.4)), Vector3.new(3, long, 3))
+				else
+					kit:trim("FarRib", "Rust", Vector3.new(centre.X + side * (size.X / 2 + 1.4), y, centre.Z + along * across), Vector3.new(3, long, 3))
+				end
+			end
+		end
+	end
+end
+
 -- Clothes a warren as a pier that stands in the gorge: walls round it, a mass above, a stem down into the haze.
 -- centre and size are the box Warren.luau notes on the layer; door and out are its two doorways.
 function Void.pier(layer: Instance, centre: Vector3, size: Vector3, door: Vector3, out: Vector3, chapter: number)
-	local kit = Kit.new(Void.far(layer), CFrame.identity)
+	local kit = Kit.new(Void.far(layer), CFrame.identity, Chapters[chapter].colors)
 	local low, high = centre.Y - size.Y / 2 - 6, centre.Y + size.Y / 2
 	local half = size.X / 2 + 10
 	local z0, z1 = door.Z + 4, out.Z - 4
@@ -110,8 +160,12 @@ function Void.pier(layer: Instance, centre: Vector3, size: Vector3, door: Vector
 		Void.slab(kit, "PierSide", "Mega", Vector3.new(centre.X + side * (half + 10), (low + high + 300) / 2, middle), Vector3.new(20, high + 300 - low, long), true)
 	end
 	Void.slab(kit, "PierMass", "Mega", Vector3.new(centre.X, high + 150, middle), Vector3.new(half * 2, 300, long - 0.4), true)
+	-- Its top storeys, banded round over the sides too
+	Void.dress(kit, Vector3.new(centre.X, high + 150, middle), Vector3.new(half * 2 + 40, 300, long + 8), high, 1, "z", { bands = 2, rows = 0 })
 	local deep = Void.reach(chapter)
 	Void.slab(kit, "PierStem", "Mega", Vector3.new(centre.X, low - deep / 2, middle), Vector3.new(half * 2, deep, long - 0.4), true)
+	-- The stem goes down out of sight: storeys, a few lit windows and ribs, so it is a building and not a post
+	Void.dress(kit, Vector3.new(centre.X, low - deep / 2, middle), Vector3.new(half * 2, deep, long - 0.4), low, -1, "z", { bands = 7, rows = 2, ribs = 1500 })
 	-- The faces the doorways are in
 	for _, face in { { at = door, z = door.Z + 2 }, { at = out, z = out.Z - 2 } } do
 		Void.holed(kit, "PierFace", "Mega", Vector3.new(centre.X, (low + high + 300) / 2, face.z), Vector3.new(half * 2 + 40, high + 300 - low, 4),
@@ -191,7 +245,7 @@ function Void.gorge(layer: Instance, spans, x: number, mouth: Vector3)
 	model.Parent = layer
 end
 
--- Shapes in the middle distance, so the size of the place can be read: columns, viaducts, and blocks of windows on
+-- Shapes in the middle distance, so the size of the place can be read: bridges, viaducts, and blocks of windows on
 -- the walls. Nothing is placed within 180 studs of anything a hall built, in any direction. spans are that chapter's stretches.
 function Void.giants(layer: Instance, chapter: number, spans, x: number, seed: number)
 	local model = Instance.new("Model")
@@ -234,12 +288,7 @@ function Void.giants(layer: Instance, chapter: number, spans, x: number, seed: n
 		task.wait()
 	end
 	local reach = Void.WIDE - 160
-	-- Columns the whole height of the gorge
-	place(9, function(span)
-		local thick = random:NextNumber(80, 180)
-		return Vector3.new(x + random:NextNumber(-reach, reach), (span.top + span.bottom) / 2, random:NextNumber(span.z0, span.z1)),
-			Vector3.new(thick, span.top - span.bottom - 2, thick * random:NextNumber(0.7, 1.4)), "GiantColumn"
-	end)
+	-- No columns the height of the gorge any more: plain towers from haze to haze were what the owner disliked
 	-- Viaducts: some from wall to wall where nothing is in the way, most along the gorge
 	place(4, function(span)
 		local thick = random:NextNumber(40, 70)

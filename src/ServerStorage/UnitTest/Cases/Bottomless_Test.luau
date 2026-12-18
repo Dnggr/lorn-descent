@@ -7,8 +7,10 @@ return function(t)
 	local layer = workspace:FindFirstChild("LayerOne")
 
 	-- A wide slab lying flat. The gate's plaza is a ledge, and the gorge's caps are checked for distance instead.
+	-- A band round a far mass is as wide as the mass but stands out of it 1.5 studs a side (Void.dress): a storey
+	-- line, not a floor.
 	local function flat(part: BasePart): boolean
-		return math.abs(part.CFrame.UpVector.Y) > 0.9 and part.Size.X >= 200 and part.Size.Z >= 200 and part.Size.Y < 60
+		return part.Name ~= "FarBand" and math.abs(part.CFrame.UpVector.Y) > 0.9 and part.Size.X >= 200 and part.Size.Z >= 200 and part.Size.Y < 60
 	end
 
 	t.test("nothing below the roof is a floor or a ceiling", function()
