@@ -81,7 +81,21 @@ through a deck or in a hop's way; `Survey_Test` fails while it finds any.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
 **Playing well** is counted quietly: moves linked without standing or walking make a chain (`Movement/Flow`), shown as a small number under the reticle from the third link, each link a soft tone a little higher. The server times each hall from its first pad to the next hall's first, and the descent from the first pad to the gate, in seconds played (`World/Timing`); a hall's end shows its time and best, the gate's ending the whole descent with falls and the longest chain.
-Progress is saved per player in the `Progress_v5` data store under `User_<id>`.
+Progress is saved per player in the `Progress_v5` data store under `User_<id>`, with the descent's time, falls and longest chain (`descent`) and the bests (`bests`).
+
+**Badges and the board.** The server gives a badge for each chapter reached, the gate, a descent from the roof to the gate without a fall, and every log heard (`World/Badges`, `ServerScriptService/Records`). A badge is only given once its id is in `World/Badges.luau`; until then nothing is asked of Roblox. The owner must make these seven on the Roblox website (Creator Hub, the experience, Monetization or Engagement, Badges, Create a Badge; each needs an image), then paste each badge's id over the `0` on its line in `src/ReplicatedStorage/World/Badges.luau`:
+
+| key | Name | Description |
+| --- | --- | --- |
+| chapter1 | Last Light | Stood on the first pad of the descent, on the sunset roof. |
+| chapter2 | The Rust Veins | Reached the second chapter, under the lid, where the pipes still breathe. |
+| chapter3 | Lantern Rows | Reached the third chapter, where someone still keeps the lamps burning. |
+| chapter4 | The Still | Reached the fourth chapter. No houses. No voices. |
+| gate | The Gate | Reached the gate at the bottom of the first layer. |
+| unbroken | Nothing Held, Nothing Lost | Went from the roof to the gate without one fall. |
+| logs | Every Voice | Heard every log on the way down, the gate's included. |
+
+Best descent times go to the OrderedDataStore `BestDescent_v1` under `User_<id>`, in whole seconds, written by the server at the gate from its own clock. The main menu's third panel shows the ten best (names from Roblox), the player's own place and time, and the logs they have heard; a solo server skips the menu, so solo players see only the logs, on the ending. Data stores and badges do not work in Studio: there the board is empty and no badge is sent, and the game plays on.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
 `tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land, then switches on every
 hall's three things and checks its exit opens; its header says how to run it.

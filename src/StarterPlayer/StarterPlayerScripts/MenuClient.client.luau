@@ -64,6 +64,44 @@ Players.PlayerRemoving:Connect(function()
 end)
 count()
 
+-- A third, quiet panel: the best descents, the player's own, and the logs they have found
+local World = ReplicatedStorage:WaitForChild("World")
+local Board = require(World:WaitForChild("Board"))
+local Story = require(World:WaitForChild("Story"))
+local board = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.55, 140), Size = UDim2.fromOffset(320, 0),
+	AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+}, gui)
+make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) }, board)
+local function row(text: string, order: number, faint: number)
+	return make("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = text, TextColor3 = WHITE, TextTransparency = faint,
+		Font = Enum.Font.RobotoMono, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = order,
+	}, board)
+end
+local logs = row("", 100, 0.5)
+local function showLogs()
+	local heard = player:GetAttribute("Logs")
+	logs.Text = if type(heard) == "number" then Board.logs(heard, #Story) else ""
+end
+player:GetAttributeChangedSignal("Logs"):Connect(showLogs)
+showLogs()
+task.spawn(function()
+	local ok, answer = pcall(function()
+		return ReplicatedStorage:WaitForChild("RecordRemotes", 10):WaitForChild("GetBoard", 10):InvokeServer()
+	end)
+	if not ok or type(answer) ~= "table" or not board.Parent then
+		return -- no board to be had: the menu does without
+	end
+	if #answer.lines > 0 then
+		row("BEST DESCENTS", 1, 0.55)
+		for at, line in answer.lines do
+			row(line, 1 + at, 0.5)
+		end
+	end
+	row(answer.mine, 50, 0.4)
+end)
+
 -- Held still while the menu is up
 local open = true
 local function hold(character: Model?)

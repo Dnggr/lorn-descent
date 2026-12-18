@@ -10,7 +10,9 @@ local Tasks = require(World:WaitForChild("Tasks"))
 local Lessons = require(World:WaitForChild("Lessons"))
 local Funnel = require(World:WaitForChild("Funnel"))
 local Timing = require(World:WaitForChild("Timing"))
+local Badges = require(World:WaitForChild("Badges"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Records = require(script.Parent:WaitForChild("Records"))
 local SAVE_INTERVAL = 90
 
 local remotes = Instance.new("Folder")
@@ -102,6 +104,13 @@ local function load(player: Player)
 	end
 	state.loaded = true
 	player:SetAttribute("Saved", state.checkpoint) -- the client asks again for a pad until this reaches it
+	player:SetAttribute("Logs", #state.heard) -- shown in the menu and the ending: something to complete
+	-- Badges for what was done before they existed, or while they could not be given
+	Records.known(player, state.bests.descent)
+	for index = 1, state.checkpoint do
+		Records.award(player, Badges.forPad(index))
+	end
+	Records.award(player, Badges.forHeard(#state.heard))
 end
 
 -- Seconds played in this descent: what was saved, and this session's since play began. Only the server's clock.
@@ -230,6 +239,7 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		state.dirty = true
 		player:SetAttribute("Saved", index)
 		startClock(state)
+		Records.award(player, Badges.forPad(index))
 		local finished, whole = Timing.reach(state.descent, index, elapsed(state))
 		if finished then
 			local before = Timing.best(state.bests, finished.hall, finished.seconds)
@@ -239,6 +249,10 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 			local before = if whole then Timing.best(state.bests, "descent", whole) else nil
 			state.finished = { seconds = whole, best = before, falls = state.descent.falls, chain = state.descent.chain }
 			timed:FireClient(player, { descent = state.finished })
+			Records.award(player, Badges.forGate(state.finished))
+			if whole then
+				Records.post(player, whole)
+			end
 		end
 	end
 end)
@@ -249,6 +263,8 @@ heard.OnServerEvent:Connect(function(player: Player, index: any)
 		and not table.find(state.heard, index) then
 		table.insert(state.heard, index)
 		state.dirty = true
+		player:SetAttribute("Logs", #state.heard)
+		Records.award(player, Badges.forHeard(#state.heard))
 	end
 end)
 

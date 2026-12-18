@@ -13,6 +13,8 @@ local Halls = require(World:WaitForChild("Halls"))
 local Panel = require(World:WaitForChild("Panel"))
 local Tasks = require(World:WaitForChild("Tasks"))
 local Timing = require(World:WaitForChild("Timing"))
+local Board = require(World:WaitForChild("Board"))
+local Story = require(World:WaitForChild("Story"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 local layer = workspace:WaitForChild("LayerOne")
 
@@ -278,6 +280,10 @@ workspace:GetAttributeChangedSignal("NewDescent"):Connect(function()
 		local summary = table.clone(finished)
 		summary.chain = math.max(summary.chain or 0, longest)
 		ending ..= "\n" .. Timing.ending(summary)
+	end
+	local heard = player:GetAttribute("Logs")
+	if type(heard) == "number" then
+		ending ..= (if finished then " · " else "\n") .. Board.logs(heard, #Story)
 	end
 	done, spoken, finished, longest = {}, {}, nil, 0
 	refreshAll()
