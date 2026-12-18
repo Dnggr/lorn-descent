@@ -229,7 +229,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	for _, blinker in blinkers do
 		local on = (os.clock() % (blinker.every * 2)) < blinker.every
-		blinker.light.Brightness = if on then 1.6 else 0
+		blinker.light.Brightness = if on then 3.2 else 0
 		blinker.bulb.Color = if on then blinker.color else Color3.new(0.1, 0.09, 0.08)
 	end
 	sinceChoice += dt

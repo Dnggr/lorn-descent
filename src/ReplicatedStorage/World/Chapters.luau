@@ -86,14 +86,21 @@ end
 
 -- The Mouth (Build/Proof), a proof of the new descent away from the map, has its own light wherever the player is
 -- inside it: a dead roof under an overcast afternoon, dust in the air, almost no colour. Only the work lamps are warm.
+-- The pit takes some daylight away on the way down (deep, by the quay) and its haze darkens, so the lamps and the
+-- rooms still lit stand out. The ambient is high because the works' materials are dark: with less, shade is black.
 Chapters.proof = {
 	min = Vector3.new(7600, -1500, -200),
 	max = Vector3.new(8400, 400, 800),
 	mood = {
-		ClockTime = 15.2, Brightness = 2.6, Ambient = rgb(150, 142, 132), OutdoorAmbient = rgb(160, 152, 140), Exposure = 0.45,
-		AirColor = rgb(158, 150, 138), AirDecay = rgb(110, 102, 92), Density = 0.28, Haze = 2.6, Glare = 0,
+		ClockTime = 15.2, Brightness = 2.6, Ambient = rgb(225, 215, 202), OutdoorAmbient = rgb(235, 225, 210), Exposure = 0.7,
+		AirColor = rgb(132, 126, 116), AirDecay = rgb(96, 90, 82), Density = 0.28, Haze = 2.6, Glare = 0,
 		Tint = rgb(255, 244, 228), Saturation = -0.6, Contrast = 0.12,
 	},
+	deep = {
+		Brightness = 1.8, Ambient = rgb(205, 196, 186), OutdoorAmbient = rgb(212, 203, 192), Exposure = 0.8,
+		AirColor = rgb(104, 99, 92), AirDecay = rgb(72, 68, 63),
+	},
+	dusk = 230, -- studs under the roof by which the pit's own dark is whole
 }
 
 function Chapters.inProof(position: Vector3?): boolean
@@ -107,8 +114,14 @@ end
 
 -- The mood for a height, or for a place: inside the Mouth its own.
 function Chapters.moodFor(y: number, position: Vector3?)
-	if Chapters.inProof(position) then
-		return table.clone(Chapters.proof.mood)
+	if position and Chapters.inProof(position) then
+		local mood = table.clone(Chapters.proof.mood)
+		local deep = math.clamp((Chapters.proof.max.Y - 400 - position.Y - 10) / Chapters.proof.dusk, 0, 1)
+		for key, target in Chapters.proof.deep do
+			local value = mood[key]
+			mood[key] = if typeof(value) == "Color3" then value:Lerp(target, deep) else value + (target - value) * deep
+		end
+		return mood
 	end
 	return Chapters.moodAt(y)
 end
@@ -148,7 +161,7 @@ function Chapters.apply(y: number, position: Vector3?)
 	local bloom = ensure("BloomEffect") :: BloomEffect
 	bloom.Intensity = if proof then 0.5 else 0.9
 	bloom.Size = 30
-	bloom.Threshold = if proof then 1.4 else 1
+	bloom.Threshold = if proof then 1.15 else 1
 	-- What is far away goes soft, as through a lens; nothing near does
 	local lens = ensure("DepthOfFieldEffect") :: DepthOfFieldEffect
 	lens.Enabled = Chapters.lens

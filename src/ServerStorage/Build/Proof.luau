@@ -3,6 +3,7 @@
 -- Run in Edit mode: require(game.ServerStorage.Build.Proof)()  (Build/LayerOne runs it too.)
 local CollectionService = game:GetService("CollectionService")
 
+local Reach = require(game:GetService("ReplicatedStorage").Movement.Reach)
 local Kit = require(script.Parent.Kit)
 local W = require(script.Parent.MouthWays)
 local Works = require(script.Parent.Works)
@@ -47,6 +48,120 @@ local function number(works, text: string, at: Vector3, size: number)
 			elseif s == "f" then stroke(-w / 2, -h / 4, t, h / 2) end
 		end
 	end
+end
+
+-- What the second pass must stay out of: the air over every place stood on, every flight of every edge, every hold.
+-- Returns a function (cf, size, margin) that says whether a box, in the Mouth's space, comes within margin of it.
+local function keeper()
+	local CELL = 24
+	local cells = {}
+	local function add(p: Vector3)
+		local key = V(p.X // CELL, p.Y // CELL, p.Z // CELL)
+		local list = cells[key]
+		if not list then
+			list = {}
+			cells[key] = list
+		end
+		table.insert(list, p)
+	end
+	for name, stand in S do
+		if name ~= "Apron" then
+			local size = stand.size
+			local nx, nz = math.ceil(size.X / 5), math.ceil(size.Z / 5)
+			for i = 0, nx do
+				for k = 0, nz do
+					for _, h in { 2, 6, 10 } do
+						add(stand.cf * V(size.X * (i / nx - 0.5), size.Y / 2 + h, size.Z * (k / nz - 0.5)))
+					end
+				end
+			end
+		end
+	end
+	for _, edge in W.edges do
+		local _, _, facts = W.prove(edge, Reach)
+		for _, p in (facts and facts.path) or {} do
+			add(p)
+		end
+	end
+	for _, hold in H do
+		add(hold.at)
+	end
+	return function(cf: CFrame, size: Vector3, margin: number): boolean
+		local half = size / 2 + Vector3.one * margin
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+		local reach = V(
+			math.abs(r.X) * half.X + math.abs(u.X) * half.Y + math.abs(l.X) * half.Z,
+			math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z,
+			math.abs(r.Z) * half.X + math.abs(u.Z) * half.Y + math.abs(l.Z) * half.Z)
+		local lo, hi = (cf.Position - reach) // CELL, (cf.Position + reach) // CELL
+		for x = lo.X, hi.X do
+			for y = lo.Y, hi.Y do
+				for z = lo.Z, hi.Z do
+					local list = cells[V(x, y, z)]
+					if list then
+						for _, p in list do
+							local at = cf:PointToObjectSpace(p)
+							if math.abs(at.X) <= half.X and math.abs(at.Y) <= half.Y and math.abs(at.Z) <= half.Z then
+								return true
+							end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+end
+
+-- Takes away what the second pass left held by nothing (a lamp on a column that was not built, a beam whose
+-- columns were in a flight's way): held is touching, within 0.3, something held, back to the walls and the roof.
+local function prune(model: Instance, extras: { BasePart }): number
+	local list = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(list, part)
+		end
+	end
+	local was = {}
+	for _, part in list do
+		was[part] = part.CanQuery
+		part.CanQuery = true
+	end
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { model }
+	local held, queue = {}, {}
+	for _, part in list do
+		if part:GetAttribute("Root") then
+			held[part] = true
+			table.insert(queue, part)
+		end
+	end
+	local n = 0
+	while #queue > 0 do
+		local part = table.remove(queue)
+		for _, other in workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.one * 0.6, params) do
+			if not held[other] then
+				held[other] = true
+				table.insert(queue, other)
+			end
+		end
+		n += 1
+		if n % 300 == 0 then
+			task.wait()
+		end
+	end
+	for part, query in was do
+		part.CanQuery = query
+	end
+	local gone = 0
+	for _, part in extras do
+		if not held[part] then
+			part:Destroy()
+			gone += 1
+		end
+	end
+	return gone
 end
 
 return function()
@@ -213,10 +328,60 @@ return function()
 		W.LOGS[2])
 	pad(works, "LandingPad", LANDING)
 	pad(works, "StartPad", START)
+	task.wait()
+
+	-- More lamps still on along the ways: on the wall by the racks, on posts at the floors' edges, under the crane
+	-- trolleys, in the cage, in the offices, over the quay
+	for _, at in { V(-218, -11, 140), V(-218, -16, 238), V(-218, -148, 532) } do
+		works:lamp(at, 30, nil, V(-220, at.Y, at.Z))
+	end
+	for _, foot in { V(-63, -14, 40), V(-63, -20, 120), V(-167, -66, 290), V(-167, -76, 420) } do
+		works:block("LampPost", "rust", foot - V(0.4, 0, 0.4), foot + V(0.4, 10, 0.4))
+		works:lamp(foot + V(0, 10.9, 0), 32)
+	end
+	for _, k in { 2, 4, 5 } do
+		local z = ({ 170, 252, 350, 427, 484 })[k]
+		works:lamp(V(87.6, drums[k] - 1.1, z), 34)
+	end
+	works:lamp(V(90, -143, 470), 26)
+	for _, at in { V(218, -16, 200), V(218, -58, 420), V(218, -150, 450) } do
+		works:lamp(at, 30, nil, V(220, at.Y, at.Z))
+	end
+	for _, x in { -150, 120 } do
+		works:lamp(V(x, -204, 558.6), 36, nil, V(x, -204, 560))
+	end
+	works:lamp(V(-125, -172, 558.6), 30, nil, V(-125, -172, 560))
+	task.wait()
+
+	-- The second pass: what the ways hang in. Nothing solid of it is built in a flight or over a place stood on.
+	works.keep = keeper()
+	works.dressing = true
+	-- the store's frame round the freight floors: the building the pit was cut through
+	works:frame({ -176, -54 }, 24, 456, 48, -2, 36, 11, pit.x0)
+	task.wait()
+	-- the rooms the cut went through, and the services, on all four walls
+	local walls = {
+		{ V(pit.x0, 0, 280), Vector3.xAxis, 760, 0 },
+		{ V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0 },
+		{ V(0, 0, pit.z1), -Vector3.zAxis, 440, 0 },
+		{ V(0, -6, pit.z0), Vector3.zAxis, 440, -6 },
+	}
+	for _, wall in walls do
+		works:cells(wall[1], wall[2], wall[3], wall[4], -620, -420)
+		works:services(wall[1], wall[2], wall[3], wall[4], -900)
+		task.wait()
+	end
+	-- lower in the well: two dead cranes on their own rails, two transfer bridges from the store to the offices' wall
+	works:lowCrane(150, -300, -54, pit.x1, 60, 40)
+	works:lowCrane(330, -430, -54, pit.x1, 120, 70)
+	works:transfer(264, -262, -54, pit.x1)
+	works:transfer(408, -370, -54, pit.x1)
+	works.dressing = false
 
 	model:SetAttribute("Origin", W.ORIGIN)
 	model:SetAttribute("Start", W.ORIGIN + START + V(0, 3, 0))
 	model:SetAttribute("Landing", W.ORIGIN + LANDING + V(0, 3, 0))
 	model.Parent = workspace
-	return `proof built: {works.parts} parts`
+	local gone = prune(model, works.extras)
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away)`
 end

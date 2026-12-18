@@ -102,7 +102,15 @@ entry, THE MOUTH, takes the player there; in Studio, set the place's attribute `
 - `Movement/Reach.luau` flies an edge with the game's own numbers (gravity, jump, rope, wall-run, fall damage) and
   a margin. `MouthWays_Test` proves every edge; `Build/MouthCheck.luau` flies them again through what was built and
   looks from the edge at each way's first piece; `Survey.mouth` finds any part not held back to the walls or roof.
-- It has its own light, inside it only (`Chapters.proof`). Holds are things a hook takes (hook blocks, shackles,
+- A second pass (`works.dressing` in `Build/Proof`) builds what the ways hang in: the store's frame round the freight
+  floors with pieces of floor and wall still on it (`Works:frame`), the rooms the cut went through and the pipes on
+  all four walls (`Works:cells`, `Works:services`), two dead cranes and two transfer bridges lower in the well.
+  Nothing solid of it is built within 4 studs of a flight or over a place stood on (`keeper` in `Build/Proof`), and
+  whatever that leaves held by nothing is taken away (`prune`).
+- Lamps: about ninety work lamps (on the ways, on the frame's columns, in rooms still lit); a lit room's back wall
+  glows, and lower down only the glow is left. Lamps of range 40 and over show as cones in the haze.
+- It has its own light, inside it only (`Chapters.proof`); `proof.deep` is what it fades to by the quay. The ambient
+  is high on purpose: the works' materials are dark, and with less the shade is black. Holds are things a hook takes (hook blocks, shackles,
   eyes), with the `Hook` attribute and no glow; the HUD's dots show those in reach.
 
 ## Working on it
