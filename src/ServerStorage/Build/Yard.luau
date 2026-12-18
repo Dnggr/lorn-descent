@@ -95,6 +95,8 @@ local function buildGate(layer: Instance, frame: CFrame, context, index: number)
 	local number = context.checkpoint(frame * Vector3.new(0, 4, -66))
 	kit:checkpoint(Vector3.new(0, -0.6, -66), number)
 	kit:terminal(12, -0.6, -30, number)
+	-- The Listener sleeps out here, to be near it when it answers
+	Detail.camp(kit, -46, -0.6, -50)
 	Quest.panel(layer, frame * CFrame.new(-13, -0.6, -32) * CFrame.Angles(0, math.pi, 0), index, 3, GREEN)
 	-- Through the open gate, and back to the roof for another descent
 	local pad = kit:trim("ReturnPad", "Dark", Vector3.new(0, 2, 9), Vector3.new(16, 1, 4))

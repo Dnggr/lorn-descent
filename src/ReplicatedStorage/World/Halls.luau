@@ -6,6 +6,7 @@
 --   who    the remnant at its entrance (see World.Tasks)
 --   hops   how many hops a made well route has (24 if left out)
 --   runs, reach   how many times a made canyon route goes down the street and back (odd; 5), and how far (620)
+--   tended a column someone looks after: "full" a tender's walkway, hatches and cabin on its blocks, "cabin" one cabin
 local Halls = {
 	{ chapter = 1, name = "FREIGHT LIFT 7", build = "Shaft" },
 	{
@@ -20,7 +21,7 @@ local Halls = {
 		scope = "Homes for two million. The beds were made. No one was told the address.",
 	},
 	{
-		chapter = 2, name = "THE COLUMN", build = "Well", seed = 201, route = "Veins", core = "column", pistons = true, mains = true,
+		chapter = 2, name = "THE COLUMN", build = "Well", seed = 201, route = "Veins", core = "column", pistons = true, mains = true, tended = "cabin",
 		walls = { "mouth", "pipes", "louvres", "mouth", "stairs", "liftHall", "pipes" },
 		line = "It hangs from nothing, and it is still warm.",
 		scope = "Coolant for a thousand levels went through here. The walls drank and the column never ran dry.",
@@ -31,7 +32,7 @@ local Halls = {
 		scope = "A throat a kilometre long. Put your hand on the wall. It swallows.",
 	},
 	{
-		chapter = 2, name = "THE SECOND HEART", build = "Well", seed = 203, who = "twin", core = "column", pistons = true, mains = true,
+		chapter = 2, name = "THE SECOND HEART", build = "Well", seed = 203, who = "twin", core = "column", pistons = true, mains = true, tended = "full",
 		walls = { "louvres", "mouth", "pipes", "arcade", "mouth" },
 		line = "They built a spare. It beats a little out of time.",
 		scope = "When the first one stops, this one listens for it.",

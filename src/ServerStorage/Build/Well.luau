@@ -27,7 +27,8 @@ local function spoke(kit, point: Vector3, thickness: number)
 end
 
 -- The column: alternating cylinders and strung-on blocks, with elbows of pipe and a cluster of drums.
-local function buildColumn(kit, top: number, floor: number, seed: number)
+-- dress(y, turn), if given, is called for each block: the top of the block and how it is turned.
+local function buildColumn(kit, top: number, floor: number, seed: number, dress: ((number, CFrame) -> ())?)
 	local random = Random.new(seed)
 	local y, index = top, 0
 	while y > floor do
@@ -41,6 +42,9 @@ local function buildColumn(kit, top: number, floor: number, seed: number)
 			local turn = CFrame.Angles(0, random:NextNumber(-0.5, 0.5), 0)
 			kit:part("Strung", "Mega", Vector3.new(0, y - 23, 0), Vector3.new(96, 46, 82), turn)
 			kit:part("Strung", "Panel", Vector3.new(random:NextNumber(-14, 14), y - 50, 18), Vector3.new(52, 40, 60), turn)
+			if dress then
+				dress(y, turn)
+			end
 			-- An elbow of pipe bulging out between blocks
 			local angle = random:NextNumber(0, math.pi * 2)
 			local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -134,6 +138,38 @@ local function buildMains(layer: Instance, frame: CFrame, colors, top: number, f
 	model.Parent = layer
 end
 
+-- Someone looks after the pump: a tender's post on the column's blocks (Detail.tenderPost), on every block in the
+-- hall for hall.tended == "full", on the first only for "cabin". No cabin where a spoke of the route runs, and no
+-- side of walkway: nothing is added in the route's way.
+local HALF = Vector3.new(48, 23, 41) -- the column's blocks, as buildColumn makes them
+local function tend(layer: Instance, frame: CFrame, colors, top: number, floor: number, arrive: number, hall, route: Instance)
+	local random = Random.new(hall.seed + 29)
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { route }
+	local count = 0
+	return function(y: number, turn: CFrame)
+		local middle = y - HALF.Y
+		if middle > top or middle < floor + HALF.Y or (hall.tended == "cabin" and (count > 0 or y > arrive - 20)) then
+			return -- a lone cabin goes on the first block below where the player comes in, so it is seen from above
+		end
+		local block = frame * CFrame.new(0, middle, 0) * turn
+		local function clear(centre: Vector3, size: Vector3): boolean
+			return #workspace:GetPartBoundsInBox(block * CFrame.new(centre), size, overlap) == 0
+		end
+		-- The cabin, with room round it; the walkway is left out side by side where a spoke runs
+		if not clear(Vector3.new(HALF.X - 14, HALF.Y + 8, HALF.Z - 12), Vector3.new(28, 18, 22)) then
+			return
+		end
+		count += 1
+		local model = Instance.new("Model")
+		model.Name = "TenderPost"
+		local name = if hall.tended == "cabin" then "PUMP ONE · TENDER" else "PUMP TWO · BLOCK " .. count
+		Detail.tenderPost(Kit.new(model, block, colors), HALF, hall.tended == "full", name, count % 2 == 1, random, clear)
+		model.Parent = layer:FindFirstChild("WellShell") or layer
+	end
+end
+
 -- A block of homes instead of a column, with turning collars where the crane tracks were.
 local function buildTower(layer: Instance, kit, frame: CFrame, top: number, floor: number, hall)
 	if Halls.grey then
@@ -205,7 +241,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	local spine = if hall.core == "column" then 28 else 96
 	Void.slab(far, "CoreNear", "Mega", Vector3.new(0, (top + floor) / 2, 0), Vector3.new(spine, top - floor + near * 2, spine), true)
 	if hall.core == "column" then
-		buildColumn(kit, top + near, floor - near, hall.seed)
+		buildColumn(kit, top + near, floor - near, hall.seed, if hall.tended and not Halls.grey then tend(layer, frame, kit.colors, top, floor, door.Y, hall, route) else nil)
 	else
 		buildTower(layer, kit, frame, top + near, floor - near, hall)
 	end

@@ -383,5 +383,151 @@ function Detail.bands(kit, centre: Vector3, size: Vector3, count: number, random
 	end
 end
 
+local WINDOW = Color3.fromRGB(255, 214, 160) -- a room someone lives in: warm, not the machines' colour
+
+-- A cabin for whoever tends a machine: four walls, a lit window all round, a door, a stove pipe and a name.
+-- (x, y, z) is the middle of its floor; the cabin faces +Z. light: whether the window lights what is round it.
+function Detail.cabin(kit, x: number, y: number, z: number, name: string, light: boolean)
+	local w, h, d = 18, 9, 13
+	kit:part("Cabin", "Panel", V(x, y + h / 2, z), V(w, h, d))
+	kit:trim("CabinRoof", "Rust", V(x, y + h + 0.6, z), V(w + 2.4, 1.2, d + 2.4))
+	kit:trim("CabinSill", "Rust", V(x, y + 0.4, z), V(w + 1, 0.8, d + 1))
+	-- The window: a band of warm light on every side, the front one lighting the walkway
+	kit:glow(V(x, y + 5.6, z + d / 2 + 0.2), V(w - 5, 2.6, 0.3), if light then 30 else nil, WINDOW)
+	kit:glow(V(x, y + 5.6, z - d / 2 - 0.2), V(w - 5, 2.6, 0.3), nil, WINDOW)
+	kit:glow(V(x + w / 2 + 0.2, y + 5.6, z - 1), V(0.3, 2.6, d - 6), nil, WINDOW)
+	for _, side in { -1, 1 } do
+		kit:trim("CabinMullion", "Rust", V(x + side * 3, y + 5.6, z + d / 2 + 0.4), V(0.4, 2.8, 0.3))
+	end
+	kit:trim("CabinDoor", "Dark", V(x - w / 2 - 0.2, y + 3.4, z + 2), V(0.4, 6.6, 3.2))
+	kit:trim("CabinStep", "Rust", V(x - w / 2 - 1.1, y + 0.2, z + 2), V(1.8, 0.4, 4))
+	round(kit, "StovePipe", "Rust", V(x + 5, y + h + 3.2, z - 3), 5, 1.1, UPRIGHT)
+	kit:trim("StoveCap", "Rust", V(x + 5, y + h + 5.9, z - 3), V(2.2, 0.4, 2.2))
+	kit:trim("Aerial", "Rust", V(x - 6, y + h + 5, z - 4), V(0.25, 9, 0.25))
+	Detail.sign(kit, V(x, y + h - 1.2, z + d / 2 + 0.3), Vector2.new(9, 1.6), name, WINDOW)
+	-- Someone sits out here: a chair by the door, a crate for a table, a cup on it
+	kit:trim("Chair", "Rust", V(x - w / 2 - 2.6, y + 1.1, z - 2.5), V(2, 0.3, 2))
+	kit:trim("ChairBack", "Rust", V(x - w / 2 - 3.5, y + 2.4, z - 2.5), V(0.3, 2.6, 2))
+	for _, leg in { { -0.8, -0.8 }, { 0.8, -0.8 }, { -0.8, 0.8 }, { 0.8, 0.8 } } do
+		kit:trim("ChairLeg", "Rust", V(x - w / 2 - 2.6 + leg[1], y + 0.5, z - 2.5 + leg[2]), V(0.25, 1, 0.25))
+	end
+	kit:trim("Crate", "Panel", V(x - w / 2 - 2.6, y + 0.9, z - 5.6), V(2.2, 1.8, 2.2))
+	round(kit, "Cup", "Dark", V(x - w / 2 - 2.4, y + 2.1, z - 5.4), 0.6, 0.5, UPRIGHT)
+end
+
+-- What a tender needs on a block hung on a pump's column, in the block's own frame (its middle at the origin,
+-- half sizes half): a walkway along its sides with rails, hatches into it (one open and lit), a ladder up to the
+-- top and a cabin there. full = false gives the cabin alone. clear(centre, size) says whether a piece of walkway may
+-- go there (not where the route's spokes run); a side that may not is left out, with its hatches.
+Detail.TENDER_DECK, Detail.TENDER_REACH = -4, 6 -- the walkway's surface below the block's middle, and its width
+function Detail.tenderWalk(half: Vector3): { { centre: Vector3, size: Vector3, long: boolean, side: number } }
+	local deck, reach = Detail.TENDER_DECK, Detail.TENDER_REACH
+	local list = {}
+	for _, side in { -1, 1 } do
+		-- the long sides run past the corners, the short sides fit between them
+		table.insert(list, { centre = V(0, deck - 0.5, side * (half.Z + reach / 2)), size = V(half.X * 2 + reach * 2, 1, reach), long = true, side = side })
+		table.insert(list, { centre = V(side * (half.X + reach / 2), deck - 0.5, 0), size = V(reach, 1, half.Z * 2), long = false, side = side })
+	end
+	return list
+end
+
+function Detail.tenderPost(kit, half: Vector3, full: boolean, name: string, light: boolean, random: Random, clear: (Vector3, Vector3) -> boolean)
+	Detail.cabin(kit, half.X - 14, half.Y, half.Z - 12, name, light)
+	if not full then
+		return
+	end
+	local deck, reach = Detail.TENDER_DECK, Detail.TENDER_REACH
+	local open = random:NextInteger(1, 4)
+	local n = 0
+	for _, walk in Detail.tenderWalk(half) do
+		local side = walk.side
+		local walked = clear(walk.centre, walk.size + V(2, 8, 2))
+		if walked then
+			kit:part("Walkway", "Deck", walk.centre, walk.size)
+		end
+		if not walked then
+			-- no walkway here: the hatches and windows still show someone works inside
+		elseif walk.long then
+			for _, up in { 3.4, 1.8 } do
+				kit:trim("Rail", "Rust", V(0, deck + up, side * (half.Z + reach - 0.3)), V(half.X * 2 + reach * 2, 0.25, 0.25))
+			end
+			for at = -half.X - reach, half.X + reach, 12 do
+				kit:trim("RailPost", "Rust", V(at, deck + 1.7, side * (half.Z + reach - 0.3)), V(0.25, 3.4, 0.25))
+				kit:trim("Bracket", "Rust", V(at, deck - 1.6, side * (half.Z + reach / 2)), V(0.8, 1.2, reach))
+			end
+		else
+			for _, up in { 3.4, 1.8 } do
+				kit:trim("Rail", "Rust", V(side * (half.X + reach - 0.3), deck + up, 0), V(0.25, 0.25, half.Z * 2))
+			end
+			for at = -half.Z + 6, half.Z - 6, 12 do
+				kit:trim("RailPost", "Rust", V(side * (half.X + reach - 0.3), deck + 1.7, at), V(0.25, 3.4, 0.25))
+				kit:trim("Bracket", "Rust", V(side * (half.X + reach / 2), deck - 1.6, at), V(reach, 1.2, 0.8))
+			end
+		end
+		if not walk.long then
+			continue
+		end
+		-- High on the long sides, the control room's windows, a few lit
+		kit:trim("ControlWindows", "Dark", V(0, half.Y - 6, side * (half.Z + 0.2)), V(half.X * 1.4, 3.4, 0.6))
+		local pane = half.X * 0.2
+		for i = -3, 3 do
+			if random:NextNumber() < 0.5 then
+				kit:glow(V(i * pane, half.Y - 6, side * (half.Z + 0.4)), V(pane - 1.4, 2.4, 0.3), nil, WINDOW)
+			end
+		end
+		for i = -3, 4 do
+			kit:trim("CabinMullion", "Rust", V((i - 0.5) * pane, half.Y - 6, side * (half.Z + 0.7)), V(0.6, 3.6, 0.4))
+		end
+		-- Hatches above the walkway; one stands open with the light on inside
+		for _, x in { -half.X * 0.5, half.X * 0.5 } do
+			n += 1
+			local face = side * (half.Z + 0.2)
+			kit:trim("Hatch", "Dark", V(x, deck + 3.5, face), V(5, 7, 0.6))
+			kit:trim("HatchFrame", "Rust", V(x, deck + 7.4, face + side * 0.3), V(6.4, 0.8, 0.6))
+			for _, edge in { -1, 1 } do
+				kit:trim("HatchFrame", "Rust", V(x + edge * 2.9, deck + 3.5, face + side * 0.3), V(0.6, 7.6, 0.6))
+			end
+			if n == open then
+				kit:glow(V(x, deck + 3.5, face + side * 0.05), V(4.4, 6.4, 0.2), nil, WINDOW)
+				kit:trim("HatchDoor", "Rust", V(x + 2.4 + 1.6, deck + 3.5, face + side * 1.8), V(0.4, 7, 4), CFrame.Angles(0, side * 0.6, 0))
+			else
+				kit:glow(V(x, deck + 8.4, face + side * 0.3), V(3, 0.5, 0.4), nil, kit.colors.accent)
+				kit:trim("HatchWheel", "Rust", V(x, deck + 3.5, face + side * 0.7), V(2.2, 2.2, 0.4))
+			end
+		end
+	end
+	-- The ladder from the walkway to the top, on the short side by the cabin
+	local lx = half.X + 0.6
+	for _, z in { half.Z - 6, half.Z - 9 } do
+		kit:trim("LadderRail", "Rust", V(lx, (deck + half.Y) / 2 + 1, z), V(0.3, half.Y - deck + 2, 0.3))
+	end
+	for y = deck + 1.2, half.Y, 1.6 do
+		kit:trim("LadderRung", "Rust", V(lx, y, half.Z - 7.5), V(0.25, 0.25, 3))
+	end
+end
+
+-- Where someone has stopped to listen: a bedroll, a stove still warm, a chair, a few cans, a lamp on a crate.
+-- (x, y, z) is the middle, on the floor; it faces +Z.
+function Detail.camp(kit, x: number, y: number, z: number)
+	kit:trim("Bedroll", "Cloth", V(x - 3, y + 0.35, z), V(2.8, 0.7, 7))
+	kit:trim("Pillow", "Cloth", V(x - 3, y + 0.8, z - 3), V(2.2, 0.6, 1.2)).Color = Color3.fromRGB(98, 84, 78)
+	kit:trim("Blanket", "Cloth", V(x - 3, y + 0.75, z + 1.6), V(3, 0.15, 3.4)).Color = Color3.fromRGB(110, 64, 52)
+	kit:trim("Stove", "Rust", V(x + 2, y + 1.1, z - 1), V(2.4, 2.2, 2.4))
+	kit:glow(V(x + 2, y + 0.9, z + 0.25), V(1.4, 0.6, 0.2), 18, Color3.fromRGB(255, 150, 80))
+	round(kit, "StovePipe", "Rust", V(x + 2, y + 4, z - 1.6), 3.6, 0.6, UPRIGHT)
+	round(kit, "Kettle", "Dark", V(x + 2, y + 2.6, z - 0.6), 0.9, 1, UPRIGHT)
+	kit:trim("Chair", "Rust", V(x + 4.6, y + 1.1, z + 2), V(2, 0.3, 2))
+	kit:trim("ChairBack", "Rust", V(x + 5.5, y + 2.4, z + 2), V(0.3, 2.6, 2))
+	for _, leg in { { -0.8, -0.8 }, { 0.8, -0.8 }, { -0.8, 0.8 }, { 0.8, 0.8 } } do
+		kit:trim("ChairLeg", "Rust", V(x + 4.6 + leg[1], y + 0.5, z + 2 + leg[2]), V(0.25, 1, 0.25))
+	end
+	kit:trim("Crate", "Panel", V(x + 1.5, y + 0.9, z + 4), V(2.4, 1.8, 2.4))
+	kit:trim("Crate", "Panel", V(x + 1.6, y + 2.3, z + 4.1), V(1.8, 1, 1.8))
+	kit:glow(V(x + 1.6, y + 3.1, z + 4.1), V(0.5, 0.7, 0.5), nil, Color3.fromRGB(255, 206, 128))
+	for i = 1, 3 do
+		round(kit, "Can", "Rust", V(x - 0.4 + i * 0.7, y + 0.35, z + 5.6 - i * 0.3), 0.7, 0.5, UPRIGHT)
+	end
+end
+
 Detail.Upright, Detail.Outward, Detail.Round, Detail.Beam = UPRIGHT, OUTWARD, round, beam
 return Detail

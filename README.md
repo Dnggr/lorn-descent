@@ -77,6 +77,7 @@ Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 2. In Studio, allow the HTTP domain `localhost` for the assistant and run `tools/rebuild.luau` in Edit mode. It syncs the scripts and rebuilds the map.
 
 Tasks and what remnants say are in `World/Tasks.luau`. What the structures look like is in `Build/Detail.luau`.
+Someone still lives with the pumps: `tended` in `World/Halls.luau` puts a tender's post (cabin, lit control room, hatches, walkway) on the Second Heart's column blocks and one cabin on the Column's; the Yard has the Listener's camp by the gate.
 Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau`; fog and dust are in `WeatherClient`.
 After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
 `Build/Survey.luau` looks over a built map for set pieces that float, things to use with no floor, and dressing
