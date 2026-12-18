@@ -92,6 +92,56 @@ for _, name in { "O1", "O2", "O3", "O4", "O5" } do
 end
 S.L3.piece, S.L4.piece = "fallen", "fallen"
 
+-- Stage 2: under the loading level. From the quay the four ways go back along the pit and down, through what a
+-- dispatch works has below its quay (the store's basement with its chutes and bins, the stock bridge to the feed,
+-- the low cranes, a bank of stock lifts), and the Works begins to show among it (a valve gallery, the coolant main
+-- down the right wall, valve floors, bus bars), until they meet on the floor of the pump house at the near wall.
+MouthWays.PUMPS = -520 -- the pump house floor, where the four ways of stage 2 meet
+S.Pumps = box(-215, 215, 0, 64, MouthWays.PUMPS, 6)
+S.Pumps.piece = "pumps"
+-- (e) the basement: a cable gallery on the left wall, a pipe bridge hung under the store's raft, the chute out of
+-- the store into a bin, the conveyor out of the bin down to the pump house
+S.Cable = box(-219, -199, 404, 470, -236)
+S.PipeBridge = box(-218, -120, 330, 424, -328, 3)
+S.Chute = lean(V(-140, -328, 330), V(-140, -398, 230), 14)
+S.Bins = box(-162, -110, 175, 232, -398)
+S.Conveyor = lean(V(-150, -398, 175), V(-150, -520, 10), 10)
+-- (f) the feed: hopper rims under the quay's front, the stock bridge across the pit to the feed, the feed's loading
+-- platform, a valve floor, the stair down the near wall
+S.Hopper = box(-40, 30, 436, 474, -236)
+S.StockBridge = box(-46, 40, 314, 350, -255, 3) -- the stock bridge, in three lengths between its hangers
+S.BridgeMid = box(40, 160, 314, 350, -255, 3)
+S.BridgeEnd = box(160, 219.5, 314, 350, -255, 3)
+S.LoadPlatform = box(-46, -9, 236, 322, -350, 3)
+S.ValveFloor = box(-46, 4, 8, 236, -446, 3)
+S.PumpStair = lean(V(4, -446, 18), V(104, -520, 18), 12)
+-- (g) the cranes and the lifts: a load slung from the second crane, then the roofs of a bank of stock lifts stopped
+-- at different heights, and the bus bar ramp
+S.Bay = box(88, 112, 466, 480, -221.5) -- the quay's dock plate, let down over its edge for the crane
+S.Slung = box(92, 108, 360, 410, -240)
+S.LiftA = box(85, 115, 190, 230, -285)
+S.LiftB = box(82, 120, 100, 200, -378)
+S.LiftC = box(82, 120, 20, 110, -470)
+S.Ramp = lean(V(82, -470, 46), V(12, -520, 46), 12)
+S.BusDuct = lean(V(52, -255, 314), V(88, -378, 150), 4) -- the shortcut: down the bus duct's casing to the lift landing
+-- (h) the right wall: a valve gallery, the coolant main down the wall from the stock bridge, its header
+S.Valves = box(196, 219, 404, 470, -236)
+S.Main = lean(V(207, -255, 314), V(207, -424, 82), 12)
+S.Header = box(186, 219, 40, 90, -424)
+for name, piece in { Cable = "gallery", PipeBridge = "pipebridge", Chute = "chute", Bins = "bins", Conveyor = "conveyor",
+	Hopper = "hopper", StockBridge = "stockbridge", BridgeMid = "stockbridge", BridgeEnd = "stockbridge", Bay = "dockplate", LoadPlatform = "platform", ValveFloor = "valvefloor", PumpStair = "stair",
+	Slung = "load", LiftA = "lift", LiftB = "lift", LiftC = "lift", Ramp = "ramp", Valves = "gallery", Main = "main",
+	Header = "header", BusDuct = "busduct" } do
+	S[name].piece = piece
+	S[name].stage = 2
+end
+S.Pumps.stage = 2
+-- What of stage 2 already belongs to the Works (power and coolant), not to dispatch: it comes in by degrees, mostly
+-- low down, and nothing marks it.
+for _, name in { "PipeBridge", "Valves", "Main", "Header", "ValveFloor", "PumpStair", "Ramp", "BusDuct", "Pumps" } do
+	S[name].works = true
+end
+
 -- Holds: what would take a hook. kind is what Build/Proof makes there.
 local H = {}
 MouthWays.holds = H
@@ -104,6 +154,17 @@ H.EC2 = { at = V(-92, -129, 527), kind = "eye" } -- on the edge beam of the last
 H.DV1 = { at = V(198, 6, 144), kind = "davit" } -- a roof davit's arm, out over the offices' sheared front
 H.DV2 = { at = V(198, -36, 376), kind = "davit" }
 H.DV3 = { at = V(198, -60, 443), kind = "davit" }
+-- stage 2
+H.EB1 = { at = V(-209, -230, 398), kind = "eye" } -- a hoist beam out of the left wall over the pipe bridge
+H.HB6 = { at = V(-5, -216, 380), kind = "hookBlock" } -- the second low crane's empty hook
+H.HB7 = { at = V(100, -214, 425), kind = "hookBlock" } -- the first low crane's hook
+H.HB8 = { at = V(100, -240, 255), kind = "hookBlock" } -- the third low crane's hook
+H.SB1 = { at = V(-24, -247, 308), kind = "eye" } -- under the stock bridge's edge, over the loading platform
+H.LP1 = { at = V(-28, -342, 230), kind = "eye" } -- the loading platform's hoist beam
+H.LF1 = { at = V(100, -277, 184), kind = "eye" } -- the crosshead of the first lift's frame
+H.LF2 = { at = V(100, -370, 96), kind = "eye" }
+H.HD1 = { at = V(200, -416, 34), kind = "eye" } -- a hoist beam over the header, for the pumps' gear
+H.RF1 = { at = V(-70, -300, 300), kind = "eye" } -- a lifting eye cast into the underside of the store's raft
 
 -- What stands in the way that is not a floor (the simulated flights must not pass through it).
 MouthWays.solids = {
@@ -166,8 +227,55 @@ edge("D", "L4", "Quay", "run")
 -- Crossover: from the racks a torn freight floor reaches near enough to leap to
 edge("X", "R2", "F1b", "jump", { aim = V(-180, -20, 120) })
 
+-- Stage 2, from the quay to the pump house
+-- (e) the basement
+edge("E", "Quay", "Cable", "drop", { start = V(-209, -220, 480), aim = V(-209, -236, 460) })
+edge("E", "Cable", "PipeBridge", "lower", { hold = "EB1" })
+edge("E", "PipeBridge", "Chute", "run")
+edge("E", "Chute", "Bins", "run")
+edge("E", "Bins", "Conveyor", "run")
+edge("E", "Conveyor", "Pumps", "run")
+-- (f) the feed
+edge("F", "Quay", "Hopper", "drop", { start = V(-5, -220, 480), aim = V(-5, -236, 460) })
+edge("F", "Hopper", "StockBridge", "swing", { hold = "HB6", jumped = true })
+edge("F", "StockBridge", "LoadPlatform", "lower", { hold = "SB1" })
+edge("F", "LoadPlatform", "ValveFloor", "lower", { hold = "LP1" })
+edge("F", "ValveFloor", "PumpStair", "run")
+edge("F", "PumpStair", "Pumps", "run")
+-- (g) the cranes and the lifts
+edge("G", "Quay", "Bay", "run")
+edge("G", "Bay", "Slung", "swing", { hold = "HB7", jumped = true })
+edge("G", "Slung", "BridgeMid", "drop", { aim = V(100, -255, 330) })
+edge("G", "BridgeMid", "LiftA", "swing", { hold = "HB8", jumped = true })
+edge("G", "LiftA", "LiftB", "lower", { hold = "LF1" })
+edge("G", "LiftB", "LiftC", "lower", { hold = "LF2" })
+edge("G", "LiftC", "Ramp", "run")
+edge("G", "Ramp", "Pumps", "run")
+-- (h) the right wall
+edge("H", "Quay", "Valves", "drop", { start = V(207, -220, 480), aim = V(207, -236, 460) })
+edge("H", "Valves", "BridgeEnd", "wallrun", { start = V(218.2, -236, 404.5), wall = box(220, 222, 296, 410, -196, 90), normal = V(-1, 0, 0) })
+edge("H", "BridgeEnd", "Main", "run")
+-- the shortcut: off the bridge and down the bus duct's casing, four wide, past the first lift to the landing
+edge("G", "BridgeMid", "BusDuct", "run", { short = true })
+edge("G", "BusDuct", "LiftB", "run", { short = true })
+-- from the basement across to the feed, under the store's raft
+edge("Y", "PipeBridge", "LoadPlatform", "swing", { hold = "RF1", jumped = true, aim = V(-28, -350, 300) })
+-- the stock bridge joins the feed, the lifts and the main: along it from one to the next
+edge("Y", "StockBridge", "BridgeMid", "run")
+edge("Y", "BridgeMid", "StockBridge", "run")
+edge("Y", "BridgeMid", "BridgeEnd", "run")
+edge("Y", "BridgeEnd", "BridgeMid", "run")
+edge("H", "Main", "Header", "run")
+edge("H", "Header", "Pumps", "lower", { hold = "HD1" })
+
 MouthWays.WAYS = {
 	A = "the crane line", B = "the racks", C = "the freight floors", D = "the offices",
+	E = "the basement", F = "the feed", G = "the lifts", H = "the main",
+}
+-- Each stage's ways: where they start, where they meet
+MouthWays.STAGES = {
+	{ from = "Apron", to = "Quay", ways = { "A", "B", "C", "D" }, cross = "X" },
+	{ from = "Quay", to = "Pumps", ways = { "E", "F", "G", "H" }, cross = "Y" },
 }
 -- The eye of someone standing at the apron's edge, and each way's first piece (seen from there)
 MouthWays.EDGE_EYE = V(0, 5.5, -1.5)
@@ -183,6 +291,10 @@ MouthWays.LOGS = {
 	"The doors down here still open for one of us. Only one. For the rest they stay shut, whatever we do.\n"
 		.. "She went down to find out why.\n"
 		.. "The lamp still works. I am going after her.",
+	"PUMP HOUSE · NIGHTS\n"
+		.. "Two and five running. Three seized again; freed it with the bar.\n"
+		.. "The water comes back up warmer every shift.\n"
+		.. "Whatever it cools down there, nobody asked us either. We keep them turning.",
 }
 
 -- Every place to stand and every solid, as boxes the flights must not pass through (the two ends of an edge are
@@ -236,9 +348,10 @@ function MouthWays.prove(edge, Reach)
 	return false, "unknown kind " .. kind, {}
 end
 
--- The ways that reach the quay from the apron by their own edges alone.
-function MouthWays.connected(way: string): boolean
-	local seen, list = { Apron = true }, { "Apron" }
+-- The ways that reach the quay from the apron (or to from from) by their own edges alone.
+function MouthWays.connected(way: string, from: string?, to: string?): boolean
+	local start = from or "Apron"
+	local seen, list = { [start] = true }, { start }
 	while #list > 0 do
 		local at = table.remove(list)
 		for _, e in E do
@@ -248,7 +361,7 @@ function MouthWays.connected(way: string): boolean
 			end
 		end
 	end
-	return seen.Quay == true
+	return seen[to or "Quay"] == true
 end
 
 -- How much of a way is running or on the rope (everything but a step off), by edges.

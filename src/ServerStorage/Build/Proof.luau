@@ -14,6 +14,8 @@ local S, H = W.stands, W.holds
 -- Where the player arrives and where the four ways meet. Index 0: a place to come back to, not a step of the descent.
 local START = V(0, 0, -24)
 local LANDING = V(0, W.QUAY, 520)
+local PUMPS = V(-90, W.PUMPS, 34) -- stage 2's meeting place, on the pump house floor
+local RUN_RIGHT = { 296, 410 } -- the right wall, kept bare where the valve gallery's wall run goes
 
 local function pad(works, name: string, at: Vector3)
 	local part = works:part(name, "paint", CFrame.new(at + V(0, 0.08, 0)), V(12, 0.16, 12), false)
@@ -273,7 +275,10 @@ end
 local EDGES = { "x0", "x1", "z0", "z1" }
 local function railings(works, paths, torn: { [string]: { string } })
 	local made = 0
-	for _, name in { "F1", "F1b", "F2", "F2b", "F3", "F4", "V1", "G1", "ML", "ML2", "Quay" } do
+	local only = { Quay = "z0", Pumps = "z1" } -- (the quay and the pump house: only their open fronts)
+	for _, name in { "F1", "F1b", "F2", "F2b", "F3", "F4", "V1", "G1", "ML", "ML2", "Quay",
+		"Cable", "PipeBridge", "Bins", "Hopper", "StockBridge", "BridgeMid", "BridgeEnd", "LoadPlatform", "ValveFloor", "LiftB",
+		"Valves", "Header", "Pumps" } do
 		local stand = S[name]
 		local c, half = stand.cf.Position, stand.size / 2
 		local top = c.Y + half.Y
@@ -282,7 +287,7 @@ local function railings(works, paths, torn: { [string]: { string } })
 			skip[side] = true
 		end
 		for _, side in EDGES do
-			if skip[side] or (name == "Quay" and side ~= "z0") then
+			if skip[side] or (only[name] and side ~= only[name]) then
 				continue
 			end
 			local a, b, out
@@ -414,7 +419,7 @@ return function()
 	works:rim(V(pit.x1, -6, -100), V(330, 0, 680))
 	works:rim(V(pit.x0, -6, pit.z1), V(pit.x1, 0, 680))
 	works:pitWall(V(pit.x0, 0, 280), Vector3.xAxis, 760, 0, deep, { { 150, 230 } })
-	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0, deep, {})
+	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0, deep, { RUN_RIGHT })
 	works:pitWall(V(0, 0, pit.z1), -Vector3.zAxis, 440, 0, deep, {})
 	works:pitWall(V(0, -6, pit.z0), Vector3.zAxis, 440, -6, deep, {})
 	works:rim(V(pit.x0, deep - 20, pit.z0), V(pit.x1, deep, pit.z1)) -- the floor of the pit, never seen
@@ -509,12 +514,14 @@ return function()
 	works:lamp(V(-64, -60, 296), 30, nil, V(-64, -66, 296))
 	task.wait()
 
-	-- the mass the store stands on, down into the haze under its last storey
+	-- the raft the store stands on, under its last storey, on caissons down into the haze: under it the basement
 	do
 		local store = Works.STORE
 		local h = store.pier / 2
-		local mass = works:block("StoreMass", "wall", V(store.xs[1] - h - 3, deep, 0), V(store.xs[2] + h + 3, store.top - store.levels * store.storey, store.z1 + h + 3))
-		mass:SetAttribute("Root", true)
+		local bottom = store.top - store.levels * store.storey
+		works:raft(store.xs[1] - h - 3, store.xs[2] + h + 3, 0, store.z1 + h + 3, bottom - 54, bottom, {
+			V(-174, 0, 72), V(-174, 0, 216), V(-174, 0, 456), V(-56, 0, 72), V(-56, 0, 216), V(-56, 0, 408),
+		}, 16)
 	end
 
 	-- (d) The offices in the right wall
@@ -552,9 +559,9 @@ return function()
 
 	-- The lift guide rails in the far right corner, running down into the haze
 	for _, x in { 196, 206 } do
-		works:block("GuideRail", "steel", V(x - 0.6, deep, 553), V(x + 0.6, 0, 556))
+		works:block("GuideRail", "steel", V(x - 0.6, -2040, 553), V(x + 0.6, 0, 556))
 	end
-	for y = -20, deep + 40, -36 do
+	for y = -20, -1500, -36 do
 		works:block("RailBracket", "rust", V(194, y - 1, 555), V(208, y + 1, pit.z1), false)
 	end
 
@@ -592,6 +599,192 @@ return function()
 		W.LOGS[2])
 	pad(works, "LandingPad", LANDING)
 	pad(works, "StartPad", START)
+	task.wait()
+
+	-- STAGE 2: under the loading level, from the quay back along the pit to the pump house at the near wall
+	local raftUnder = Works.STORE.top - Works.STORE.levels * Works.STORE.storey - 54
+	-- the low cranes: two on rails just under the quay's level (rails on posts off the raft, and on a ledge in the
+	-- right wall), the empty hook of one and a load still slung from the other's second trolley; a third lower down
+	local function rails(z0: number, z1: number, base: number, posts: boolean)
+		works:block("RailGirder", "rust", V(-50, base - 3, z0), V(-46, base, z1))
+		works:block("RailLedge", "concrete", V(pit.x1 - 7, base - 4, z0), V(pit.x1, base, z1))
+		if posts then
+			for z = z0 + 6, z1 - 4, 20 do
+				works:block("RailPost", "steel", V(-51, raftUnder + 54, z - 1), V(-49.6, base - 3, z + 1))
+			end
+		end
+	end
+	rails(326, 440, -206, true)
+	rails(205, 305, -232, false)
+	local cranes = {}
+	cranes.A = works:bridge(425, -48, pit.x1 - 4, H.HB7.at.X, -206)
+	cranes.B = works:bridge(380, -48, pit.x1 - 4, H.HB6.at.X, -206)
+	cranes.C = works:bridge(255, -48, pit.x1 - 4, H.HB8.at.X, -232)
+	works:cables(cranes.A, H.HB7.at + V(0, 3, 0), 1.2)
+	works:hold("HB7", H.HB7.at, "hookBlock")
+	works:cables(cranes.B, H.HB6.at + V(0, 3, 0), 1.2)
+	works:hold("HB6", H.HB6.at, "hookBlock")
+	works:cables(cranes.C, H.HB8.at + V(0, 3, 0), 1.2)
+	works:hold("HB8", H.HB8.at, "hookBlock")
+	do -- crane B's second trolley, over the load
+		local c = S.Slung.cf.Position
+		works:block("Trolley", "steel", V(c.X - 5, -193, 373), V(c.X + 5, -188, 387))
+		works:block("TrolleyDrum", "soot", V(c.X - 3, -204, 376), V(c.X + 3, -193, c.Z + 3))
+		works:load("Slung", S.Slung, -219, -204)
+		works:lamp(V(c.X + 3.3, -220.6, c.Z), 34, nil, V(c.X + 2.45, -220.6, c.Z))
+	end
+	for _, at in { V(H.HB7.at.X + 2, cranes.A - 1.1, 425), V(H.HB8.at.X + 2, cranes.C - 1.1, 255) } do
+		works:lamp(at, 34)
+	end
+	-- the quay's dock plate, let down over the edge for the crane: a steel plate on its hinge
+	works:stand("Bay", "steel", S.Bay)
+	for x = 90, 110, 5 do
+		works:cylinder("Hinge", "rust", V(x - 1.2, -222.4, 479.6), V(x + 1.2, -222.4, 479.6), 1.2, false)
+	end
+	works:block("PlateLip", "worn", V(88, -222.6, 466), V(112, -221.5, 466.6), false)
+	task.wait()
+
+	-- (e) the basement: the cable gallery on the left wall, the hoist beam at its end, the pipe bridge under the raft,
+	-- the chute out of the store into the bins, the conveyor down to the pump house
+	works:gallery("Cable", S.Cable, pit.x0)
+	for k = 1, 4 do
+		works:bar("Cable", "soot", V(pit.x0 + 0.5 + k * 0.9, -226 - k * 1.1, 404), V(pit.x0 + 0.5 + k * 0.9, -226 - k * 1.1, 470), 0.7, 0.7, false)
+	end
+	works:block("CableBracket", "rust", V(pit.x0, -231, 420), V(pit.x0 + 4.6, -230, 421), false)
+	works:block("CableBracket", "rust", V(pit.x0, -231, 452), V(pit.x0 + 4.6, -230, 453), false)
+	works:hoistBeam(H.EB1.at, pit.x0)
+	works:hold("EB1", H.EB1.at, "eye")
+	works:lamp(V(-218, -228, 444), 34, nil, V(pit.x0, -228, 444))
+	works:pipeBridge("PipeBridge", S.PipeBridge, raftUnder, pit.x0, -180)
+	works:lamp(V(-150, -292, 410), 36, nil, V(-150, raftUnder, 410))
+	works:chute("Chute", S.Chute, raftUnder)
+	works:bins("Bins", S.Bins, 2, V(-166, 0, 216))
+	works:lamp(V(-112, -390, 233), 34, nil, V(-112, -398, 231.8))
+	works:conveyor("Conveyor", S.Conveyor, { { 60, deep + 100 }, { 130, deep + 100 }, { 192, W.PUMPS } })
+	task.wait()
+
+	-- (f) the feed: the hopper rims under the quay's front, the stock bridge, its davit over the loading platform,
+	-- the loading platform against the feed, the valve floor, the stair down the near wall
+	works:hopperRims("Hopper", S.Hopper, S.Quay.cf.Z - S.Quay.size.Z / 2, W.QUAY - 6, 3)
+	works:lamp(V(20, -229, 472.6), 34, nil, V(20, -229, 474))
+	works:stockBridge({ "StockBridge", "BridgeMid", "BridgeEnd" }, S, Works.STORE.xs[2] + Works.STORE.pier / 2 + 3, pit.x1)
+	for _, x in { -30, 90, 190 } do
+		works:lamp(V(x, -268, 312.4), 36, nil, V(x, -268, 315.2))
+	end
+	works:edgeDavit(H.SB1.at, -255, 314, -1)
+	works:hold("SB1", H.SB1.at, "eye")
+	works:platform("LoadPlatform", S.LoadPlatform, "slab", 40)
+	for _, z in { 272, 310 } do
+		works:block("PlatformTie", "steel", V(-10.4, -356, z - 1), V(-5, -353, z + 1))
+	end
+	works:edgeDavit(H.LP1.at, -350, 236, -1, -36)
+	works:hold("LP1", H.LP1.at, "eye")
+	works:lamp(V(-8.6, -340, 274), 34, nil, V(-5, -340, 274))
+	works:platform("ValveFloor", S.ValveFloor, "slab", 48)
+	works:block("FloorSeat", "concrete", V(-46, -455, pit.z0), V(4, -449, 9.4))
+	for z = 40, 200, 32 do -- the valves on the coolant mains under the floor, their spindles up through it
+		works:cylinder("ValveStem", "rust", V(-40, -446, z), V(-40, -441, z), 0.5, false)
+		works:cylinder("ValveWheel", "rust", V(-40, -441.2, z), V(-40, -440.8, z), 3.6, false)
+	end
+	for _, x in { -40.5, -31 } do
+		works:cylinder("CoolantMain", "steel", V(x, -455, pit.z0), V(x, -455, 236), 6)
+	end
+	for _, z in { 120, 30 } do
+		works:block("LampPost", "rust", V(-44.4, -446, z - 0.4), V(-43.6, -436, z + 0.4))
+		works:lamp(V(-44, -435.1, z), 32)
+	end
+	works:stair("PumpStair", S.PumpStair, pit.z0)
+	task.wait()
+
+	-- (g) the lifts: a bank of stock-lift shafts, a car stopped high, a landing, a car stopped low, and the ramp let
+	-- down from it to the pump house; the bus duct down past them (the shortcut)
+	local liftTop = -236
+	works:liftPosts({ 74, 126 }, { 16, 112, 186, 234 }, liftTop)
+	works:crosshead(liftTop - 1.4, 210, 75.5, 124.5)
+	works:crosshead(liftTop - 1.4, 65, 75.5, 124.5)
+	works:liftCar("LiftA", S.LiftA, 12, liftTop - 2.4)
+	works:crosshead(H.LF1.at.Y + 2.7, H.LF1.at.Z, 75.5, 124.5)
+	works:hold("LF1", H.LF1.at, "eye")
+	works:stand("LiftB", "grating", S.LiftB)
+	for _, z in { 112, 186 } do
+		works:block("LandingBeam", "steel", V(75.5, -383, z - 1), V(124.5, -380, z + 1))
+	end
+	for _, z in { 101, 199 } do
+		works:block("LandingEdge", "steel", V(82, -383, z - 1), V(120, -380, z + 1))
+	end
+	for _, x in { 83, 119 } do
+		works:block("LandingStringer", "steel", V(x - 1, -383, 100), V(x + 1, -380, 200))
+	end
+	works:crosshead(H.LF2.at.Y + 2.7, H.LF2.at.Z, 73, 127)
+	for _, x in { 74, 126 } do -- (braced back to the posts of the landing's shaft)
+		works:block("CrossheadArm", "steel", V(x - 1, H.LF2.at.Y + 1.7, H.LF2.at.Z - 1), V(x + 1, H.LF2.at.Y + 4.1, 110.6))
+	end
+	works:hold("LF2", H.LF2.at, "eye")
+	works:liftCar("LiftC", S.LiftC, 12, liftTop - 2.4)
+	for _, p in { V(77, -280, 234), V(77, -372, 186), V(77, -462, 112) } do
+		works:lamp(p, 34, nil, V(75.5, p.Y, p.Z))
+	end
+	do -- the ramp let down from the low car: grating on stringers, a bent on the pump house floor, bus bars under it
+		local s = S.Ramp
+		works:stand("Ramp", "grating", s)
+		local cf, size = s.cf, s.size
+		for _, side in { -1, 1 } do
+			works:part("RampStringer", "steel", cf * CFrame.new(side * (size.X / 2 + 0.4), -0.8, 0), V(0.8, 2.4, size.Z))
+		end
+		local mid = cf.Position + cf.LookVector * (size.Z * 0.25)
+		for _, side in { -1, 1 } do
+			local leg = mid + cf.RightVector * (side * (size.X / 2 + 0.4))
+			works:block("RampLeg", "steel", V(leg.X - 0.7, W.PUMPS, leg.Z - 0.7), V(leg.X + 0.7, leg.Y - 1.8, leg.Z + 0.7))
+		end
+		for k = 1, 3 do
+			works:part("BusBar", "worn", cf * CFrame.new((k - 2) * 2.4, -2.6, 0), V(0.5, 1.4, size.Z - 4), false)
+		end
+	end
+	do -- the bus duct: a long casing of bus bars, four wide, down from under the bridge to the lift landing
+		local s = S.BusDuct
+		works:stand("BusDuct", "steel", s)
+		local cf, size = s.cf, s.size
+		works:part("DuctBody", "steel", cf * CFrame.new(0, -2.4, 0), V(size.X, 2.8, size.Z), true)
+		for k = -size.Z / 2 + 8, size.Z / 2 - 4, 16 do
+			works:part("DuctJoint", "rust", cf * CFrame.new(0, -1.6, k), V(size.X + 0.6, 4.4, 0.8), false)
+		end
+	end
+	task.wait()
+
+	-- (h) the right wall: the valve gallery, the coolant main down the wall from the bridge to its header, the hoist
+	-- beam over the pump house
+	works:gallery("Valves", S.Valves, pit.x1)
+	for z = 412, 466, 9 do
+		works:cylinder("ValveWheel", "rust", V(pit.x1, -229, z), V(pit.x1 - 1.6, -229, z), 4, false)
+	end
+	works:cylinder("CoolantMain", "steel", V(pit.x1 - 4, -243, 400), V(pit.x1 - 4, -243, 474), 6.4)
+	works:lamp(V(218, -228, 440), 34, nil, V(pit.x1, -228, 440))
+	works:main("Main", S.Main, pit.x1, 1)
+	for _, z in { 250, 150 } do
+		local y = -255 - (314 - z) * (169 / 232)
+		works:lamp(V(218, y + 8, z), 34, nil, V(pit.x1, y + 8, z))
+	end
+	works:gallery("Header", S.Header, pit.x1)
+	works:cylinder("HeaderPipe", "steel", V(pit.x1 - 5, -430, 36), V(pit.x1 - 5, -430, 92), 8)
+	for _, z in { 44, 56 } do
+		works:cylinder("Branch", "rust", V(pit.x1 - 5, -430, z), V(pit.x1 - 5, W.PUMPS, z), 3.2)
+	end
+	works:hoistBeam(H.HD1.at, pit.x1)
+	works:hold("HD1", H.HD1.at, "eye")
+	works:lamp(V(218, -418, 64), 34, nil, V(pit.x1, -418, 64))
+	-- the raft's eye over the basement, for the way across to the feed
+	works:hanger(raftUnder, H.RF1.at + V(0, 1.7, 0))
+	works:hold("RF1", H.RF1.at, "eye")
+	task.wait()
+
+	-- the pump house, where the four ways meet: its pumps, the pad, the log sheet on the pump desk
+	works:pumpHouse("Pumps", S.Pumps, pit.z0, { -190, -116, -30, 50, 150 })
+	works:block("PumpDesk", "steel", V(-94, W.PUMPS, 6), V(-86, W.PUMPS + 3, 10))
+	log("PumpLog", "paint", CFrame.new(-90, W.PUMPS + 3.1, 8) * CFrame.Angles(0, math.rad(-8), 0), V(1.6, 0.06, 2), "Log sheet", W.LOGS[3])
+	pad(works, "PumpPad", PUMPS)
+	for _, x in { -170, -20, 100, 190 } do
+		works:lamp(V(x, W.PUMPS + 30, 6.6), 40, nil, V(x, W.PUMPS + 30, 0))
+	end
 	task.wait()
 
 	-- More lamps still on along the ways: on the wall by the racks, on posts at the floors' edges, under the crane
@@ -661,7 +854,7 @@ return function()
 	end
 	works.keep = keep
 	-- the mass's faces: rooms cut into them, the light still on in a few
-	works:cells(V(Works.STORE.xs[2] + 6.5, 0, 230), Vector3.xAxis, 460, -226, -640, -420)
+	works:cells(V(Works.STORE.xs[2] + 6.5, 0, 230), Vector3.xAxis, 460, -226, -262, -420) -- (in the raft's face only)
 	task.wait()
 	-- the rooms the cut went through, and the services, on all four walls
 	local walls = {
@@ -675,15 +868,13 @@ return function()
 		works:services(wall[1], wall[2], wall[3], wall[4], -900)
 		task.wait()
 	end
-	-- lower in the well: two dead cranes on their own rails, two transfer bridges from the store to the offices' wall
-	works:lowCrane(150, -300, -54, pit.x1, 60, 40)
-	works:lowCrane(330, -430, -54, pit.x1, 120, 70)
-	works:transfer(264, -262, -54, pit.x1)
-	works:transfer(408, -370, -54, pit.x1)
-	task.wait()
-	-- the fine grain of the cut faces, each wall its own: the left wall's run along is kept bare
+	-- the fine grain of the cut faces, each wall its own: the walls run along are kept bare
 	for i, wall in walls do
-		works:skin(wall[1], wall[2], wall[3], wall[4], -570, if i == 1 then { { 150, 230 } } else {}, -80)
+		if i == 2 then
+			works:skin(wall[1], wall[2], wall[3], wall[4], -570, { RUN_RIGHT }, -280)
+		else
+			works:skin(wall[1], wall[2], wall[3], wall[4], -570, if i == 1 then { { 150, 230 } } else {}, -80)
+		end
 		task.wait()
 	end
 	-- lines across the void, and cable loops slung under what spans it (found by rays: the works must be placed)

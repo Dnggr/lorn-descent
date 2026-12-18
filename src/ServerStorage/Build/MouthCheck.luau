@@ -96,6 +96,38 @@ return function()
 		end
 	end
 
+	-- Stage 2: from the eye of someone at each take-off, the place the way comes down on can be seen (rays to points
+	-- round where it comes down; the stand itself, or the hold it is reached by, must be hit by some of them)
+	local looked, blind = 0, 0
+	for _, edge in W.edges do
+		local from, to = W.stands[edge.from], W.stands[edge.to]
+		if not (to.stage == 2 and edge.kind ~= "run" and edge.kind ~= "slide") then
+			continue
+		end
+		local goal = edge.aim or (edge.hold and W.holds[edge.hold].at) or to.cf.Position
+		local lip = if edge.start then edge.start else Reach.lip(from, goal)
+		local eye = origin + lip + Vector3.new(0, 5.5, 0)
+		local half = to.size / 2
+		local centre = to.cf:PointToObjectSpace(goal)
+		local count = 0
+		for _, fx in { -0.6, 0, 0.6 } do
+			for _, fz in { -0.6, 0, 0.6 } do
+				local x = math.clamp(centre.X + fx * math.min(half.X, 20), -half.X * 0.9, half.X * 0.9)
+				local z = math.clamp(centre.Z + fz * math.min(half.Z, 20), -half.Z * 0.9, half.Z * 0.9)
+				local point = origin + (to.cf * Vector3.new(x, half.Y, z)) + Vector3.new(0, 1, 0)
+				local hit = workspace:Raycast(eye, point - eye, params)
+				if not hit or hit.Instance == stands[edge.to] then
+					count += 1
+				end
+			end
+		end
+		looked += 1
+		if count == 0 then
+			blind += 1
+			table.insert(problems, `{edge.way} {edge.from} to {edge.to}: cannot be seen from where it is left`)
+		end
+	end
+
 	-- What can be seen from the edge: rays to points on each first piece's top
 	local eye = origin + W.EDGE_EYE
 	local seen = {}
@@ -117,7 +149,7 @@ return function()
 			table.insert(problems, `way {way}: its first piece ({name}) cannot be seen from the edge`)
 		end
 	end
-	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d",
-		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0)
+	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; stage 2 landings seen from their take-offs: %d of %d",
+		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0, looked - blind, looked)
 	return problems, summary
 end

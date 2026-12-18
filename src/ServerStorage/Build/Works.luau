@@ -33,7 +33,7 @@ local LOOKS = {
 }
 Works.LOOKS = LOOKS
 Works.LAMP = rgb(255, 176, 96) -- sodium work lamps
-Works.FLOOR = -1400 -- the pit's floor, far down in the haze, where the columns stand
+Works.FLOOR = -2100 -- the pit's floor, far down in the haze, where the columns stand (under the third stage, still haze)
 -- The store the freight floors are storeys of: two lines of piers along the pit (xs), a bay apart from z0 to z1,
 -- storeys from top down, on a mass that goes on down into the haze from under the last storey.
 Works.STORE = { xs = { -174, -56 }, z0 = 24, bay = 48, z1 = 456, top = 44, storey = 54, levels = 5, pier = 7 }
@@ -279,8 +279,8 @@ function Works:pitWall(face: Vector3, normal: Vector3, width: number, top: numbe
 			Vector3.new(width, y0 - y1, thick))
 		part:SetAttribute("Root", true)
 	end
-	-- storey bands every 36, a rib every 60: the megastructure in section
-	for y = top - 14, bottom + 60, -36 do
+	-- storey bands every 36, a rib every 60: the megastructure in section (none past where the haze has the wall)
+	for y = top - 14, math.max(bottom + 60, -1500), -36 do
 		self:part("StoreyBand", "concrete", CFrame.lookAlong(Vector3.new(face.X, y, face.Z) + normal * 0.6, -normal), Vector3.new(width, 2.4, 1.2), false)
 	end
 	local function bare(at: Vector3, margin: number): boolean
@@ -409,8 +409,10 @@ function Works:gallery(name: string, stand, wallX: number?, wallZ: number?)
 	local half = stand.size / 2
 	local c = stand.cf.Position
 	if wallX then
+		-- (out from the wall to the gallery's far edge, whichever wall it is on)
+		local far = if math.abs(wallX - (c.X - half.X)) > math.abs(wallX - (c.X + half.X)) then c.X - half.X else c.X + half.X
 		for z = c.Z - half.Z + 2, c.Z + half.Z - 1, 10 do
-			self:block("GalleryBeam", "rust", Vector3.new(wallX, top - 3, z - 0.5), Vector3.new(c.X + half.X, top - 1, z + 0.5))
+			self:block("GalleryBeam", "rust", Vector3.new(wallX, top - 3, z - 0.5), Vector3.new(far, top - 1, z + 0.5))
 		end
 	end
 	if wallZ then
@@ -1020,7 +1022,7 @@ function Works:store()
 		task.wait()
 	end
 	-- the mass under it: its faces banded at the storey lines it goes on down through
-	for y = line(S.levels) - S.storey, -900, -S.storey do
+	for y = line(S.levels) - S.storey, line(S.levels) - S.storey, -S.storey do
 		self:block("StoreyBand", "concrete", V(outE + 3, y - 1.2, 0), V(outE + 4.2, y + 1.2, zEnd + 3), false)
 		self:block("StoreyBand", "concrete", V(outW - 4.2, y - 1.2, 0), V(outW - 3, y + 1.2, zEnd + 3), false)
 		self:block("StoreyBand", "concrete", V(outW - 3, y - 1.2, zEnd + 3), V(outE + 3, y + 1.2, zEnd + 4.2), false)
@@ -1443,7 +1445,7 @@ function Works:feed(): number
 	local V = Vector3.new
 	local F = Works.FEED
 	local g = self.grain
-	local deep = Works.FLOOR
+	local deep = math.max(Works.FLOOR, F.top - 2040) -- (no part longer than the engine allows; down there it is haze)
 	local x0, x1, z0, z1, top = F.x0, F.x1, F.z0, F.z1, F.top
 	local xm, zc = (x0 + x1) / 2, (z0 + z1) / 2
 	local deck = top - 6
@@ -1469,17 +1471,21 @@ function Works:feed(): number
 
 	-- the tower: six columns from the floor of the pit to the deck, girts round it and across its middle, braced
 	-- on every face in the light, plainer down in the haze
+	-- (the columns are the tower: built whole, whatever stands beside them)
+	local dressing = self.dressing
+	self.dressing = false
 	for _, x in { x0, xm, x1 } do
 		for _, z in { z0, z1 } do
-			self:block("FeedColumn", "steel", V(x - 3, deep, z - 3), V(x + 3, deck, z + 3))
+			self:block("FeedColumn", "steel", V(x - 3, deep, z - 3), V(x + 3, deck, z + 3)):SetAttribute("Root", true) -- (on the pit's floor)
 			self:block("ColumnFlange", "rust", V(x - 3.6, deep, z - 1), V(x + 3.6, deck, z + 1), false)
 		end
 	end
+	self.dressing = dressing
 	local levels = {}
 	local y = deck - 4
 	while y > deep + 30 do
 		table.insert(levels, y)
-		y -= if y > -700 then 30 else 60
+		y -= if y > -700 then 30 elseif y > -1300 then 60 else 180
 	end
 	for i, ly in levels do
 		self:block("FeedGirt", "rust", V(x0, ly - 1.5, z0 - 1.2), V(x1, ly + 1.5, z0 + 1.2))
@@ -1713,9 +1719,6 @@ function Works:feed(): number
 			tube("TieMain", "rust", V(from.X, ty + 4.6, zc + 1), V(to.X, ty + 4.6, zc + 1), 2.6)
 			put("TieMainSaddle", "rust", CFrame.new((from.X + to.X) / 2, ty + 3.2, zc + 1), V(2, 0.8, 3))
 		end
-	end
-	for _, x in { x0 + 8, x1 - 8 } do
-		self:block("TransferClamp", "rust", V(x - 1.2, -266, 267.6), V(x + 1.2, -261.6, z0 - 1.2), false)
 	end
 	-- lamps on the faces, high and low, to find it by
 	for _, p in { { V(x0 - 2.4, level(-110) - 2.8, zc + 9), V(x0 - 1, level(-110) - 1, zc + 9) },
@@ -2268,6 +2271,360 @@ function Works:drapes(count: number): number
 		task.wait()
 	end
 	return made
+end
+
+------------------------------------------------------------------------------------------------------------------
+-- Stage 2: under the loading level. What a dispatch works has below its quay, and the first of the Works.
+
+-- The store's raft: under its last storey the store stands not on a mass to the pit's floor but on a raft, carried
+-- on caissons that go down into the haze; under it, its basement, open to the pit. Downstand ribs on the pier lines.
+function Works:raft(x0: number, x1: number, z0: number, z1: number, bottom: number, top: number, caissons: { Vector3 }, side: number)
+	local V = Vector3.new
+	local raft = self:block("StoreRaft", "wall", V(x0, bottom, z0), V(x1, top, z1))
+	raft:SetAttribute("Root", true)
+	local S = Works.STORE
+	for z = S.z0, S.z1, S.bay do
+		self:block("RaftRib", "concrete", V(x0, bottom - 4, z - 1.6), V(x1, bottom, z + 1.6))
+	end
+	self:block("RaftEdge", "concrete", V(x0 - 1.2, bottom - 1, z0), V(x0, top - 6, z1), false)
+	self:block("RaftEdge", "concrete", V(x1, bottom - 1, z0), V(x1 + 1.2, top - 6, z1), false)
+	local h = side / 2
+	for _, c in caissons do
+		local shaft = self:block("Caisson", "wall", V(c.X - h, Works.FLOOR, c.Z - h), V(c.X + h, bottom - 4, c.Z + h))
+		shaft:SetAttribute("Root", true)
+		-- the head it bears on, splayed out under the rib
+		self:block("CaissonHead", "concrete", V(c.X - h - 2, bottom - 10, c.Z - h - 2), V(c.X + h + 2, bottom - 4, c.Z + h + 2))
+		for y = bottom - 40, -700, -54 do
+			self:block("CaissonBand", "concrete", V(c.X - h - 0.6, y - 1, c.Z - h - 0.6), V(c.X + h + 0.6, y + 1, c.Z + h + 0.6), false)
+		end
+	end
+end
+
+-- Hanger rods from a soffit at y down to a point (a deck's edge, a chute's side): a rod and its two plates.
+function Works:hanger(top: number, at: Vector3)
+	local V = Vector3.new
+	self:bar("Hanger", "rust", V(at.X, top, at.Z), at, 0.5, 0.5)
+	self:block("HangerPlate", "rust", V(at.X - 0.9, top - 0.5, at.Z - 0.9), V(at.X + 0.9, top, at.Z + 0.9), false)
+end
+
+-- A pipe bridge hung under the raft (and into the wall at wallX): a grating deck, cross beams, hangers up to the
+-- raft's underside, and the pipes it was there for, under the deck along its length.
+function Works:pipeBridge(name: string, stand, soffit: number, wallX: number, hangFrom: number)
+	local V = Vector3.new
+	local floor = self:stand(name, "grating", stand)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z0, z1 = c.X - half.X, c.X + half.X, c.Z - half.Z, c.Z + half.Z
+	for _, z in { z0 + 1, z1 - 1 } do
+		self:block("BridgeStringer", "steel", V(wallX, under - 3, z - 1), V(x1, under, z + 1))
+	end
+	for x = x0 + 8, x1, 16 do
+		self:block("CrossBeam", "rust", V(x - 0.6, under - 2.4, z0), V(x + 0.6, under, z1))
+		if x > hangFrom then
+			for _, z in { z0 + 1, z1 - 1 } do
+				self:hanger(soffit, V(x, under - 3, z))
+			end
+		end
+	end
+	-- the pipes, under the deck from the wall into the basement, turned down at the end
+	for k, d in { 5, 3.4, 4.2 } do
+		local z = z0 + 14 + k * 16
+		local y = under - 3 - d / 2 - 0.4
+		self:cylinder("Pipe", "rust", V(wallX, y, z), V(x1 + 6, y, z), d)
+		self:cylinder("Pipe", "rust", V(x1 + 6 - d / 2, y + d / 2, z), V(x1 + 6 - d / 2, y - 60 - k * 20, z), d)
+		for x = x0 + 10, x1, 24 do
+			self:block("PipeSaddle", "rust", V(x - 0.4, y + d / 2 - 0.4, z - d / 2 - 0.3), V(x + 0.4, under - 3, z + d / 2 + 0.3), false)
+		end
+	end
+	return floor
+end
+
+-- A chute out of the store, leaning down from its head under the raft into a bin: a steel trough (the stand, its
+-- floor), low sides, hangers up to the raft along its length.
+function Works:chute(name: string, stand, soffit: number)
+	local V = Vector3.new
+	local floor = self:stand(name, "steel", stand)
+	local cf, size = stand.cf, stand.size
+	local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
+	local half = size.Z / 2
+	for _, s in { -1, 1 } do
+		local off = right * (s * (size.X / 2 + 0.4)) + up * 1.2
+		self:part("ChuteSide", "rust", cf * CFrame.new(s * (size.X / 2 + 0.4), 1.2, 0), V(0.8, 4.4, size.Z))
+		for k = -half + 6, half - 4, 22 do
+			local at = cf.Position + look * k + off + up * 2.2
+			self:hanger(soffit, at)
+		end
+	end
+	-- the ribs under the trough
+	for k = -half + 4, half - 2, 8 do
+		self:part("ChuteRib", "rust", cf * CFrame.new(0, -size.Y / 2 - 0.5, k), V(size.X + 1.6, 1, 0.8), false)
+	end
+	-- the chute's head: the drop out of the store's floor above, cut open where it is run
+	local headAt = cf.Position - look * half
+	self:block("ChuteHead", "steel", V(headAt.X - size.X / 2 - 1, headAt.Y + 12, headAt.Z - 6), V(headAt.X + size.X / 2 + 1, soffit, headAt.Z + 2))
+	return floor
+end
+
+-- A row of bins: their grating deck (the stand) over the hoppers' mouths, the hoppers in stepped courses under it,
+-- an outlet under each, the frame on columns down into the haze, and a tie across to a caisson.
+function Works:bins(name: string, stand, count: number, tieTo: Vector3?)
+	local V = Vector3.new
+	local floor = self:stand(name, "grating", stand)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z0, z1 = c.X - half.X, c.X + half.X, c.Z - half.Z, c.Z + half.Z
+	local w = (x1 - x0) / count
+	for i = 0, count - 1 do
+		local bx = x0 + w * (i + 0.5)
+		for k, shrink in { 0.1, 0.3, 0.5 } do
+			local hw, hd = w / 2 * (1 - shrink), half.Z * (1 - shrink)
+			local y = under - (k - 1) * 7
+			self:block("Hopper", "steel", V(bx - hw, y - 7, c.Z - hd), V(bx + hw, y, c.Z + hd))
+		end
+		self:block("Outlet", "rust", V(bx - 2, under - 27, c.Z - 2), V(bx + 2, under - 21, c.Z + 2))
+		self:block("HopperRim", "rust", V(bx - w / 2 + 0.4, under - 1.4, z0), V(bx + w / 2 - 0.4, under, z1), false)
+	end
+	for _, x in { x0, x1 } do
+		for _, z in { z0, z1 } do
+			self:block("BinColumn", "steel", V(x - 1.5, Works.FLOOR, z - 1.5), V(x + 1.5, under, z + 1.5))
+		end
+		self:block("BinGirder", "steel", V(x - 1.2, under - 4, z0), V(x + 1.2, under, z1))
+	end
+	if tieTo then
+		self:ibeam(V(x0, under - 2, tieTo.Z), V(tieTo.X, under - 2, tieTo.Z), 4, 2.4, "steel")
+	end
+	return floor
+end
+
+-- An inclined belt conveyor: the belt (the stand), its stringers, the troughing idlers under it, the return belt,
+-- and bents down from it at the given distances along (each to footY, or into the haze).
+function Works:conveyor(name: string, stand, bents: { { number } })
+	local V = Vector3.new
+	local belt = self:stand(name, "soot", stand)
+	local cf, size = stand.cf, stand.size
+	local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
+	local half = size.Z / 2
+	for _, s in { -1, 1 } do
+		self:part("Stringer", "steel", cf * CFrame.new(s * (size.X / 2 + 0.5), -0.6, 0), V(1, 2.6, size.Z))
+	end
+	self:part("ReturnBelt", "soot", cf * CFrame.new(0, -3.2, 0), V(size.X - 1, 0.3, size.Z - 2), false)
+	for k = -half + 3, half - 2, 10 do
+		local idler = self:part("Idler", "steel", cf * CFrame.new(0, -size.Y / 2 - 0.5, k) * CFrame.Angles(0, 0, 0), V(size.X + 0.6, 0.9, 0.9), false)
+		idler.CastShadow = false
+	end
+	for i, b in bents do
+		local at = cf.Position + look * (b[1] - half) - up * (size.Y / 2 + 1)
+		for _, s in { -1, 1 } do
+			local leg = at + right * (s * (size.X / 2 + 0.5))
+			self:block("BentLeg", "steel", V(leg.X - 0.8, b[2], leg.Z - 0.8), V(leg.X + 0.8, leg.Y + 1, leg.Z + 0.8))
+			if i == 1 and s == 1 then -- a lamp on the first bent, lighting the belt
+				self:lamp(leg + right * 2.2 - Vector3.yAxis * 8, 32, nil, leg + right * 0.8 - Vector3.yAxis * 8)
+			end
+		end
+		self:block("BentHead", "steel", V(at.X - size.X / 2 - 1.3, at.Y - 1, at.Z - 0.9), V(at.X + size.X / 2 + 1.3, at.Y + 0.6, at.Z + 0.9))
+	end
+	-- the head and tail drums
+	for _, k in { -half, half } do
+		local drum = self:part("Drum", "rust", cf * CFrame.new(0, -1.6, k) * CFrame.Angles(0, 0, math.rad(90)), V(size.X + 1, 3.4, 3.4))
+		drum.Shape = Enum.PartType.Cylinder
+	end
+	return belt
+end
+
+-- Hopper rims under the quay's front: the grating over the hoppers (the stand), the hoppers under it, and the
+-- brackets back to the quay's front face at wallZ and its underside at quayUnder.
+function Works:hopperRims(name: string, stand, wallZ: number, quayUnder: number, count: number)
+	local V = Vector3.new
+	local floor = self:bins(name, stand, count, nil)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z1 = c.X - half.X, c.X + half.X, c.Z + half.Z
+	self:block("QuayHeader", "steel", V(x0 - 2, under - 4, z1), V(x1 + 2, quayUnder, wallZ))
+	for x = x0 + 4, x1 - 2, 18 do
+		self:bar("Strut", "rust", V(x, under - 4, c.Z - half.Z + 6), V(x, quayUnder - 1, wallZ - 0.6), 0.8, 0.8)
+	end
+	return floor
+end
+
+-- The stock bridge: a deck bridge from the store's raft to the right wall, its lengths of deck (the stands) on
+-- cross girders between two deep plate girders, seats at each end.
+function Works:stockBridge(names: { string }, stands, x0: number, x1: number)
+	local V = Vector3.new
+	local first = stands[names[1]]
+	local c, half = first.cf.Position, first.size / 2
+	local top = c.Y + half.Y
+	local under = top - first.size.Y
+	local z0, z1 = c.Z - half.Z, c.Z + half.Z
+	for _, name in names do
+		self:stand(name, "grating", stands[name])
+	end
+	for _, z in { z0 + 2, z1 - 2 } do
+		self:block("PlateGirder", "steel", V(x0, under - 14, z - 0.8), V(x1, under, z + 0.8))
+		self:block("GirderFlange", "steel", V(x0, under - 15, z - 2), V(x1, under - 14, z + 2))
+		self:block("GirderFlange", "rust", V(x0, under - 0.8, z - 2), V(x1, under, z + 2), false)
+		for x = x0 + 10, x1 - 4, 12 do
+			self:block("Stiffener", "steel", V(x - 0.3, under - 14, z - 1.8), V(x + 0.3, under, z + 1.8), false).CastShadow = false
+		end
+	end
+	for x = x0 + 4, x1 - 2, 20 do
+		self:block("CrossGirder", "rust", V(x - 0.7, under - 6, z0 + 2), V(x + 0.7, under, z1 - 2))
+	end
+	self:block("BridgeSeat", "concrete", V(x1 - 8, under - 19, z0 - 2), V(x1, under - 15, z1 + 2))
+	self:block("BridgeSeat", "concrete", V(x0 - 0.2, under - 19, z0 - 2), V(x0 + 6, under - 15, z1 + 2))
+end
+
+-- A post on the edge of a deck with an arm out over it, its eye the hold (at: the hold; deckTop and edgeZ where the
+-- post stands: dir, the way the arm reaches, -1 or 1 along z).
+function Works:edgeDavit(at: Vector3, deckTop: number, edgeZ: number, dir: number, postX: number?)
+	local V = Vector3.new
+	local z = edgeZ - dir * 0.8
+	local x = postX or at.X -- (the post stood aside from where the way goes off, the arm out across to the eye)
+	self:block("DavitPost", "rust", V(x - 0.6, deckTop, z - 0.6), V(x + 0.6, at.Y + 3, z + 0.6))
+	self:bar("DavitArm", "rust", V(x, at.Y + 2, z), V(at.X, at.Y + 2, at.Z), 1, 1.4)
+	self:block("DavitFoot", "rust", V(x - 1.4, deckTop, z - 1.4), V(x + 1.4, deckTop + 0.6, z + 1.4), false)
+end
+
+-- A floor between columns that go down into the haze (a platform, a valve floor): the slab (the stand), an edge
+-- beam all round, columns every step at its corners and along its long sides.
+function Works:platform(name: string, stand, look: string, step: number)
+	local V = Vector3.new
+	local floor = self:stand(name, look, stand)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z0, z1 = c.X - half.X, c.X + half.X, c.Z - half.Z, c.Z + half.Z
+	self:block("EdgeBeam", "steel", V(x0, under - 3, z0), V(x0 + 1.4, under, z1))
+	self:block("EdgeBeam", "steel", V(x1 - 1.4, under - 3, z0), V(x1, under, z1))
+	self:block("EdgeBeam", "steel", V(x0, under - 3, z0), V(x1, under, z0 + 1.4))
+	self:block("EdgeBeam", "steel", V(x0, under - 3, z1 - 1.4), V(x1, under, z1))
+	local along = if half.X > half.Z then "x" else "z"
+	local a, b = if along == "x" then x0 else z0, if along == "x" then x1 else z1
+	local n = math.max(1, math.floor((b - a) / step + 0.5))
+	for i = 0, n do
+		local s = a + (b - a) * i / n
+		for _, o in (if along == "x" then { z0 + 1, z1 - 1 } else { x0 + 1, x1 - 1 }) do
+			local x, z = if along == "x" then s else o, if along == "x" then o else s
+			x = math.clamp(x, x0 + 1.4, x1 - 1.4)
+			z = math.clamp(z, z0 + 1.4, z1 - 1.4)
+			self:block("Column", "steel", V(x - 1.4, Works.FLOOR, z - 1.4), V(x + 1.4, under - 3, z + 1.4))
+		end
+	end
+	return floor
+end
+
+-- A bank of stock lifts: corner posts from the haze up to their head, a crosshead across a shaft here and there (the
+-- holds hang from them), and in it the cars stopped where they stopped and a landing between the posts.
+function Works:liftPosts(xs: { number }, zs: { number }, top: number)
+	local V = Vector3.new
+	for _, x in xs do
+		for _, z in zs do
+			self:block("LiftPost", "steel", V(x - 1.5, Works.FLOOR, z - 1.5), V(x + 1.5, top, z + 1.5))
+			self:block("GuideShoe", "rust", V(x - 2, Works.FLOOR, z - 0.4), V(x + 2, top - 2, z + 0.4), false)
+		end
+		self:block("LiftHead", "steel", V(x - 1.5, top, zs[1] - 1.5), V(x + 1.5, top + 3, zs[#zs] + 1.5))
+	end
+	for _, z in zs do
+		self:block("LiftHead", "steel", V(xs[1] - 1.5, top, z - 1.5), V(xs[#xs] + 1.5, top + 2, z + 1.5))
+	end
+end
+
+function Works:crosshead(y: number, z: number, x0: number, x1: number)
+	local V = Vector3.new
+	self:block("Crosshead", "steel", V(x0, y - 1, z - 1), V(x1, y + 1.4, z + 1))
+end
+
+-- A car stopped in its shaft: the roof (the stand), the car's sides under it, its sling up to the ropes.
+function Works:liftCar(name: string, stand, deep: number, head: number)
+	local V = Vector3.new
+	local roof = self:stand(name, "steel", stand)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z0, z1 = c.X - half.X, c.X + half.X, c.Z - half.Z, c.Z + half.Z
+	self:block("CarFloor", "steel", V(x0, under - deep - 1, z0), V(x1, under - deep, z1))
+	for _, x in { x0 + 0.3, x1 - 0.3 } do
+		self:block("CarSide", "rust", V(x - 0.3, under - deep, z0), V(x + 0.3, under, z1))
+	end
+	for _, z in { z0 + 0.3, z1 - 0.3 } do
+		self:block("CarSide", "rust", V(x0, under - deep, z - 0.3), V(x1, under - deep * 0.4, z + 0.3))
+		self:block("CarGate", "soot", V(x0 + 1, under - deep * 0.4, z - 0.2), V(x1 - 1, under - 1, z + 0.2), false)
+	end
+	-- the ropes up to the head, from a sling beam over the roof's middle
+	self:block("SlingBeam", "rust", V(x0, top, c.Z - 0.6), V(x1, top + 1, c.Z + 0.6), false)
+	for _, x in { c.X - 3, c.X + 3 } do
+		self:bar("LiftRope", "soot", V(x, top + 1, c.Z), V(x, head, c.Z), 0.35, 0.35, false)
+	end
+	return roof
+end
+
+-- The coolant main down the wall: two great pipes side by side on the slope, a catwalk riding on them (the stand),
+-- flanges at every joint, clamps back to the wall, a rail on the open side.
+function Works:main(name: string, stand, wallX: number, side: number)
+	local V = Vector3.new
+	local walk = self:stand(name, "grating", stand)
+	local cf, size = stand.cf, stand.size
+	local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
+	local half = size.Z / 2
+	local d = 6.4
+	for _, s in { -1, 1 } do
+		local off = right * (s * 3.3) - up * (size.Y / 2 + d / 2)
+		local a, b = cf.Position - look * (half + 6) + off, cf.Position + look * (half + 4) + off
+		self:cylinder("CoolantMain", "steel", a, b, d)
+		for k = -half + 4, half, 24 do
+			local at = cf.Position + look * k + off
+			self:part("Flange", "rust", CFrame.lookAlong(at, look) * CFrame.Angles(0, math.rad(90), 0) , V(1.2, d + 1.4, d + 1.4), false).Shape = Enum.PartType.Cylinder
+		end
+	end
+	for k = -half + 10, half - 4, 30 do
+		local at = cf.Position + look * k - up * (size.Y / 2 + d / 2)
+		local edge = at.X + side * 6.6
+		self:block("MainClamp", "rust", V(math.min(edge, wallX), at.Y - 1.2, at.Z - 1.2), V(math.max(edge, wallX), at.Y + 1.2, at.Z + 1.2))
+		self:part("ClampBand", "rust", CFrame.lookAlong(at, look), V(14, d + 1, 0.8), false)
+	end
+	local rail = cf.Position + right * (-side * (size.X / 2 - 0.4)) + up * (size.Y / 2)
+	self:railing(rail - look * (half - 1), rail + look * (half - 1))
+	return walk
+end
+
+-- The pump house: built into the near wall at wallZ, its floor (the stand) on corbels into the wall and columns at
+-- its open front, the pumps along the back on their plinths, each piped into the wall, the mains along the wall over
+-- them, and the lintel of the house's front cut along the wall face.
+function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number })
+	local V = Vector3.new
+	local floor = self:stand(name, "slab", stand)
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local under = top - stand.size.Y
+	local x0, x1, z1 = c.X - half.X, c.X + half.X, c.Z + half.Z
+	for x = x0 + 12, x1 - 6, 48 do
+		self:block("Corbel", "concrete", V(x - 3, under - 10, wallZ), V(x + 3, under, wallZ + 24))
+		self:block("FrontColumn", "concrete", V(x - 2.5, Works.FLOOR, z1 - 6), V(x + 2.5, under, z1 - 1))
+	end
+	self:block("FloorEdge", "concrete", V(x0, under - 4, z1 - 3), V(x1, under, z1))
+	self:block("Kerb", "concrete", V(x0, top, z1 - 0.8), V(x1, top + 0.4, z1), false)
+	for _, x in pumps do
+		self:block("PumpPlinth", "concrete", V(x - 6, top, wallZ + 3), V(x + 6, top + 1.4, wallZ + 17))
+		local body = self:cylinder("PumpCasing", "steel", V(x, top + 1.4, wallZ + 10), V(x, top + 11, wallZ + 10), 10)
+		body.CastShadow = true
+		self:cylinder("PumpMotor", "rust", V(x, top + 11, wallZ + 10), V(x, top + 17, wallZ + 10), 6.4)
+		self:block("MotorCap", "soot", V(x - 2, top + 17, wallZ + 8), V(x + 2, top + 18, wallZ + 12), false)
+		self:cylinder("Discharge", "rust", V(x, top + 6, wallZ + 5), V(x, top + 6, wallZ), 3.6)
+		self:cylinder("Suction", "rust", V(x + 5, top + 4, wallZ + 10), V(x + 9, top + 4, wallZ + 10), 3)
+		self:cylinder("ValveWheel", "rust", V(x - 5.6, top + 8, wallZ + 14), V(x - 5.6, top + 8, wallZ + 14.6), 3.4, false)
+	end
+	-- the mains along the wall over the pumps, and the lintel
+	for _, p in { { top + 26, 5, 3.4 }, { top + 33, 3.6, 2.4 } } do
+		self:cylinder("WallMain", "steel", V(x0, p[1], wallZ + p[3]), V(x1, p[1], wallZ + p[3]), p[2] * 2 - 2)
+	end
+	for x = x0 + 20, x1, 40 do
+		self:block("MainBracket", "rust", V(x - 0.6, top + 22, wallZ), V(x + 0.6, top + 24, wallZ + 6))
+	end
+	self:block("Lintel", "concrete", V(x0, top + 40, wallZ), V(x1, top + 44, wallZ + 4))
+	self:block("HouseBack", "dark", V(x0 + 4, top + 1, wallZ), V(x1 - 4, top + 40, wallZ + 0.1), false)
+	return floor
 end
 
 return Works

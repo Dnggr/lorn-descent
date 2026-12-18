@@ -88,7 +88,7 @@ end
 -- inside it. deep is what it fades to by the quay. The ambient is high because the works' materials are dark:
 -- with less (96 was tried), everything in shade is black.
 Chapters.proof = {
-	min = Vector3.new(7600, -1500, -200),
+	min = Vector3.new(7600, -2300, -200),
 	max = Vector3.new(8400, 400, 800),
 	mood = {
 		-- Black and white, as the owner's reference pictures are: a high sun straight down the pit, hard contrast,
