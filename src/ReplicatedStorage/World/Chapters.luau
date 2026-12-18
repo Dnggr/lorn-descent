@@ -94,14 +94,14 @@ Chapters.proof = {
 		-- Black and white, as the owner's reference pictures are: a high sun straight down the pit, hard contrast,
 		-- no colour, and pale air, so that what is far goes light and what is near stands dark against it.
 		ClockTime = 12.6, Brightness = 4, Ambient = rgb(190, 190, 190), OutdoorAmbient = rgb(200, 200, 200), Exposure = 0.6,
-		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.1, Haze = 1, Glare = 0,
+		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.082, Haze = 1, Glare = 0,
 		Tint = rgb(255, 255, 255), Saturation = -0.95, Contrast = 0.22,
 	},
 	deep = {
-		Brightness = 4, Ambient = rgb(255, 255, 255), OutdoorAmbient = rgb(255, 255, 255), Exposure = 1.7,
+		Brightness = 4, Ambient = rgb(255, 255, 255), OutdoorAmbient = rgb(255, 255, 255), Exposure = 1.45,
 		AirColor = rgb(200, 200, 196), AirDecay = rgb(186, 186, 182),
 	},
-	dusk = 60, -- studs under the apron by which the eye has got used to the dark under the pit's roof
+	dusk = 14, -- studs under the apron by which the eye has got used to the dark under the pit's roof
 }
 
 function Chapters.inProof(position: Vector3?): boolean
@@ -117,7 +117,7 @@ end
 function Chapters.moodFor(y: number, position: Vector3?)
 	if position and Chapters.inProof(position) then
 		local mood = table.clone(Chapters.proof.mood)
-		local deep = math.clamp((Chapters.proof.max.Y - 400 - position.Y - 10) / Chapters.proof.dusk, 0, 1)
+		local deep = math.clamp((Chapters.proof.max.Y - 400 - position.Y - 2) / Chapters.proof.dusk, 0, 1)
 		for key, target in Chapters.proof.deep do
 			local value = mood[key]
 			mood[key] = if typeof(value) == "Color3" then value:Lerp(target, deep) else value + (target - value) * deep
@@ -160,9 +160,9 @@ function Chapters.apply(y: number, position: Vector3?)
 	grade.Saturation = mood.Saturation
 	grade.Contrast = mood.Contrast + 0.07 * buried
 	local bloom = ensure("BloomEffect") :: BloomEffect
-	bloom.Intensity = if proof then 0.5 else 0.9
+	bloom.Intensity = if proof then 0.35 else 0.9
 	bloom.Size = 30
-	bloom.Threshold = if proof then 1.15 else 1
+	bloom.Threshold = if proof then 1.4 else 1
 	-- What is far away goes soft, as through a lens; nothing near does
 	local lens = ensure("DepthOfFieldEffect") :: DepthOfFieldEffect
 	lens.Enabled = Chapters.lens

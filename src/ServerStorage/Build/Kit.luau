@@ -18,6 +18,8 @@ local SURFACES = {
 	Dark = { base = Enum.Material.SmoothPlastic, color = Color3.fromRGB(24, 21, 26) },
 	Cloth = { base = Enum.Material.Fabric, color = Color3.fromRGB(62, 56, 60) },
 	Deck = { base = Enum.Material.Concrete, variant = "DeckPlate", map = 113838764983615, tile = 14, color = Color3.fromRGB(215, 217, 220) },
+	-- the same tread at a walkway's scale (the Mouth's racks and galleries): at 14 it reads as tyre tracks
+	DeckFine = { base = Enum.Material.Concrete, variant = "DeckFine", map = 113838764983615, tile = 4.5, color = Color3.fromRGB(215, 217, 220) },
 }
 
 -- Each of these carries a light, so players can tell them from everything else.

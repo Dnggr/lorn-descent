@@ -21,7 +21,9 @@ local LOOKS = {
 	wall = { Enum.Material.Concrete, "MegaSlab", rgb(96, 92, 88) },
 	rust = { Enum.Material.Slate, "RustSteel", rgb(112, 86, 70) },
 	steel = { Enum.Material.Slate, "RustSteel", rgb(124, 118, 110) }, -- painted once; the paint is dust now
-	grating = { Enum.Material.Concrete, "DeckPlate", rgb(98, 94, 90) },
+	grating = { Enum.Material.Concrete, "DeckFine", rgb(98, 94, 90) }, -- the deck plate's tread, at a walkway's scale
+	lip = { Enum.Material.Concrete, nil, rgb(172, 168, 160) }, -- pale floor paint: lanes, a column's guard band
+	edge = { Enum.Material.Concrete, nil, rgb(54, 52, 49) }, -- the dark band painted along a loading edge
 	soot = { Enum.Material.SmoothPlastic, nil, rgb(36, 34, 33) },
 	dark = { Enum.Material.SmoothPlastic, nil, rgb(22, 21, 21) },
 	worn = { Enum.Material.Slate, nil, rgb(150, 146, 140) }, -- steel rubbed bright by rope
@@ -68,6 +70,10 @@ function Works:part(name: string, look: string, cf: CFrame, size: Vector3, solid
 	if self.dressing then
 		-- the second pass: a solid piece that would stand in a flight or over a place stood on is not built
 		if solid ~= false and self.keep and self.keep(cf, size, 4) then
+			return part
+		end
+		-- nor anything, solid or not, between a place to take off from and the place it leads to (Proof's sight)
+		if self.sight and self.sight(cf, size) then
 			return part
 		end
 		table.insert(self.extras, part)
@@ -122,19 +128,22 @@ end
 function Works:hold(name: string, at: Vector3, kind: string): Part
 	local main
 	if kind == "hookBlock" then
-		-- a crane's hook block: two sheave cheeks, the pin, and the hook under it; the cheeks take the hook
-		main = self:part(name, "worn", CFrame.new(at), Vector3.new(5, 6, 3.4))
-		self:part("Sheave", "soot", CFrame.new(at + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.6, 4.6, 4.6), false).Shape = Enum.PartType.Cylinder
-		self:bar("HookShank", "rust", at - Vector3.new(0, 3, 0), at - Vector3.new(0, 5.5, 0), 1, 1, false)
-		self:part("Hook", "rust", CFrame.new(at - Vector3.new(0, 6.6, -0.7)) * CFrame.Angles(math.rad(90), 0, 0), Vector3.new(1, 1.6, 2.6), false)
+		-- a crane's hook block: the rope-worn block between two cheek plates, the sheaves showing over it, the
+		-- crosshead, swivel and hook under it; the block takes the hook
+		main = self:part(name, "worn", CFrame.new(at), Vector3.new(3.4, 6, 3.4))
+		self:sheaves(at, false)
 	elseif kind == "shackle" then
 		main = self:part(name, "worn", CFrame.new(at), Vector3.new(2.6, 2.6, 1))
 		self:part("ShacklePin", "soot", CFrame.new(at + Vector3.new(0, 1.5, 0)), Vector3.new(3.2, 0.5, 0.5), false)
 	elseif kind == "davit" then
 		main = self:part(name, "worn", CFrame.new(at), Vector3.new(2.4, 2.4, 2.4))
 		self:bar("DavitCable", "soot", at - Vector3.new(0, 1.2, 0), at - Vector3.new(0, 9, 0), 0.25, 0.25, false)
-	else -- an eye-bolt: a plate and a ring
-		main = self:part(name, "worn", CFrame.new(at), Vector3.new(2.2, 2.2, 0.8))
+	else -- an eye-bolt: a ring (a worn disc with the dark of its hole through it) on a shank down from a plate
+		main = self:part(name, "worn", CFrame.new(at) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(0.8, 2.4, 2.4))
+		main.Shape = Enum.PartType.Cylinder
+		local hole = self:part("EyeHole", "dark", CFrame.new(at) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(0.86, 1.2, 1.2), false)
+		hole.Shape = Enum.PartType.Cylinder
+		hole.CastShadow = false
 		self:part("EyePlate", "rust", CFrame.new(at + Vector3.new(0, 1.4, 0)), Vector3.new(3, 0.6, 3), false)
 	end
 	main:SetAttribute("Hook", true)
@@ -142,19 +151,49 @@ function Works:hold(name: string, at: Vector3, kind: string): Part
 	return main
 end
 
--- A caged work lamp: a guard, a dim bulb, and its light, on an arm back to what it is fixed to (mount). A few
--- working lamps draw the eye down each way.
-function Works:lamp(at: Vector3, range: number?, color: Color3?, mount: Vector3?)
-	self:part("LampCage", "soot", CFrame.new(at), Vector3.new(1.4, 1.8, 1.4), false)
-	if mount then
-		self:bar("LampArm", "rust", at, mount, 0.3, 0.3, false)
+-- What a hook block is made of round its block (at, the block's middle; the block itself is the caller's): two cheek
+-- plates with the sheaves showing over them, the crosshead under, the swivel and the hook. block: build the block too
+-- (a hook block that is not a hold).
+function Works:sheaves(at: Vector3, block: boolean)
+	local V = Vector3.new
+	if block then
+		self:part("HookBlock", "steel", CFrame.new(at), V(3.4, 6, 3.4))
 	end
-	local bulb = self:part("LampBulb", "soot", CFrame.new(at - Vector3.new(0, 0.2, 0)), Vector3.new(1, 1.2, 1), false)
+	for _, s in { -1, 1 } do
+		self:part("Cheek", "steel", CFrame.new(at + V(s * 1.95, 0.4, 0)), V(0.5, 6.4, 4.2), false)
+		self:part("CheekBoss", "soot", CFrame.new(at + V(s * 2.3, 0.6, 0)) , V(0.3, 1.4, 1.4), false)
+	end
+	local sheave = self:part("Sheave", "soot", CFrame.new(at + V(0, 2.9, 0)), V(4.4, 3.6, 3.6), false)
+	sheave.Shape = Enum.PartType.Cylinder
+	self:part("Crosshead", "rust", CFrame.new(at - V(0, 3.6, 0)), V(4.8, 1.2, 2.6), false)
+	local swivel = self:part("Swivel", "steel", CFrame.new(at - V(0, 4.7, 0)) * CFrame.Angles(0, 0, math.rad(90)), V(1, 1.6, 1.6), false)
+	swivel.Shape = Enum.PartType.Cylinder
+	local bend = at - V(0, 8, 0)
+	self:bar("HookShank", "rust", at - V(0, 5.2, 0), bend + V(0, 0.4, 0), 0.9, 0.9, false)
+	self:bar("Hook", "rust", bend + V(0, 0.4, -0.2), bend + V(0, -0.5, 1.4), 1, 1, false)
+	self:bar("HookTip", "rust", bend + V(0, -0.5, 1.4), bend + V(0, 1.1, 2.2), 0.8, 0.8, false)
+end
+
+-- A caged work lamp: a shade over a small bulb, and its light, on an arm back to what it is fixed to (mount). A few
+-- working lamps draw the eye down each way. lit = false: the fitting only, its bulb still glowing, no light cast.
+function Works:lamp(at: Vector3, range: number?, color: Color3?, mount: Vector3?, lit: boolean?)
+	local shade = self:part("LampCage", "soot", CFrame.new(at + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.9, 1.7, 1.7), false)
+	shade.Shape = Enum.PartType.Cylinder
+	shade.CastShadow = false
+	if mount then
+		self:bar("LampArm", "rust", at + Vector3.new(0, 0.35, 0), mount, 0.3, 0.3, false).CastShadow = false
+	end
+	local bulb = self:part("LampBulb", "soot", CFrame.new(at - Vector3.new(0, 0.35, 0)), Vector3.new(0.8, 0.8, 0.8), false)
+	bulb.Shape = Enum.PartType.Ball
 	bulb.Material = Enum.Material.Neon
-	bulb.Color = (color or Works.LAMP):Lerp(Color3.new(0, 0, 0), 0.12)
+	bulb.CastShadow = false
+	bulb.Color = (color or Works.LAMP):Lerp(Color3.new(0, 0, 0), 0.3)
+	if lit == false then
+		return bulb
+	end
 	local light = Instance.new("PointLight")
 	light.Range = math.max(range or 40, 40) -- 40 and over: the nearest show as cones in the haze (LightClient)
-	light.Brightness = 3.2
+	light.Brightness = 2.3
 	light.Color = color or Works.LAMP
 	light.Shadows = false
 	light.Parent = bulb
@@ -262,7 +301,9 @@ function Works:pitWall(face: Vector3, normal: Vector3, width: number, top: numbe
 			Vector3.new(4, top - 20 - bottom, 2.8), false)
 	end
 	-- dark doorways and windows into the floors behind, here and there, for scale
-	for y = top - 28, bottom + 200, -36 do
+	-- (none under -640: down there the haze has them), each with what a doorway or a window has round it: a door its
+	-- head and a stub of the landing it opened onto, a window its sill
+	for y = top - 28, -560, -36 do
 		for k = -width / 2 + 45, width / 2 - 45, 60 do
 			if self.random:NextNumber() < 0.28 then
 				local x = Vector3.new(face.X, 0, face.Z) + across * (k + self.random:NextNumber(-10, 10))
@@ -270,8 +311,17 @@ function Works:pitWall(face: Vector3, normal: Vector3, width: number, top: numbe
 					continue
 				end
 				local tall = if self.random:NextNumber() < 0.5 then 8 else 5
-				self:part("Opening", "dark", CFrame.lookAlong(Vector3.new(x.X, y + tall / 2, x.Z) + normal * 0.05, -normal),
-					Vector3.new(if tall == 8 then 4.5 else 10, tall, 0.2), false)
+				local w = if tall == 8 then 4.5 else 10
+				local at = Vector3.new(x.X, y, x.Z)
+				self:part("Opening", "dark", CFrame.lookAlong(at + Vector3.yAxis * (tall / 2) + normal * 0.05, -normal), Vector3.new(w, tall, 0.2), false)
+				if y < -420 then
+					-- (too deep for the frame to tell)
+				elseif tall == 8 then
+					self:part("DoorHead", "concrete", CFrame.lookAlong(at + Vector3.yAxis * (tall + 0.6) + normal * 0.4, -normal), Vector3.new(w + 2, 1.2, 0.8), false)
+					self:part("DoorStub", "slab", CFrame.lookAlong(at - Vector3.yAxis * 0.5 + normal * 1.6, -normal), Vector3.new(w + 3, 1, 3.2), false)
+				else
+					self:part("Sill", "concrete", CFrame.lookAlong(at - Vector3.yAxis * 0.35 + normal * 0.45, -normal), Vector3.new(w + 1.2, 0.7, 0.9), false)
+				end
 			end
 		end
 	end
@@ -516,18 +566,36 @@ end
 -- A girder load still slung under a crane: an I-section (its top is the stand), two lugs, slings up to a hook
 -- block, the hook block on cables up to the trolley.
 function Works:load(name: string, stand, hookY: number, drumY: number)
-	local floor = self:stand(name, "steel", stand)
+	local V = Vector3.new
+	local floor = self:stand(name, "rust", stand)
 	local c, half = stand.cf.Position, stand.size / 2
 	local top = c.Y + half.Y
-	self:block("LoadWeb", "steel", Vector3.new(c.X - 0.6, top - 8, c.Z - half.Z), Vector3.new(c.X + 0.6, top - stand.size.Y, c.Z + half.Z))
-	self:block("LoadFlange", "steel", Vector3.new(c.X - half.X, top - 9, c.Z - half.Z), Vector3.new(c.X + half.X, top - 8, c.Z + half.Z))
-	local block = Vector3.new(c.X, hookY, c.Z)
-	self:block("HookBlock", "steel", block - Vector3.new(2.5, 3, 1.6), block + Vector3.new(2.5, 3, 1.6))
-	self:cables(drumY, block + Vector3.new(0, 3, 0), 1.2)
+	local z0, z1 = c.Z - half.Z, c.Z + half.Z
+	self:block("LoadWeb", "steel", V(c.X - 0.6, top - 8, z0), V(c.X + 0.6, top - stand.size.Y, z1))
+	self:block("LoadFlange", "steel", V(c.X - half.X, top - 9, z0), V(c.X + half.X, top - 8, z1))
+	-- what says girder from on top: the flange's rolled edges a shade darker, the web's stiffeners showing past
+	-- them, splice plates bolted across it, and its weight stencilled on it at the end you come down on
 	for _, s in { -1, 1 } do
-		local lug = Vector3.new(c.X, top, c.Z + s * (half.Z - 10))
-		self:block("Lug", "rust", lug - Vector3.new(0.4, 0, 1), lug + Vector3.new(0.4, 2, 1), false)
-		self:bar("Sling", "soot", lug + Vector3.new(0, 1.6, 0), block - Vector3.new(0, 3, 0), 0.35, 0.35, false)
+		self:block("FlangeEdge", "soot", V(c.X + s * (half.X - 0.33) - 0.35, top - stand.size.Y - 0.02, z0 - 0.02), V(c.X + s * (half.X - 0.33) + 0.35, top + 0.04, z1 + 0.02), false).CastShadow = false
+		for z = z0 + 6, z1 - 4, 14 do
+			self:block("WebStiffener", "steel", V(c.X + s * 0.6, top - 8, z - 0.3), V(c.X + s * (half.X - 0.6), top - stand.size.Y, z + 0.3), false).CastShadow = false
+		end
+	end
+	for _, t in { 0.36, 0.7 } do
+		local z = z0 + (z1 - z0) * t
+		self:block("SplicePlate", "steel", V(c.X - half.X + 0.6, top, z - 1.8), V(c.X + half.X - 0.6, top + 0.16, z + 1.8), false).CastShadow = false
+	end
+	local block = V(c.X, hookY, c.Z)
+	self:sheaves(block, true)
+	self:cables(drumY, block + V(0, 3, 0), 1.2)
+	-- the slings: from a pair of lugs either side of the middle, up to the hook, a shackle at each lug
+	for _, s in { -1, 1 } do
+		local lug = V(c.X, top, c.Z + s * 8)
+		self:block("Lug", "rust", lug - V(0.4, 0, 1.4), lug + V(0.4, 2.4, 1.4), false)
+		local eye = self:part("LugHole", "dark", CFrame.new(lug + V(0, 1.4, 0)) * CFrame.Angles(0, 0, 0), V(0.9, 0.9, 0.9), false)
+		eye.Shape = Enum.PartType.Ball
+		self:part("SlingShackle", "worn", CFrame.new(lug + V(0, 2.6, 0)), V(1.4, 1.2, 0.5), false)
+		self:bar("Sling", "soot", lug + V(0, 3, 0), block - V(0, 8.4, 0), 0.4, 0.4, false)
 	end
 	return floor
 end
@@ -553,31 +621,61 @@ function Works:cage(name: string, stand, hookY: number, drumY: number)
 	-- stock still in it: crated steel
 	self:stock("plate", Vector3.new(c.X - 1, bottom, c.Z - 3), 0)
 	local block = Vector3.new(c.X, hookY, c.Z + 6)
-	self:block("HookBlock", "steel", block - Vector3.new(2.5, 3, 1.6), block + Vector3.new(2.5, 3, 1.6))
+	self:sheaves(block, true)
 	self:cables(drumY, block + Vector3.new(0, 3, 0), 1.2)
 	for _, s in { -1, 1 } do
-		self:bar("Sling", "soot", Vector3.new(c.X + s * (half.X - 1), top, c.Z + 6), block - Vector3.new(0, 3, 0), 0.35, 0.35, false)
+		self:bar("Sling", "soot", Vector3.new(c.X + s * (half.X - 1), top, c.Z + 6), block - Vector3.new(0, 8.4, 0), 0.35, 0.35, false)
 	end
 	return roof
 end
 
 -- An office floor in the right wall, its front sheared off: the floor (the stand), cross walls with doorways,
 -- dead windows in the back, desks, a ceiling over part of it ({ z0, z1 }), the torn front edge.
-function Works:office(name: string, stand, wallX: number, ceiling: { number }?)
+function Works:office(name: string, stand, wallX: number, ceiling: { number }?, avoid: { number }?)
+	local V = Vector3.new
 	local floor = self:stand(name, "slab", stand)
 	local c, half = stand.cf.Position, stand.size / 2
 	local top = c.Y + half.Y
 	local x0, x1 = c.X - half.X, c.X + half.X
 	local z0, z1 = c.Z - half.Z, c.Z + half.Z
-	self:torn(Vector3.new(x0, top, z0), Vector3.new(x0, top, z1), -Vector3.xAxis, stand.size.Y)
-	self:block("OfficeCorbel", "concrete", Vector3.new(x0 + 6, top - stand.size.Y - 4, z0 + 1), Vector3.new(wallX, top - stand.size.Y, z1 - 1))
+	self:torn(V(x0, top, z0), V(x0, top, z1), -Vector3.xAxis, stand.size.Y)
+	self:block("OfficeCorbel", "concrete", V(x0 + 6, top - stand.size.Y - 4, z0 + 1), V(wallX, top - stand.size.Y, z1 - 1))
 	local storey = 12
-	-- cross walls every 24 with a doorway in the middle, part of each wall gone at the sheared front
+	-- cross walls every 24 with a framed doorway in the middle, part of each wall gone at the sheared front: a
+	-- wall's thickness, a dark dado along its foot both sides. None where the way comes down or goes off (avoid: the
+	-- z of those places), and where one stands between a place to go from and the next, it is torn down to its dado.
 	for z = z0 + 24, z1 - 6, 24 do
+		local near = false
+		for _, a in avoid or {} do
+			if math.abs(z - a) < 12 then
+				near = true
+			end
+		end
+		if near then
+			continue
+		end
 		local door = (x0 + x1) / 2
-		self:block("CrossWall", "concrete", Vector3.new(x0 + 6 + self.random:NextNumber(0, 5), top, z - 0.4), Vector3.new(door - 5, top + storey, z + 0.4))
-		self:block("CrossWall", "concrete", Vector3.new(door + 5, top, z - 0.4), Vector3.new(wallX, top + storey, z + 0.4))
-		self:block("Lintel", "concrete", Vector3.new(door - 5, top + 8, z - 0.4), Vector3.new(door + 5, top + storey, z + 0.4))
+		local front = x0 + 6 + self.random:NextNumber(0, 5)
+		for _, span in { { front, door - 5 }, { door + 5, wallX } } do
+			local a, b = V(span[1], top, z - 0.7), V(span[2], top + storey, z + 0.7)
+			local cf, size = CFrame.new((a + b) / 2), b - a
+			local high = top + storey
+			if self.sight and self.sight(cf, size) then
+				high = top + 3.2
+			end
+			self:block("CrossWall", "concrete", a, V(span[2], high, z + 0.7))
+			self:block("Dado", "soot", V(span[1], top, z - 0.75), V(span[2], math.min(high, top + 3.2), z + 0.75), false).CastShadow = false
+			if high < top + storey then
+				-- the broken top of what is left of it
+				self:block("BrokenEnd", "broken", V(span[1] + 1, high, z - 0.5), V(span[1] + (span[2] - span[1]) * 0.4, high + 0.8, z + 0.5), false)
+			end
+		end
+		if not (self.sight and self.sight(CFrame.new(door, top + 10, z), V(10, 4, 1.4))) then
+			self:block("Lintel", "concrete", V(door - 5, top + 8, z - 0.7), V(door + 5, top + storey, z + 0.7))
+			for _, s in { -1, 1 } do -- the door's frame
+				self:block("DoorFrame", "steel", V(door + s * 4.75 - 0.25, top, z - 0.8), V(door + s * 4.75 + 0.25, top + 8, z + 0.8), false).CastShadow = false
+			end
+		end
 	end
 	for z = z0 + 6, z1 - 6, 12 do
 		self:block("BackWindow", "glass", Vector3.new(wallX - 0.2, top + 4, z - 3), Vector3.new(wallX, top + 9, z + 3), false)
@@ -680,7 +778,7 @@ function Works:store()
 			put("BrokenEnd", "broken", CFrame.new(c) * CFrame.Angles(g:NextNumber(-0.2, 0.2), g:NextNumber(-0.2, 0.2), g:NextNumber(-0.2, 0.2)),
 				abs(u) * su + abs(v) * sv + abs(dir) * reach, true)
 		end
-		for _ = 1, g:NextInteger(4, 7) do
+		for _ = 1, g:NextInteger(2, 4) do
 			local root = at + u * g:NextNumber(-0.4, 0.4) * wu + v * g:NextNumber(-0.4, 0.4) * wv - dir * 0.6
 			local length = g:NextNumber(2.5, 7)
 			local tip = root + dir * length + (u * g:NextNumber(-1, 1) + v * g:NextNumber(-1, 1)) * length * 0.35
@@ -813,9 +911,11 @@ function Works:store()
 								if fine then
 									local scf, ssize = skin(s - 0.5, s + w + 0.5, y - 0.7, y, 0.9)
 									put("Sill", "concrete", scf, ssize, true)
-									local gap = g:NextNumber(3.2, 5)
-									for m = s + gap, s + w - 1, gap do
-										put("Mullion", "concrete", skin(m - 0.3, m + 0.3, y, y + tall, 0.45))
+									local gap = g:NextNumber(4.5, 9)
+									for m = s + gap * g:NextNumber(0.4, 1), s + w - 1, gap do
+										if g:NextNumber() < 0.8 then -- (some gone)
+											put("Mullion", "concrete", skin(m - 0.3, m + 0.3, y, y + tall, 0.45))
+										end
 									end
 								end
 							end
@@ -937,9 +1037,12 @@ function Works:roof(slots: { { number } }, holes: { { number } })
 	local r = self.random
 	local x0, x1 = -250, 250
 	local under, top = R.under, R.top
+	R.bottoms = {}
 	for i, z in R.zs do
-		local deep = if z == -20 then 40 else top - under
+		-- not an even grid: every other girder is a primary, deeper, carrying the ones between
+		local deep = if z == -20 then 40 elseif i % 2 == 0 then top - under + 9 else top - under
 		local bottom = top - deep
+		R.bottoms[z] = bottom
 		self:block("RoofGirder", "steel", V(x0, bottom + 1.6, z - 1.2), V(x1, top - 1.6, z + 1.2))
 		self:block("RoofFlange", "steel", V(x0, bottom, z - 3.5), V(x1, bottom + 1.6, z + 3.5))
 		self:block("RoofFlange", "steel", V(x0, top - 1.6, z - 3.5), V(x1, top, z + 3.5))
@@ -988,7 +1091,13 @@ function Works:roof(slots: { { number } }, holes: { { number } })
 						end
 					end
 					if not open then
-						self:block("Purlin", "steel", V(x - 0.8, top - 6, za), V(x + 0.8, top, zb))
+						local roll = r:NextNumber()
+						if roll < 0.06 then
+							-- one end let go: hanging from the other, down into the bay
+							self:bar("Purlin", "steel", V(x, top - 3, za + 0.5), V(x + r:NextNumber(-3, 3), top - r:NextNumber(14, 24), zb - 6), 1.6, 6)
+						elseif roll > 0.12 then -- (and a few runs missing)
+							self:block("Purlin", "steel", V(x - 0.8, top - 6, za), V(x + 0.8, top, zb))
+						end
 					end
 				end
 			end
@@ -1000,6 +1109,22 @@ function Works:roof(slots: { { number } }, holes: { { number } })
 		for _, x in slot do
 			self:block("SlotKerb", "concrete", V(x - 1, top + 3, z0), V(x + 1, top + 9, z1))
 		end
+	end
+	-- the monitor over the middle slot: its glazing long gone, the frame standing against the sky, posts and a
+	-- head rail each side, ties across it a bay apart
+	do
+		local slot = slots[2]
+		local hy = top + 22
+		for _, x in slot do
+			for z = z0 + 14, z1 - 4, 28 do
+				self:block("MonitorPost", "steel", V(x - 0.5, top + 9, z - 0.5), V(x + 0.5, hy, z + 0.5), false)
+			end
+			self:block("MonitorHead", "steel", V(x - 0.9, hy, z0), V(x + 0.9, hy + 1.4, z1))
+		end
+		for z = z0 + 14, z1 - 4, 56 do
+			self:block("MonitorTie", "steel", V(slot[1], hy, z - 0.6), V(slot[2], hy + 1.2, z + 0.6), false)
+		end
+		self:block("MonitorRoof", "steel", V(slot[1] - 3, hy + 1.4, R.zs[3]), V(slot[2] + 3, hy + 2.2, R.zs[5]))
 	end
 	-- the walls round it: a back wall behind the apron with its loading doors, a far wall, and the sides up to the
 	-- clerestory under the girders
@@ -1021,6 +1146,136 @@ function Works:roof(slots: { { number } }, holes: { { number } })
 	for _, x in { -150, -50, 50, 150 } do
 		self:lamp(V(x, 25.1, -20 + r:NextNumber(-2, 2)), 40)
 	end
+end
+
+-- A freight floor as the storey of the store it is (second pass, with the works' keep set to the flights alone so
+-- that solid things may stand on the floor out of every way): the store's inner column lines standing up through
+-- the slab to the storey over it, pallet racks with stock on them along the sides no way crosses, the stock lanes
+-- and the transfer rails painted and let into the floor, drains, and the services hung under the storey above.
+-- torn: the floor's broken edges (no racks along those). Returns the parts made.
+function Works:storey(stand, torn: { string })
+	local V = Vector3.new
+	local S = Works.STORE
+	local g = self.grain
+	local c, half = stand.cf.Position, stand.size / 2
+	local top = c.Y + half.Y
+	local x0, x1, z0, z1 = c.X - half.X, c.X + half.X, c.Z - half.Z, c.Z + half.Z
+	local made = self.parts
+	local function put(name: string, look: string, cf: CFrame, size: Vector3, shadow: boolean?): Part?
+		if self:blocked(cf, size, 2) then
+			return nil
+		end
+		local part = self:part(name, look, cf, size, false)
+		part.CastShadow = shadow == true
+		return part
+	end
+	-- the storey over this one: the lowest of the store's floor lines well above it
+	local above = S.top
+	for k = 0, S.levels do
+		local y = S.top - k * S.storey
+		if y > top + 20 then
+			above = y
+		end
+	end
+	-- the inner column lines, a half bay apart: up to the beam (on a pier line) or the plate (between)
+	for _, x in { -143, -87 } do
+		if x < x0 + 3 or x > x1 - 3 then
+			continue
+		end
+		for z = 24 * math.ceil((z0 + 4) / 24), z1 - 4, 24 do
+			local head = above - (if (z - S.z0) % S.bay == 0 then 8 else 3)
+			local function shaft(y0: number, y1: number): (CFrame, Vector3)
+				return CFrame.new(x, (y0 + y1) / 2, z), V(3.6, y1 - y0, 3.6)
+			end
+			local run = self:runs(shaft, top, head, 3, 6, 4)[1]
+			if not run or run[1] > top + 0.1 then
+				continue
+			end
+			self:part("StoreColumn", "concrete", shaft(run[1], run[2]))
+			put("ColumnFoot", "concrete", CFrame.new(x, top + 0.5, z), V(4.6, 1, 4.6), true)
+			put("ColumnBand", "lip", CFrame.new(x, top + 2.6, z), V(3.7, 1.6, 3.7)) -- the painted guard band trucks rubbed
+			if run[2] >= head - 0.5 then
+				put("ColumnHead", "concrete", CFrame.new(x, head - 1.2, z), V(5.6, 2.4, 5.6), true)
+			else
+				put("BrokenEnd", "broken", CFrame.new(x + g:NextNumber(-0.6, 0.6), run[2] + 0.6, z) * CFrame.Angles(g:NextNumber(-0.3, 0.3), 0, g:NextNumber(-0.3, 0.3)), V(2.6, 1.4, 2.4), true)
+				for _ = 1, 2 do
+					local root = V(x + g:NextNumber(-1.2, 1.2), run[2], z + g:NextNumber(-1.2, 1.2))
+					local tip = root + V(g:NextNumber(-1, 1), g:NextNumber(2, 5), g:NextNumber(-1, 1))
+					put("Rebar", "rust", CFrame.lookAt((root + tip) / 2, tip), V(0.24, 0.24, (tip - root).Magnitude))
+				end
+			end
+		end
+	end
+	-- pallet racks along the sides no way crosses: uprights, two beam levels, crates on them
+	local skip = {}
+	for _, side in torn do
+		skip[side] = true
+	end
+	for _, side in { "x0", "x1" } do
+		if skip[side] then
+			continue
+		end
+		local xc = if side == "x0" then x0 + 4.5 else x1 - 4.5
+		local function rack(s0: number, s1: number): (CFrame, Vector3)
+			return CFrame.new(xc, top + 5.5, (s0 + s1) / 2), V(6, 11, s1 - s0)
+		end
+		for _, run in self:runs(rack, z0 + 3, z1 - 3, 4, 14, 3) do
+			local a, b = run[1], run[2]
+			local n = math.max(1, math.floor((b - a) / 16))
+			for i = 0, n do
+				local z = a + (b - a) * i / n
+				for _, s in { -1, 1 } do
+					self:part("RackUpright", "steel", CFrame.new(xc + s * 2.7, top + 5.5, z), V(0.5, 11, 0.5))
+				end
+			end
+			for _, y in { top + 4, top + 8.2 } do
+				for _, s in { -1, 1 } do
+					local beam = self:part("RackBeam", "rust", CFrame.new(xc + s * 2.7, y, (a + b) / 2), V(0.4, 0.7, b - a))
+					beam.CastShadow = false
+				end
+				for i = 0, n - 1 do
+					local za, zb = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
+					local fill = g:NextNumber()
+					if fill < 0.62 then
+						local w = (zb - za) * g:NextNumber(0.35, 0.85)
+						local h = g:NextNumber(1.6, 3.4)
+						local zz = g:NextNumber(za + 0.5 + w / 2, zb - 0.5 - w / 2)
+						self:part("Crate", if g:NextNumber() < 0.5 then "wood" else "steel", CFrame.new(xc, y + 0.35 + h / 2, zz), V(4.8, h, w))
+					end
+				end
+			end
+			-- the lane in front of it, painted on the floor
+			local lx = if side == "x0" then x0 + 8.6 else x1 - 8.6
+			put("LaneLine", "lip", CFrame.new(lx, top + 0.03, (a + b) / 2), V(0.5, 0.06, b - a - 2))
+		end
+	end
+	-- the transfer rails let into the floor down its middle bay, and the drains by the columns
+	for _, x in { -103.5, -96.5 } do
+		put("FloorRail", "worn", CFrame.new(x, top + 0.04, (z0 + z1) / 2), V(0.45, 0.08, z1 - z0 - 1))
+	end
+	for _ = 1, 2 do
+		local x = if g:NextNumber() < 0.5 then -139 else -91
+		local z = g:NextNumber(z0 + 4, z1 - 4)
+		put("Drain", "soot", CFrame.new(x, top + 0.03, z), V(1.6, 0.06, 1.6))
+		put("DrainStain", "dark", CFrame.new(x + g:NextNumber(-1, 1), top + 0.02, z + g:NextNumber(-1, 1)), V(g:NextNumber(4, 7), 0.04, g:NextNumber(4, 8)))
+	end
+	-- the services under the storey above: two mains along it on hangers
+	for _, p in { { -150, 2.6 }, { -80, 1.8 } } do
+		local y = above - 10
+		local function main(s0: number, s1: number): (CFrame, Vector3)
+			return CFrame.new(p[1], y, (s0 + s1) / 2), V(p[2], p[2], s1 - s0)
+		end
+		for _, run in self:runs(main, z0 - 10, z1 + 10, 6, 12, 2) do
+			local cf, size = main(run[1], run[2])
+			local pipe = self:part("Main", "rust", cf * CFrame.Angles(0, math.rad(90), 0), V(size.Z, size.X, size.X), false)
+			pipe.Shape = Enum.PartType.Cylinder
+			pipe.CastShadow = false
+			for z = run[1] + 4, run[2] - 2, 16 do
+				put("Hanger", "rust", CFrame.new(p[1], (y + above - 3) / 2, z), V(0.25, above - 3 - y, 0.25))
+			end
+		end
+	end
+	return self.parts - made
 end
 
 -- Steel stock left on a floor at at (the floor's top), turned by yaw: "plate" (plate bundled on bearers), "coil"
@@ -1079,7 +1334,7 @@ function Works:cells(face: Vector3, normal: Vector3, width: number, top: number,
 	end
 	for y = top - 14, bottom, -36 do
 		for k = -width / 2 + 60, width / 2 - 60, 60 do
-			if r:NextNumber() < 0.34 then
+			if r:NextNumber() < (if y < -300 then 0.24 else 0.34) then
 				local w, d = r:NextNumber(20, 50), r:NextNumber(5, 13)
 				local c = k + r:NextNumber(-1, 1) * (52 - w) / 2
 				if self:blocked(CFrame.lookAlong(at(c, y + 8, d / 2), -normal), Vector3.new(w + 2, 20, d + 2), 5) then
@@ -1102,7 +1357,8 @@ function Works:cells(face: Vector3, normal: Vector3, width: number, top: number,
 					self:part("CellCeiling", "slab", CFrame.lookAlong(at(c, y + 14, reach / 2), -normal), Vector3.new(w, 1.6, reach))
 				end
 				if on and y > lit then
-					self:lamp(at(c + r:NextNumber(-0.3, 0.3) * w, y + 11, 1.6), 28, nil, at(c, y + 11, 0))
+					-- deep in the well the fitting glows but casts nothing worth a light
+					self:lamp(at(c + r:NextNumber(-0.3, 0.3) * w, y + 11, 1.6), 28, nil, at(c, y + 11, 0), y > -300)
 				end
 			elseif r:NextNumber() < 0.1 then
 				-- a window still lit, deep in the wall: no light to cast, only the pane
@@ -1154,9 +1410,9 @@ function Works:lowCrane(z: number, base: number, frameX: number, wallX: number, 
 	local drum = self:bridge(z, frameX + 6, wallX - 4, trolleyX, base)
 	local hook = V(trolleyX, base - drop, z)
 	self:cables(drum, hook + V(0, 3, 0), 1.2)
-	self:block("HookBlock", "steel", hook - V(2.5, 3, 1.6), hook + V(2.5, 3, 1.6))
+	self:sheaves(hook, true)
 	for _, s in { -1, 1 } do
-		self:bar("Sling", "soot", hook - V(0, 3, 0), hook + V(0, -12, s * 14), 0.35, 0.35, false)
+		self:bar("Sling", "soot", hook - V(0, 8.4, 0), hook + V(0, -12, s * 14), 0.35, 0.35, false)
 	end
 	self:block("SlungPlate", "steel", hook + V(-5, -14, -16), hook + V(5, -12, 16))
 	self:lamp(V(trolleyX + 2, drum - 1.1, z), 34)
@@ -1631,7 +1887,7 @@ function Works:skin(face: Vector3, normal: Vector3, width: number, top: number, 
 	local kinds = {}
 	function kinds.louvre(k0, k1, y0, y1)
 		run("LouvreBack", "dark", k0, k1, y0, y1, 0.1)
-		local pitch = r:NextNumber(3.6, 5.6)
+		local pitch = r:NextNumber(3.6, 5.6) * (if y1 < -300 then 2.1 else 1.3) -- coarser where the haze is
 		local thick = r:NextNumber(0.5, 0.9)
 		for y = y1 - pitch * 0.6, y0 + 0.5, -pitch do
 			run("Louvre", "concrete", k0, k1, y - thick / 2, y + thick / 2, r:NextNumber(1, 1.3), true)
@@ -1643,15 +1899,35 @@ function Works:skin(face: Vector3, normal: Vector3, width: number, top: number, 
 		end
 	end
 	function kinds.windows(k0, k1, y0, y1)
-		local tall = r:NextNumber(2.6, 5)
-		local pitch = tall + r:NextNumber(3, 6.5)
-		for y = y1 - pitch, y0 + 0.5, -pitch do
-			run("Glazing", "dark", k0, k1, y, y + tall, 0.12)
-			run("Sill", "concrete", k0, k1, y - 0.6, y, r:NextNumber(0.7, 1.1), true)
-		end
-		local gap = r:NextNumber(7, 11) * (if k1 - k0 > 200 then 1.5 else 1)
-		for k = k0 + gap / 2, k1 - 1, gap do
-			run("Mullion", "concrete", k - 0.35, k + 0.35, y0, y1, 0.5)
+		-- not a wallpaper of frames: the band is in a few runs of windows with blank wall between, each run its
+		-- own height and frame spacing, and here and there a pane boarded over
+		local k = k0
+		while k < k1 - 8 do
+			local len = math.min(k1 - k, r:NextNumber(18, 70))
+			local a, b = k, k + len
+			k = b + r:NextNumber(6, 30)
+			if r:NextNumber() < 0.35 then
+				continue
+			end
+			local tall = r:NextNumber(2.6, 5)
+			local pitch = tall + r:NextNumber(4, 9) * (if y1 < -300 then 1.5 else 1)
+			local y = y1 - pitch * r:NextNumber(0.6, 1.3)
+			while y > y0 + 0.5 do
+				run("Glazing", "dark", a, b, y, y + tall, 0.12)
+				run("Sill", "concrete", a - 0.4, b + 0.4, y - 0.6, y, r:NextNumber(0.6, 1.2), true)
+				y -= pitch * r:NextNumber(0.9, 1.25)
+			end
+			local gap = r:NextNumber(6, 14)
+			for m = a + gap * r:NextNumber(0.3, 0.8), b - 1, gap do
+				if r:NextNumber() < 0.85 then
+					run("Mullion", "concrete", m - 0.35, m + 0.35, y0, y1, r:NextNumber(0.4, 0.7))
+				end
+			end
+			if r:NextNumber() < 0.3 then -- boarded over
+				local w = math.min(len - 1, r:NextNumber(5, 12))
+				local s = r:NextNumber(a, b - w)
+				run("Plate", "concrete", s, s + w, y0 + 1, math.min(y1, y0 + r:NextNumber(6, 14)), 0.6, true)
+			end
 		end
 	end
 	function kinds.panel(k0, k1, y0, y1)
@@ -1980,7 +2256,8 @@ function Works:drapes(count: number): number
 			local thick = r:NextNumber(0.15, 0.4)
 			while x < x1 do
 				local span = r:NextNumber(18, 36)
-				local a, b = V(x, R.under + 0.05, z + dz), V(math.min(x + span, x1 + 10), R.under + 0.05, z + dz)
+				local under = (R.bottoms and R.bottoms[z] or R.under) + 0.05
+				local a, b = V(x, under, z + dz), V(math.min(x + span, x1 + 10), under, z + dz)
 				local drop = r:NextNumber(2, 9)
 				local mid = (a + b) / 2 - V(0, drop, r:NextNumber(-0.6, 0.6))
 				self:strand({ a, mid, b }, thick)

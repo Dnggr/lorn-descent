@@ -124,51 +124,147 @@ local function keeper()
 	return keep, paths
 end
 
--- The first look down from the apron's edge (MouthCheck's): a function (cf, size) that says whether a box would
--- stand between the eye and any of the points on the four first pieces it looks for.
+-- Where an edge comes down on its place (the aim, the point under its hold, or the nearest of it), and where it goes
+-- off from (the nearest point of the place it leaves to that), both on the tops.
+local function onTop(stand, p: Vector3, inset: number): Vector3
+	local half = stand.size / 2
+	local l = stand.cf:PointToObjectSpace(p)
+	return stand.cf * V(math.clamp(l.X, -half.X + inset, half.X - inset), half.Y, math.clamp(l.Z, -half.Z + inset, half.Z - inset))
+end
+local function landing(edge): Vector3
+	local to = S[edge.to]
+	local toward = edge.aim or (edge.hold and H[edge.hold].at) or S[edge.from].cf.Position
+	return onTop(to, toward, 1)
+end
+local function takeoff(edge): Vector3
+	return onTop(S[edge.from], landing(edge), 1)
+end
+
+-- What must be seen: the first look down from the apron's edge (MouthCheck's) to the four first pieces, and from
+-- the eye of someone at every place a way goes off from to the place it comes down on (a patch round where it comes
+-- down, on a big place). A function (cf, size) that says whether a box would stand between an eye and its points.
 local function sightLines()
-	local eye = W.EDGE_EYE
-	local points = {}
-	for _, name in W.FIRST do
-		local stand = S[name]
+	local looks = {}
+	local function look(eye: Vector3, stand, around: Vector3?, margin: number, lift: number)
 		local half = stand.size / 2
+		local centre = if around then stand.cf:PointToObjectSpace(around) else Vector3.zero
+		local reach = if around then V(math.min(half.X, 26), 0, math.min(half.Z, 20)) else half
+		local points = {}
+		local lo, hi = eye, eye
 		for _, fx in { -0.8, -0.4, 0, 0.4, 0.8 } do
 			for _, fz in { -0.8, -0.4, 0, 0.4, 0.8 } do
-				table.insert(points, stand.cf * V(fx * half.X, half.Y, fz * half.Z))
+				local x = math.clamp(centre.X + fx * reach.X, -half.X * 0.9, half.X * 0.9)
+				local z = math.clamp(centre.Z + fz * reach.Z, -half.Z * 0.9, half.Z * 0.9)
+				local p = stand.cf * V(x, half.Y, z) + V(0, lift, 0) -- (over the top: a body there, not the paint on it)
+				table.insert(points, p)
+				lo, hi = lo:Min(p), hi:Max(p)
+			end
+		end
+		table.insert(looks, { eye = eye, points = points, lo = lo, hi = hi, margin = margin })
+	end
+	for _, name in W.FIRST do
+		look(W.EDGE_EYE, S[name], nil, 1, 0)
+	end
+	for _, edge in W.edges do
+		if edge.from ~= "Apron" and edge.from ~= edge.to then
+			local to = S[edge.to]
+			local big = to.size.X > 40 or to.size.Z > 40
+			look(takeoff(edge) + V(0, 5.5, 0), to, if big then landing(edge) else nil, 0.3, 1)
+			-- walked off onto a fallen slab or a flight: what it leads down to must be seen from the top of it too
+			if edge.kind == "run" and to.lean then
+				for _, next in W.edges do
+					if next.from == edge.to and next.to ~= edge.from then
+						local beyond = S[next.to]
+						local far = beyond.size.X > 40 or beyond.size.Z > 40
+						look(takeoff(edge) + V(0, 5.5, 0), beyond, if far then landing(next) else nil, 0.3, 1)
+					end
+				end
 			end
 		end
 	end
 	return function(cf: CFrame, size: Vector3): boolean
 		local half = size / 2 + Vector3.one
-		local a = cf:PointToObjectSpace(eye)
-		for _, p in points do
-			local d = cf:PointToObjectSpace(p) - a
-			local t0, t1 = 0, 1
-			local through = true
-			for _, axis in { "X", "Y", "Z" } do
-				local o, dd, h = a[axis], d[axis], half[axis]
-				if math.abs(dd) < 1e-6 then
-					if math.abs(o) > h then
-						through = false
-						break
-					end
-				else
-					local u0, u1 = (-h - o) / dd, (h - o) / dd
-					if u0 > u1 then
-						u0, u1 = u1, u0
-					end
-					t0, t1 = math.max(t0, u0), math.min(t1, u1)
-					if t0 > t1 then
-						through = false
-						break
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+		local reach = V(
+			math.abs(r.X) * half.X + math.abs(u.X) * half.Y + math.abs(l.X) * half.Z,
+			math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z,
+			math.abs(r.Z) * half.X + math.abs(u.Z) * half.Y + math.abs(l.Z) * half.Z)
+		local blo, bhi = cf.Position - reach, cf.Position + reach
+		for _, view in looks do
+			if bhi.X < view.lo.X or blo.X > view.hi.X or bhi.Y < view.lo.Y or blo.Y > view.hi.Y or bhi.Z < view.lo.Z or blo.Z > view.hi.Z then
+				continue
+			end
+			local a = cf:PointToObjectSpace(view.eye)
+			local half = size / 2 + Vector3.one * view.margin
+			for _, p in view.points do
+				local d = cf:PointToObjectSpace(p) - a
+				local t0, t1 = 0, 1
+				local through = true
+				for _, axis in { "X", "Y", "Z" } do
+					local o, dd, h = a[axis], d[axis], half[axis]
+					if math.abs(dd) < 1e-6 then
+						if math.abs(o) > h then
+							through = false
+							break
+						end
+					else
+						local u0, u1 = (-h - o) / dd, (h - o) / dd
+						if u0 > u1 then
+							u0, u1 = u1, u0
+						end
+						t0, t1 = math.max(t0, u0), math.min(t1, u1)
+						if t0 > t1 then
+							through = false
+							break
+						end
 					end
 				end
-			end
-			if through then
-				return true
+				if through then
+					return true
+				end
 			end
 		end
 		return false
+	end
+end
+
+-- The building's own marks on a place a way goes off from: the worn steel nosing along the edge it is left by, and
+-- the pale paint of a loading edge inside it, round where it is left. No arrows: an edge you would load from.
+local function lips(works)
+	local done = {}
+	for _, edge in W.edges do
+		local from = S[edge.from]
+		local ontoSlope = edge.kind == "run" and S[edge.to].lean
+		if edge.from == "Apron" or from.lean or (edge.kind == "run" and not ontoSlope) or edge.kind == "slide" then
+			continue
+		end
+		local p = takeoff(edge)
+		local half = from.size / 2
+		local l = from.cf:PointToObjectSpace(p)
+		-- the side it is left by: the one the take-off point is nearest
+		local dx, dz = half.X - math.abs(l.X), half.Z - math.abs(l.Z)
+		local key = edge.from .. (if dx < dz then "x" .. math.sign(l.X) else "z" .. math.sign(l.Z))
+		if done[key] then
+			continue
+		end
+		done[key] = true
+		local top = from.cf.Y + half.Y
+		local c = from.cf.Position
+		if dx < dz then
+			local s = math.sign(l.X)
+			local x = c.X + s * (half.X - 0.3)
+			works:block("LipNosing", "worn", V(x - 0.32, top - 0.5, c.Z - half.Z), V(x + 0.32, top + 0.05, c.Z + half.Z), false).CastShadow = false
+			local zc = if half.Z > 9 then math.clamp(p.Z, c.Z - half.Z + 9, c.Z + half.Z - 9) else c.Z
+			local len = math.min(from.size.Z - 2, 24)
+			works:block("LipPaint", "edge", V(x - s * 1.9, top, zc - len / 2), V(x - s * 0.9, top + 0.04, zc + len / 2), false).CastShadow = false
+		else
+			local s = math.sign(l.Z)
+			local z = c.Z + s * (half.Z - 0.3)
+			works:block("LipNosing", "worn", V(c.X - half.X, top - 0.5, z - 0.32), V(c.X + half.X, top + 0.05, z + 0.32), false).CastShadow = false
+			local xc = if half.X > 9 then math.clamp(p.X, c.X - half.X + 9, c.X + half.X - 9) else c.X
+			local len = math.min(from.size.X - 2, 24)
+			works:block("LipPaint", "edge", V(xc - len / 2, top, z - s * 1.9), V(xc + len / 2, top + 0.04, z - s * 0.9), false).CastShadow = false
+		end
 	end
 end
 
@@ -230,7 +326,13 @@ local function railings(works, paths, torn: { [string]: { string } })
 					from = from or i / n
 				elseif from then
 					if (i / n - from) * length >= 5 then
-						works:railing(a:Lerp(b, from), a:Lerp(b, i / n))
+						local p, q = a:Lerp(b, from), a:Lerp(b, i / n)
+						works:railing(p, q)
+						if name:sub(1, 1) == "F" then
+							-- a floor's edge has its upstand, the railing set on it
+							local up = works:block("Upstand", "concrete", p:Min(q) - V(0.45, 0, 0.45), p:Max(q) + V(0.45, 1.1, 0.45), false)
+							up.CastShadow = false
+						end
 						made += 1
 					end
 					from = nil
@@ -302,6 +404,7 @@ return function()
 	model.Name = "Proof"
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local works = Works.new(model, W.ORIGIN, 7)
+	local sight = sightLines()
 	local pit = W.PIT
 	local deep = Works.FLOOR
 
@@ -331,8 +434,12 @@ return function()
 	works:hold("HB1", H.HB1.at, "hookBlock")
 	works:hold("HB3", H.HB3.at, "hookBlock")
 	-- crane 2 and crane 4: girders still slung; crane 5: a freight cage of stock, lowered far down
-	works:load("G2", S.G2, -14, drums[2])
-	works:load("G4", S.G4, -34, drums[4])
+	-- (hoisted high enough that the slings stand steep off the lugs; a lamp clamped to each block, down on its load)
+	works:load("G2", S.G2, -4, drums[2])
+	works:load("G4", S.G4, -24, drums[4])
+	for _, at in { V(90, -4, 252.5), V(90, -24, 427.5) } do
+		works:lamp(at + V(3.3, -1.6, 0), 34, nil, at + V(2.45, -1.6, 0))
+	end
 	works:cage("K5", S.K5, -30, drums[5]) -- on long slings, clear of the rope from the girder above
 	works:block("Lug", "rust", V(89.6, -47, 469), V(90.4, -45.6, 471.8), false)
 	works:hold("SH4", H.SH4.at, "shackle")
@@ -384,6 +491,13 @@ return function()
 	works:ibeam(V(pit.x0, -41.6, 378), V(-56, -41.6, 378), 3, 2)
 	works:block("RunwayGirder", "steel", V(-58.5, -45, 356.5), V(-53.5, -40.1, 411.5))
 	works:hold("EC1", H.EC1.at, "eye")
+	-- the eye hangs from a beam trolley, run out along the beam and left there: its side plates and wheels
+	for _, s in { -1, 1 } do
+		works:block("TrolleyPlate", "rust", V(-118, -44.2, 378 + s * 1.3 - 0.2), V(-112, -39.6, 378 + s * 1.3 + 0.2), false)
+		for _, x in { -116.4, -113.6 } do
+			works:cylinder("TrolleyWheel", "soot", V(x, -42, 378 + s * 0.3), V(x, -42, 378 + s * 1.05), 1.4, false)
+		end
+	end
 	works:bar("EyeBracket", "rust", V(-92, -127.5, 524), V(-92, -127.5, 528), 1, 1, false)
 	works:hold("EC2", H.EC2.at, "eye")
 	-- what was left on the floors: cages of stock on the floor rails, girders and coils waiting to go up
@@ -393,7 +507,6 @@ return function()
 	works:stock("girders", V(-91, -66, 232), 0)
 	works:stock("coil", V(-146, -72, 334), 0)
 	works:lamp(V(-64, -60, 296), 30, nil, V(-64, -66, 296))
-	works:lamp(V(-64, -122, 520), 30, nil, V(-64, -127, 520))
 	task.wait()
 
 	-- the mass the store stands on, down into the haze under its last storey
@@ -405,12 +518,27 @@ return function()
 	end
 
 	-- (d) The offices in the right wall
-	works:office("O1", S.O1, pit.x1)
-	works:office("O2", S.O2, pit.x1, { 188, 230 })
+	-- (no cross wall where a way comes down or goes off, none standing between a place and the next)
+	local function avoid(name: string): { number }
+		local list = {}
+		for _, edge in W.edges do
+			if edge.to == name and edge.from ~= edge.to then
+				table.insert(list, landing(edge).Z)
+			end
+			if edge.from == name and edge.from ~= edge.to then
+				table.insert(list, takeoff(edge).Z)
+			end
+		end
+		return list
+	end
+	works.sight = sight
+	works:office("O1", S.O1, pit.x1, nil, avoid("O1"))
+	works:office("O2", S.O2, pit.x1, { 188, 230 }, avoid("O2"))
 	works:fallen("L3", S.L3)
-	works:office("O3", S.O3, pit.x1, { 270, 320 })
-	works:office("O4", S.O4, pit.x1)
-	works:office("O5", S.O5, pit.x1)
+	works:office("O3", S.O3, pit.x1, { 270, 320 }, avoid("O3"))
+	works:office("O4", S.O4, pit.x1, nil, avoid("O4"))
+	works:office("O5", S.O5, pit.x1, nil, avoid("O5"))
+	works.sight = nil
 	works:fallen("L4", S.L4)
 	works:davit(H.DV1.at, pit.x1)
 	works:hold("DV1", H.DV1.at, "davit")
@@ -468,17 +596,14 @@ return function()
 
 	-- More lamps still on along the ways: on the wall by the racks, on posts at the floors' edges, under the crane
 	-- trolleys, in the cage, in the offices, over the quay
-	for _, at in { V(-218, -11, 140), V(-218, -16, 238), V(-218, -148, 532) } do
+	for _, at in { V(-218, -11, 140), V(-218, -16, 238), V(-218, -139, 498), V(-218, -148, 532) } do
 		works:lamp(at, 30, nil, V(-220, at.Y, at.Z))
 	end
-	for _, foot in { V(-63, -14, 40), V(-63, -20, 120), V(-167, -66, 290), V(-167, -76, 420) } do
+	for _, foot in { V(-63, -14, 40), V(-63, -20, 120), V(-167, -66, 290), V(-63, -72, 346), V(-167, -76, 420), V(-66, -127, 519) } do
 		works:block("LampPost", "rust", foot - V(0.4, 0, 0.4), foot + V(0.4, 10, 0.4))
 		works:lamp(foot + V(0, 10.9, 0), 32)
 	end
-	for _, k in { 2, 4, 5 } do
-		local z = ({ 170, 252, 350, 427, 484 })[k]
-		works:lamp(V(87.6, drums[k] - 1.1, z), 34)
-	end
+	works:lamp(V(87.6, drums[5] - 1.1, 484), 34)
 	works:lamp(V(90, -143, 470), 26)
 	for _, at in { V(218, -16, 200), V(218, -58, 420), V(218, -150, 450) } do
 		works:lamp(at, 30, nil, V(220, at.Y, at.Z))
@@ -487,6 +612,16 @@ return function()
 		works:lamp(V(x, -204, 558.6), 36, nil, V(x, -204, 560))
 	end
 	works:lamp(V(-125, -172, 558.6), 30, nil, V(-125, -172, 560))
+	-- the edges the ways go off from, marked as a works marks its loading edges
+	lips(works)
+	-- K5's roof, edged in the pale paint a cage's lifting frame is picked out in, to be found from the girder above
+	do
+		local c, half = S.K5.cf.Position, S.K5.size / 2
+		local top = c.Y + half.Y
+		for _, s in { -1, 1 } do
+			works:block("LipPaint", "edge", V(c.X + s * (half.X - 0.9) - 0.6, top, c.Z - half.Z + 0.6), V(c.X + s * (half.X - 0.9) + 0.6, top + 0.04, c.Z + half.Z - 0.6), false).CastShadow = false
+		end
+	end
 	task.wait()
 
 	-- The second pass: what the ways hang in. Nothing solid of it is built in a flight or over a place stood on.
@@ -494,9 +629,9 @@ return function()
 	works.keep = keep
 	works.dressing = true
 	-- the store round the freight floors, the building the pit was cut through, seen into from the edge
-	works.sight = sightLines()
+	-- (and from here on nothing, solid or not, between a place a way goes off from and the place it comes down on)
+	works.sight = sight
 	works:store()
-	works.sight = nil
 	task.wait()
 	-- the roof over the pit: slots down its length over the racks, the middle, the crane line and the offices, and
 	-- a bay fallen in over the middle
@@ -506,6 +641,14 @@ return function()
 	local torn = { F1 = { "z1", "x0" }, F1b = { "z0", "z1" }, F2 = { "z1", "x1" }, F2b = { "z1" }, F3 = { "z0" }, F4 = { "z1" } }
 	local railed = railings(works, paths, torn)
 	works.keep = paths
+	-- the freight floors furnished as the storeys they are, each with its storey and bay painted on it
+	local furnished = 0
+	for name, mark in { F1 = { "21", -160, 60 }, F1b = { "22", -84, 100 }, F2 = { "31", -158, 228 }, F2b = { "32", -84, 320 },
+		F3 = { "33", -84, 404 }, F4 = { "41", -158, 509 } } do
+		furnished += works:storey(S[name], torn[name])
+		number(works, mark[1], V(mark[2], S[name].cf.Y + S[name].size.Y / 2, mark[3]), 7)
+		task.wait()
+	end
 	for _, pile in {
 		{ "girders", V(-68, -14, 30), 0 }, { "plate", V(-70, -20, 136), 0.2 }, { "coil", V(-158, -66, 276), 0 },
 		{ "plate", V(-66, -66, 226), -0.3 }, { "girders", V(-150, -76, 428), 0 }, { "plate", V(-30, W.QUAY, 500), 0.3 },
@@ -549,7 +692,9 @@ return function()
 	model:SetAttribute("Landing", W.ORIGIN + LANDING + V(0, 3, 0))
 	model.Parent = workspace
 	-- the feed: what the Mouth is for, stock still going up out of the haze to the builders (ties found by rays)
+	works.sight = nil -- (the feed's tower stands between the ways, in none of their looks)
 	local moving = works:feed()
+	works.sight = sight
 	task.wait()
 	-- no cable strung or hung through the hoist's lines, where the cradles go by
 	local ways = works.keep
@@ -567,10 +712,11 @@ return function()
 		end
 		return ways(cf, size, margin)
 	end
-	local strung, hung = works:wires(walls, 80, 9)
-	local knots = works:knots(12)
-	local draped = works:drapes(8)
+	local strung, hung = works:wires(walls, 50, 6)
+	local knots = works:knots(5)
+	local draped = works:drapes(7)
 	works.dressing = false
+	works.sight = nil
 	local gone = prune(model, works.extras)
-	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings; the feed: {moving} parts moving)`
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings, {furnished} parts furnishing the floors; the feed: {moving} parts moving)`
 end
