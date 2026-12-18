@@ -17,6 +17,7 @@ local World = ReplicatedStorage:WaitForChild("World")
 local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
 local Chapters = require(World:WaitForChild("Chapters"))
 local Movers = require(World:WaitForChild("Movers"))
+local Readout = require(World:WaitForChild("Readout"))
 local Shake = require(World:WaitForChild("Shake"))
 local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
@@ -43,6 +44,8 @@ local function announce(name: string, amount: number?)
 end
 local checkpoint: Vector3? = nil
 local deepest = 0
+local progressKnown = false -- until the save is read, a pad may be one this player reached long ago
+local deaths = 0 -- this session's; kept on the player's "Deaths" attribute for whatever shows it
 local stride = 0
 local nextDistantNoise = 12
 local trembling = false
@@ -87,7 +90,14 @@ local function onCharacter(character: Model)
 	effects = Effects.new(character, body.muzzle, true)
 	new.muzzle = body.muzzle
 	new.onDeath = function()
+		-- A far boom and a word, a moment before the dark
+		deaths += 1
+		player:SetAttribute("Deaths", deaths)
+		sound.play("Fallen")
+		hud.fallen(Readout.fallen(deaths))
+		task.wait(0.35)
 		respawn(new)
+		hud.fallen(nil)
 	end
 	new.onLand = function(impact: number)
 		dip = math.clamp(impact / 60, 0, 1.6)
@@ -233,6 +243,10 @@ task.spawn(function()
 				if index > deepest then
 					deepest = index
 					remotes.Reached:FireServer(index)
+					if progressKnown then -- a new pad answers; one reached before, or the one respawned on, does not
+						sound.play("Checkpoint")
+						hud.notice(Readout.checkpoint(index, position.Y)) -- the same depth as the readout's
+					end
 				end
 			end
 		end
@@ -321,10 +335,13 @@ task.spawn(function()
 	local ok, progress = pcall(function()
 		return remotes:WaitForChild("GetProgress"):InvokeServer()
 	end)
+	if ok and progress and progress.checkpoint then
+		deepest = math.max(deepest, progress.checkpoint)
+	end
+	progressKnown = true
 	if not ok or not progress or progress.checkpoint == 0 or not progress.spot then
 		return
 	end
-	deepest = math.max(deepest, progress.checkpoint)
 	checkpoint = progress.spot
 	while not controller do
 		task.wait()

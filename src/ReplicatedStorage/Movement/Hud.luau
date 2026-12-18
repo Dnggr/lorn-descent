@@ -1,14 +1,16 @@
--- Minimal monochrome HUD: reticle, stamina, health, speed, fade. Client only.
+-- Minimal monochrome HUD: reticle, stamina, health, speed, depth, passing lines, fade. Client only.
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local C = require(script.Parent.Config)
+local Readout = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Readout"))
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 70, 50)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel"
+local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use"
+local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use"
+local TRACK = 140 -- pixels from roof to gate on the descent mark
 
 local function make(class: string, props, parent: Instance?)
 	local instance = Instance.new(class)
@@ -91,6 +93,41 @@ function Hud.create()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refreshHints)
 	refreshHints()
 
+	-- How far down, top right: metres, and a thin line from the roof to the gate that fills as the player descends
+	local depth = label(gui, {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -24, 0, 60), Size = UDim2.fromOffset(160, 16),
+		TextTransparency = 0.5,
+	})
+	depth.TextXAlignment = Enum.TextXAlignment.Right
+	local track = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -25, 0, 82), Size = UDim2.fromOffset(1, TRACK),
+		BackgroundColor3 = WHITE, BackgroundTransparency = 0.88, BorderSizePixel = 0,
+	}, gui)
+	local filled = make("Frame", {
+		Size = UDim2.fromScale(1, 0), BackgroundColor3 = WHITE, BackgroundTransparency = 0.5, BorderSizePixel = 0,
+	}, track)
+	local here = make("Frame", { -- a short tick where the player is
+		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(5, 1),
+		BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, BorderSizePixel = 0,
+	}, track)
+	local shownMetres = -1
+
+	-- A line that comes and goes below the middle of the view: a checkpoint reached
+	local notice = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromOffset(420, 20),
+		TextTransparency = 1,
+	})
+	notice.TextSize = 15
+	local noticeCount = 0
+
+	-- The word after a fall sits above the black of the fade
+	local fallGui = make("ScreenGui", { Name = "Fallen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 11 }, playerGui)
+	local fallen = label(fallGui, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -40, 0, 24),
+		TextTransparency = 1,
+	})
+	fallen.TextSize = 18
+
 	local hud = {}
 
 	function hud.update(controller)
@@ -108,6 +145,38 @@ function Hud.create()
 		health.Size = UDim2.fromScale(controller.health / 100, 1)
 		health.Parent.Visible = controller.health < 100
 		speed.Text = string.format("%03d  %s", controller.velocity.Magnitude, string.upper(controller.state))
+		local y = controller.root.Position.Y
+		local metres = Readout.metres(y)
+		if metres ~= shownMetres then
+			shownMetres = metres
+			depth.Text = Readout.depth(y)
+			local progress = Readout.progress(y)
+			filled.Size = UDim2.fromScale(1, progress)
+			here.Position = UDim2.fromScale(1, progress)
+		end
+	end
+
+	-- Fades a line in, holds it, fades it out. A newer line takes over.
+	function hud.notice(text: string)
+		noticeCount += 1
+		local mine = noticeCount
+		notice.Text = text
+		TweenService:Create(notice, TweenInfo.new(0.4), { TextTransparency = 0.15 }):Play()
+		task.delay(2.6, function()
+			if noticeCount == mine then
+				TweenService:Create(notice, TweenInfo.new(1.2), { TextTransparency = 1 }):Play()
+			end
+		end)
+	end
+
+	-- The word after a fall: shown while the view goes black, gone soon after it comes back.
+	function hud.fallen(text: string?)
+		if text then
+			fallen.Text = text
+			TweenService:Create(fallen, TweenInfo.new(0.2), { TextTransparency = 0.1 }):Play()
+		else
+			TweenService:Create(fallen, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
+		end
 	end
 
 	function hud.fade(transparency: number, seconds: number)

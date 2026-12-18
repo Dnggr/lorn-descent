@@ -12,6 +12,8 @@ local SFX = {
 	Step = { asset = "rbxasset://sounds/action_jump_land.mp3", volume = 0.14, speed = 1.5 },
 	Land = { asset = "rbxasset://sounds/action_jump_land.mp3", volume = 0.6, speed = 0.8 },
 	Jump = { asset = "rbxasset://sounds/action_jump.mp3", volume = 0.2, speed = 1 },
+	Checkpoint = { asset = "rbxassetid://9113394571", volume = 0.3, speed = 1.15 }, -- the terminal's tone, a little brighter
+	Fallen = { asset = "rbxassetid://9116710994", volume = 0.55, speed = 0.22 }, -- the clank, slowed into a far boom
 }
 local MUSIC = { 140273210853539, 114389801382075, 120398838451788, 131435323953218 }
 local MUSIC_VOLUME = 0.35

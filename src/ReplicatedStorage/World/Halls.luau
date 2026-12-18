@@ -38,6 +38,7 @@ local Halls = {
 	},
 	{
 		chapter = 3, name = "LANTERN ROWS", build = "Canyon", seed = 301, route = "Lanterns", walls = "houses",
+		line = "Every door has a lamp beside it. Most of them are lit.",
 		scope = "Nine thousand people lived on this street. Forty-one still do.",
 	},
 	{
