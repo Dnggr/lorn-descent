@@ -55,7 +55,7 @@ return function(t)
 		end
 	end)
 
-	-- The first pass of the big structure is grey: shapes and route only. Turn Halls.grey off and this has to change.
+	-- The first pass of the big structure was grey: shapes and route only. Dressed, Survey_Test counts what is there.
 	t.test("a grey map has nothing to switch on, nobody to talk to and nothing to press", function()
 		if not Halls.grey then
 			return
