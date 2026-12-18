@@ -66,10 +66,15 @@ local LOGS = {
 }
 
 local Story = {}
-for _, hall in LOGS do
-	for _, text in hall do
+-- Which hall each checkpoint is in, by its number (the gate is in the last). Not part of the list itself.
+local hallOf = {}
+for hall, logs in LOGS do
+	for _, text in logs do
 		table.insert(Story, `LOG {#Story + 1}. {text}`)
+		hallOf[#Story] = hall
 	end
 end
+hallOf[#Story + 1] = #LOGS
+Story.hallOf = hallOf
 table.insert(Story, "THE GATE. It is warm. Something on the other side is breathing, slowly, like leaves. It does not open for a hand. It is asking what you will leave behind.")
 return Story

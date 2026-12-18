@@ -99,6 +99,7 @@ local function onCharacter(character: Model)
 		-- A far boom and a word, a moment before the dark
 		deaths += 1
 		player:SetAttribute("Deaths", deaths)
+		remotes.Fell:FireServer() -- counted for the analytics, where the server last saw this player
 		sound.play("Fallen")
 		hud.fallen(Readout.fallen(deaths))
 		task.wait(0.35)

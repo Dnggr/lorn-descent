@@ -80,6 +80,9 @@ local function close()
 		return
 	end
 	open = false
+	task.spawn(function() -- for the analytics: the server says whether this was solo
+		ReplicatedStorage:WaitForChild("ProgressRemotes"):WaitForChild("MenuClosed"):FireServer()
+	end)
 	RunService:UnbindFromRenderStep("MenuMouse")
 	gui:Destroy()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

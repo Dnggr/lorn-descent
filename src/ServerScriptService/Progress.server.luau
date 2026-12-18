@@ -1,4 +1,5 @@
--- Saves how far each player has descended, which terminals they have heard and what they have put right.
+-- Saves how far each player has descended, which terminals they have heard and what they have put right,
+-- and tells the analytics (see World/Funnel) what it can vouch for: steps are taken from what this script checks.
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +8,8 @@ local World = ReplicatedStorage:WaitForChild("World")
 local LAST_CHECKPOINT = #require(World:WaitForChild("Story"))
 local Tasks = require(World:WaitForChild("Tasks"))
 local Lessons = require(World:WaitForChild("Lessons"))
+local Funnel = require(World:WaitForChild("Funnel"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local SAVE_INTERVAL = 90
 
 local remotes = Instance.new("Folder")
@@ -26,6 +29,13 @@ taskDone.Parent = remotes
 local learnedRemote = Instance.new("RemoteEvent")
 learnedRemote.Name = "Learned"
 learnedRemote.Parent = remotes
+-- For the analytics only: the menu closed, and a fall. Neither moves progress; both are paced.
+local menuClosed = Instance.new("RemoteEvent")
+menuClosed.Name = "MenuClosed"
+menuClosed.Parent = remotes
+local fell = Instance.new("RemoteEvent")
+fell.Name = "Fell"
+fell.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local okStore, store = pcall(function()
@@ -34,7 +44,8 @@ end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))
 end
-local states = {} -- player -> { checkpoint, heard, tasks, learned, dirty, loaded, canSave }
+local states = {} -- player -> { checkpoint, heard, tasks, learned, funnel, dirty, loaded, canSave, joinedAt, menu }
+local fallPace = Funnel.pace(2) -- a fall takes longer than this to come back from
 
 local function key(player: Player): string
 	return "User_" .. player.UserId
@@ -48,7 +59,10 @@ local function spotFor(index: number): Vector3?
 end
 
 local function load(player: Player)
-	local state = { checkpoint = 0, heard = {}, tasks = {}, learned = {}, dirty = false, loaded = false, canSave = false }
+	local state = {
+		checkpoint = 0, heard = {}, tasks = {}, learned = {}, funnel = {}, dirty = false, loaded = false, canSave = false,
+		joinedAt = os.time(), menu = false, -- wall time: a session is minutes long
+	}
 	states[player] = state
 	for attempt = 1, if okStore then 3 else 0 do
 		local ok, data = pcall(function()
@@ -60,6 +74,7 @@ local function load(player: Player)
 				state.heard = if type(data.heard) == "table" then data.heard else {}
 				state.tasks = if type(data.tasks) == "table" then data.tasks else {}
 				state.learned = if type(data.learned) == "table" then data.learned else {} -- saves from before lessons lack it
+				state.funnel = if type(data.funnel) == "table" then data.funnel else {} -- funnel steps already sent, ever
 			end
 			state.canSave = true -- never overwrite a save that could not be read
 			break
@@ -81,13 +96,26 @@ local function save(player: Player)
 	state.dirty = false
 	local ok, err = pcall(function()
 		store:UpdateAsync(key(player), function()
-			return { checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned }, { player.UserId }
+			return {
+				checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
+			}, { player.UserId }
 		end)
 	end)
 	if not ok then
 		state.dirty = true
 		warn("Progress save failed: " .. tostring(err))
 	end
+end
+
+-- A step of the first-session funnel, sent once per player ever: the save remembers it.
+local function mark(player: Player, step: number, fields: { [string]: string }?)
+	local state = states[player]
+	if not state or not state.loaded or table.find(state.funnel, step) then
+		return
+	end
+	table.insert(state.funnel, step)
+	state.dirty = true
+	Analytics.step(player, step, fields)
 end
 
 getProgress.OnServerInvoke = function(player: Player)
@@ -114,6 +142,10 @@ learnedRemote.OnServerEvent:Connect(function(player: Player, id: any)
 	if state and state.loaded and Lessons.valid(id) and not table.find(state.learned, id) then
 		table.insert(state.learned, id)
 		state.dirty = true
+		Analytics.event(player, "Lesson", 1, Funnel.fields(state.checkpoint, "Lesson - " .. id))
+		if id == "hook" then -- learned by taking a hold
+			mark(player, Funnel.step("First Hook"))
+		end
 	end
 end)
 
@@ -137,6 +169,12 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 		state.tasks = {}
 		state.dirty = true
 	elseif validIndex(index) and index > state.checkpoint and nearSpot(player, index, 60) then
+		-- Every hall opened on the way here counts, pads skipped or not
+		for passed = state.checkpoint + 1, index do
+			for _, step in Funnel.forCheckpoint(passed) do
+				mark(player, step)
+			end
+		end
 		state.checkpoint = index
 		state.dirty = true
 	end
@@ -167,13 +205,42 @@ taskDone.OnServerEvent:Connect(function(player: Player, chapter: any, index: any
 	end
 end)
 
-Players.PlayerAdded:Connect(load)
+-- The menu's buttons are on the client; whether this is a solo server is the server's to say.
+menuClosed.OnServerEvent:Connect(function(player: Player)
+	local state = states[player]
+	if state and state.loaded and not state.menu then
+		state.menu = true
+		mark(player, Funnel.step("Menu Closed"), { CustomField01 = if game.PrivateServerId ~= "" then "Mode - Solo" else "Mode - Multiplayer" })
+	end
+end)
+
+-- A fall, where it happened: the hall and pad come from the save, not from the client.
+fell.OnServerEvent:Connect(function(player: Player)
+	local state = states[player]
+	if state and state.loaded and fallPace:allow(player, os.clock()) then
+		Analytics.event(player, "Fall", 1, Funnel.fields(state.checkpoint))
+	end
+end)
+
+local function joined(player: Player)
+	load(player)
+	mark(player, Funnel.step("Joined"))
+end
+Players.PlayerAdded:Connect(joined)
 for _, player in Players:GetPlayers() do
 	if not states[player] then
-		task.spawn(load, player)
+		task.spawn(joined, player)
 	end
 end
 Players.PlayerRemoving:Connect(function(player: Player)
+	local state = states[player]
+	if state and state.loaded then
+		-- Where players stop: the deepest pad as the value, so its spread shows; the session's length in buckets
+		local fields = Funnel.fields(state.checkpoint)
+		fields.CustomField02 = Funnel.minutes(os.time() - state.joinedAt)
+		Analytics.event(player, "Left", state.checkpoint, fields)
+	end
+	fallPace:forget(player)
 	save(player)
 	states[player] = nil
 end)
