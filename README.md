@@ -36,7 +36,10 @@ Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of 
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.
 The hook **snaps**: aim within 8 degrees of a hold with nothing in the way and it takes that hold; the ring on screen sits on the hold it would take (`SnapAngle` in `Movement/Config`).
-Hook a **wire** and you roll downhill along it. Builders can be hooked too, until they lose patience.
+Hook a **wire** and you roll downhill along it.
+
+You see your own body in first person, from the neck down, with the grapple launcher strapped to the right forearm; the rope leaves its barrel.
+`Movement/Pose` works out how the body is held from a few numbers (state, speed, stride, where the hook is), `Movement/Body` puts that on the character's joints and builds the launcher, and `Movement/Effects` adds dust, sparks, a flash at the launcher and streaks of air at speed. All three are built on each client and take any character, so other players' bodies can use them too. Builders can be hooked too, until they lose patience.
 
 Touch has on-screen buttons.
 

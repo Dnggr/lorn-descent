@@ -47,6 +47,7 @@ function Controller.new(character: Model, actions)
 		params = params,
 		hookParams = hookParams,
 		hookOverlap = hookOverlap,
+		muzzle = nil, -- where the rope leaves from, if the body wears a launcher
 		holds = nil, -- the holds in reach, as last looked up
 		holdsAt = 0,
 		holdsFrom = Vector3.zero,
@@ -268,18 +269,21 @@ function Controller:fireGrapple()
 	hook.CanCollide = false
 	hook.CanQuery = false
 	hook.CanTouch = false
-	hook.Position = self.root.Position
-
-	local from = Instance.new("Attachment")
-	from.Position = Vector3.new(0.9, 0.2, -0.8)
-	from.Parent = self.root
+	-- The rope leaves the launcher on the forearm, where there is one
+	local from = self.muzzle
+	if not from then
+		from = Instance.new("Attachment")
+		from.Position = Vector3.new(0.9, 0.2, -0.8)
+		from.Parent = self.root
+	end
+	hook.Position = from.WorldPosition
 	local to = Instance.new("Attachment")
 	to.Parent = hook
 	local line = Instance.new("Beam")
 	line.Attachment0 = from
 	line.Attachment1 = to
-	line.Width0 = 0.03
-	line.Width1 = 0.1
+	line.Width0 = 0.05
+	line.Width1 = 0.09
 	line.FaceCamera = true
 	line.LightInfluence = 0
 	line.Color = ColorSequence.new(Color3.new(0.85, 0.88, 0.9))
@@ -309,7 +313,9 @@ function Controller:releaseGrapple()
 	end
 	self.rope = nil
 	rope.hook:Destroy()
-	rope.from:Destroy()
+	if rope.from ~= self.muzzle then
+		rope.from:Destroy()
+	end
 end
 
 -- Moves the hook, then limits velocity to the rope.
@@ -326,7 +332,7 @@ function Controller:updateRope(dt: number)
 	if not rope.length then
 		local alpha = if rope.travel > 0 then (self.time - rope.firedAt) / rope.travel else 1
 		if alpha < 1 then
-			rope.hook.Position = self.root.Position:Lerp(anchor, alpha)
+			rope.hook.Position = rope.from.WorldPosition:Lerp(anchor, alpha)
 			return
 		end
 		if self:fallingTooFast() then

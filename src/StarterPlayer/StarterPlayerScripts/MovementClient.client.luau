@@ -5,7 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Movement = ReplicatedStorage:WaitForChild("Movement")
+local Body = require(Movement:WaitForChild("Body"))
 local C = require(Movement:WaitForChild("Config"))
+local Effects = require(Movement:WaitForChild("Effects"))
 local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
@@ -19,19 +21,22 @@ local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
 
 local BASE_FOV = 78
+local EYE_AHEAD = 0.85
 
 local player = Players.LocalPlayer
 local actions = Inputs.create()
 local hud = Hud.create()
 local sound = Soundscape.create()
 local controller = nil
+local body, effects = nil, nil
+local phase = 0 -- of the stride, for the body and the sway of the eye
 local checkpoint: Vector3? = nil
 local deepest = 0
 local stride = 0
 local nextDistantNoise = 12
 local trembling = false
 local holdY = math.huge -- where a fall is counted from; see Motion.voidFall
-local roll, fov, headOffset, dip = 0, BASE_FOV, 0, 0
+local roll, fov, headOffset, dip, bob = 0, BASE_FOV, 0, 0, 0
 
 local function spawnPoint(part: BasePart): Vector3
 	return part.Position + Vector3.yAxis * (part.Size.Y / 2 + 4)
@@ -62,7 +67,14 @@ local function onCharacter(character: Model)
 	if controller then
 		controller:destroy()
 	end
+	if body then
+		body:destroy()
+		effects:destroy()
+	end
 	local new = Controller.new(character, actions)
+	body = Body.new(character, true)
+	effects = Effects.new(character, body.muzzle, true)
+	new.muzzle = body.muzzle
 	new.onDeath = function()
 		respawn(new)
 	end
@@ -73,9 +85,12 @@ local function onCharacter(character: Model)
 		end
 		if impact > 12 then
 			sound.play("Land", math.clamp(impact / 70, 0.25, 1.4))
+			effects:event("Land", impact)
 		end
 	end
 	new.onEvent = function(name: string)
+		local rope = new.rope
+		effects:event(name, nil, if rope then rope.hook.Position else nil)
 		if name == "Tear" then
 			Shake.add(0.45)
 			sound.play("Creak", 2)
@@ -123,11 +138,27 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local moving = controller.velocity.Magnitude
 	if (controller.state == "Ground" or controller.state == "WallRun") and moving > 4 then
 		stride += moving * dt
+		phase += moving * dt / 7 * math.pi
 		if stride > 7 then
 			stride = 0
 			sound.play("Step", math.clamp(moving / 24, 0.5, 1.3))
+			effects:event("Step")
 		end
 	end
+	-- The body, and what it throws up
+	local root = controller.root
+	local hookOut = controller.rope
+	local shoulder = controller.character:FindFirstChild("RightUpperArm")
+	local wall = 0
+	if controller.state == "WallRun" then
+		wall = if controller.wallNormal:Dot(root.CFrame.RightVector) < 0 then 1 else -1
+	end
+	local pose = {
+		state = controller.state, speed = moving, phase = phase, low = controller.low, rise = controller.velocity.Y, wall = wall,
+		aim = if hookOut and shoulder then root.CFrame:VectorToObjectSpace((hookOut.hook.Position - shoulder.Position).Unit) else nil,
+	}
+	body:update(dt, pose)
+	effects:step(pose)
 	local height = controller.root.Position.Y
 	local depth = math.clamp(-height / Chapters.gateDepth, 0, 1)
 	local _, _, tremor = Movers.tremor(workspace:GetServerTimeNow())
@@ -208,12 +239,23 @@ RunService:BindToRenderStep("MovementCamera", Enum.RenderPriority.Camera.Value +
 	end
 	roll += (targetRoll - roll) * blend
 	local speed = controller.velocity.Magnitude
+	-- The eye rides the stride a little
+	local stepping = if controller.state == "Ground" and not controller.low then math.clamp(speed / 30, 0, 1) else 0
+	bob += (stepping - bob) * blend
 	fov += (BASE_FOV + math.clamp((speed - 25) / 75, 0, 1) * 20 - fov) * blend * 0.5
 	headOffset += ((if controller.low then -0.9 else 0) - headOffset) * blend
 	dip += (0 - dip) * blend * 0.7
 
 	camera.FieldOfView = fov
-	camera.CFrame = camera.CFrame * CFrame.new(0, headOffset - dip, 0) * CFrame.Angles(0, 0, roll) * Shake.sample(dt)
+	-- The eye sits in front of the face, not inside the neck, or looking down shows only the collar
+	local ahead = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if ahead.Magnitude > 0.05 then
+		camera.CFrame += ahead.Unit * EYE_AHEAD
+	end
+	camera.CFrame = camera.CFrame * CFrame.new(math.sin(phase) * 0.05 * bob, headOffset - dip + math.abs(math.sin(phase)) * 0.09 * bob, 0)
+		* CFrame.Angles(0, 0, roll + math.sin(phase) * math.rad(0.5) * bob) * Shake.sample(dt)
+	body:show()
+	effects:render(camera.CFrame, speed)
 	hud.update(controller)
 end)
 
