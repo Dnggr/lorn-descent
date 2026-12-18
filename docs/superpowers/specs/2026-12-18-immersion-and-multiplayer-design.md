@@ -38,7 +38,21 @@ Redemption 2"; more immersion.
 4. Main menu: solo play (a reserved private server) or multiplayer (public, 7 at most).
 5. Lighting: after the map is dressed. Frame rate measured before and after; a low setting kept.
 
+## Built after the user's second message (2026-12-18)
+- The user said the "lag" was the camera shake. The old shake wobbled evenly about six times a second and could
+  move the view a third of a stud between frames. The new one moved it 0.024 studs at most through a tremor in play.
+  Each jolt has its own size, lean and pattern, and things rattle at random while the city moves.
+- With the hook out the elbow hangs below the rope, so the arm comes up from the lower right corner.
+- Multiplayer: `Wire`, `BodyRelay`, `Others`, `OthersClient`. Looked at with four stand-in bodies on one client
+  (running, sliding, hooked with a rope, on a wall). Never run with two real players.
+- Main menu: solo or multiplayer. Clicking multiplayer was checked in play. Solo's move to a private server cannot
+  run in Studio and has never run.
+- Distant stand-ins (SLIM) are wired but off (`Halls.standIns`): turned on in an unpublished place they produced
+  only failed downloads.
+
 ## Not checked
+- Two real players together; a player arriving or leaving mid-game; a far-off player's body loading and unloading.
+- Solo play outside Studio.
 - The body was looked at standing, running and with the hook out. Sliding, wall-running, climbing and falling poses
   are tested as numbers only, not looked at.
 - Avatars other than the one in Studio (other body shapes, layered clothing) have not been tried.

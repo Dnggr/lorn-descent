@@ -12,6 +12,7 @@ local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
 local Motion = require(Movement:WaitForChild("Motion"))
+local Wire = require(Movement:WaitForChild("Wire"))
 local World = ReplicatedStorage:WaitForChild("World")
 local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
 local Chapters = require(World:WaitForChild("Chapters"))
@@ -19,6 +20,8 @@ local Movers = require(World:WaitForChild("Movers"))
 local Shake = require(World:WaitForChild("Shake"))
 local Soundscape = require(World:WaitForChild("Soundscape"))
 local remotes = ReplicatedStorage:WaitForChild("ProgressRemotes")
+local bodyRemotes = ReplicatedStorage:WaitForChild("BodyRemotes")
+local SEND_EVERY = 1 / 12 -- how often the others are told how this body is held
 
 local BASE_FOV = 78
 local EYE_AHEAD = 0.85
@@ -30,6 +33,14 @@ local sound = Soundscape.create()
 local controller = nil
 local body, effects = nil, nil
 local phase = 0 -- of the stride, for the body and the sway of the eye
+local sendIn, nextRattle = 0, 0
+
+-- Tells the other players something happened to this body, if there are any.
+local function announce(name: string, amount: number?)
+	if #Players:GetPlayers() > 1 then
+		bodyRemotes.Happened:FireServer(name, amount)
+	end
+end
 local checkpoint: Vector3? = nil
 local deepest = 0
 local stride = 0
@@ -86,11 +97,13 @@ local function onCharacter(character: Model)
 		if impact > 12 then
 			sound.play("Land", math.clamp(impact / 70, 0.25, 1.4))
 			effects:event("Land", impact)
+			announce("Land", impact)
 		end
 	end
 	new.onEvent = function(name: string)
 		local rope = new.rope
 		effects:event(name, nil, if rope then rope.hook.Position else nil)
+		announce(name)
 		if name == "Tear" then
 			Shake.add(0.45)
 			sound.play("Creak", 2)
@@ -143,6 +156,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 			stride = 0
 			sound.play("Step", math.clamp(moving / 24, 0.5, 1.3))
 			effects:event("Step")
+			announce("Step")
 		end
 	end
 	-- The body, and what it throws up
@@ -159,6 +173,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 	}
 	body:update(dt, pose)
 	effects:step(pose)
+	sendIn -= dt
+	if sendIn <= 0 and #Players:GetPlayers() > 1 then
+		sendIn = SEND_EVERY
+		bodyRemotes.Pose:FireServer(Wire.pack(pose, if hookOut then hookOut.hook.Position else nil))
+	end
 	local height = controller.root.Position.Y
 	local depth = math.clamp(-height / Chapters.gateDepth, 0, 1)
 	local _, _, tremor = Movers.tremor(workspace:GetServerTimeNow())
@@ -166,6 +185,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 		trembling = tremor > 0
 		sound.play("Clank", if trembling then 4 else 2.5)
 		sound.play(if trembling then "Creak" else "Land", if trembling then 3 else 1)
+	end
+	-- While the city moves, things rattle and groan at no set beat
+	nextRattle -= dt
+	if tremor > 0 and nextRattle <= 0 then
+		nextRattle = 0.35 + math.random() * 1.3
+		sound.play(if math.random() < 0.6 then "Clank" else "Creak", tremor * (0.5 + math.random() * 1.5))
 	end
 	local tight = workspace:GetAttribute("Tight") == true
 	sound.update(dt, Chapters.indexAt(height), depth, moving, tremor, tight)

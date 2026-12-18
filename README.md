@@ -39,7 +39,13 @@ The hook **snaps**: aim within 8 degrees of a hold with nothing in the way and i
 Hook a **wire** and you roll downhill along it.
 
 You see your own body in first person, from the neck down, with the grapple launcher strapped to the right forearm; the rope leaves its barrel.
-`Movement/Pose` works out how the body is held from a few numbers (state, speed, stride, where the hook is), `Movement/Body` puts that on the character's joints and builds the launcher, and `Movement/Effects` adds dust, sparks, a flash at the launcher and streaks of air at speed. All three are built on each client and take any character, so other players' bodies can use them too. Builders can be hooked too, until they lose patience.
+`Movement/Pose` works out how the body is held from a few numbers (state, speed, stride, where the hook is), `Movement/Body` puts that on the character's joints and builds the launcher, and `Movement/Effects` adds dust, sparks, a flash at the launcher and streaks of air at speed. All three are built on each client and take any character, so other players' bodies use them too.
+
+**Multiplayer** is co-op with shared progress. Each game tells the others how its body is held and where its hook is twelve times a second (`Movement/Wire`, passed on by `BodyRelay`), and every client draws the others' bodies, launchers and ropes from that (`Movement/Others`). The **main menu** offers solo play (a private server of your own; in Studio it just starts) or multiplayer (the server you are in). Set the most players per server to 7 in the place's settings on the Roblox website: a script cannot. Tests and tools pass the menu with `player:SetAttribute("Menu", false)`.
+
+The camera's shake (`World/Shake`) drifts in slow swells and never jumps between frames; no two jolts are alike, and while the city moves things rattle at no set beat.
+
+`Halls.standIns = true` asks Roblox to draw unloaded halls in the distance as cheap stand-ins. Turn it on only after the place is published with Team Create on, then rebuild; before that it only fills the log with failed downloads. Builders can be hooked too, until they lose patience.
 
 Touch has on-screen buttons.
 

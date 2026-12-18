@@ -61,11 +61,15 @@ return function(t)
 		expect.truthy(limb(falling, "RightShoulder").X > limb(rising, "RightShoulder").X)
 	end)
 
-	t.test("with the hook out, the right arm points along the rope and the left does not", function()
-		for _, aim in { Vector3.new(0.3, 0.8, -0.5).Unit, Vector3.new(-0.4, 0.1, -0.9).Unit, Vector3.new(0, -0.6, -0.8).Unit } do
+	t.test("with the hook out, the right forearm lies along the rope and the elbow hangs below it", function()
+		for _, aim in { Vector3.new(0.3, 0.8, -0.5).Unit, Vector3.new(-0.4, 0.1, -0.9).Unit, Vector3.new(0, -0.3, -0.95).Unit } do
 			local pose = of({ state = "Air", aim = aim })
-			expect.truthy(limb(pose, "RightShoulder"):Dot(aim) > 0.97)
-			expect.truthy(turn(pose, "RightElbow") < 0.2)
+			local upper = limb(pose, "RightShoulder")
+			local forearm = (pose.RightShoulder * pose.RightElbow):VectorToWorldSpace(DOWN)
+			expect.truthy(forearm:Dot(aim) > 0.97)
+			-- held straight out, the arm would fill the edge of the player's own view
+			expect.truthy(upper.Y < aim.Y - 0.15)
+			expect.truthy(upper:Dot(aim) < 0.95)
 			expect.truthy(limb(pose, "LeftShoulder"):Dot(aim) < 0.9)
 		end
 	end)

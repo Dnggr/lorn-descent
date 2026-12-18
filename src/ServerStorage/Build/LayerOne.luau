@@ -165,6 +165,24 @@ return function()
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 		end
 	end
+	-- What is unloaded in the distance can be drawn as a cheap stand-in made by Roblox (SLIM). Roblox makes the
+	-- stand-ins when the place is published with Team Create on; until then asking for them only fills the log
+	-- with failed downloads, so it waits for Halls.standIns. Only what never changes: not machinery, not anything
+	-- a task touches, and not the warrens, which are shut inside their piers.
+	local slim = 0
+	pcall(function()
+		if not Halls.standIns then
+			return
+		end
+		for _, model in layer:GetDescendants() do
+			if model:IsA("Model") and model.ModelStreamingMode == Enum.ModelStreamingMode.Atomic and #model:GetTags() == 0
+				and not model.Name:match("^Warren") and not model:FindFirstChildWhichIsA("Humanoid", true) then
+				model.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
+				slim += 1
+			end
+		end
+	end)
+	workspace:SetAttribute("StandIns", slim)
 
 	local flicker, where = settle(layer)
 	if flicker > 0 then

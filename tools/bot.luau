@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
+player:SetAttribute("Menu", false) -- past the main menu
 local character = player.Character
 local root = character.HumanoidRootPart
 local Controller = require(ReplicatedStorage.Movement.Controller)

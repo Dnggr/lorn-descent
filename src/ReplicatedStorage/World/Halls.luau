@@ -67,6 +67,7 @@ local Halls = {
 
 -- The first pass of the big structure: shapes, routes and warrens only. While this is on, halls 2 to 12 are built
 -- without anything to switch on, talk to, look through or press, and every way down is open. See Build.Void.
+Halls.standIns = false -- true once the place is published with Team Create: see Build/LayerOne
 Halls.grey = true
 
 -- The hall at a height. layer is workspace.LayerOne, where the builder notes the top of each.

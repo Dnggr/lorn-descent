@@ -69,9 +69,11 @@ function Pose.of(input): { [string]: CFrame }
 		pose.Waist = rx(-0.1 + 0.2 * fall)
 	end
 	if input.aim then
-		-- The launcher is on the right forearm: the whole arm lies along the rope
-		pose.RightShoulder = CFrame.fromRotationBetweenVectors(DOWN, input.aim)
-		pose.RightElbow = CFrame.identity
+		-- The launcher is on the right forearm: the forearm lies along the rope, and the elbow hangs below it,
+		-- so in the player's own view the arm comes up from the corner and does not fill the edge
+		local upper = (input.aim + DOWN * 0.5 + Vector3.new(-0.2, 0, -0.2)).Unit
+		pose.RightShoulder = CFrame.fromRotationBetweenVectors(DOWN, upper)
+		pose.RightElbow = CFrame.fromRotationBetweenVectors(DOWN, pose.RightShoulder:VectorToObjectSpace(input.aim))
 		if state == "Air" then
 			pose.RightHip, pose.LeftHip = rx(-0.15), rx(0.25)
 			pose.RightKnee, pose.LeftKnee = rx(-0.4), rx(-0.7)

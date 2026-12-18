@@ -1,0 +1,114 @@
+-- The main menu: solo play, or multiplayer with whoever is here. Shown once, on arriving in a public server.
+-- The player is held still behind it. Setting the player's attribute "Menu" to false closes it (tests do).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("MenuRemotes") -- the server has said what it is by now
+if workspace:GetAttribute("Solo") then
+	return -- arrived for solo play: straight in
+end
+
+local WHITE = Color3.new(1, 1, 1)
+local function make(class: string, props, parent: Instance?)
+	local instance = Instance.new(class)
+	for key, value in props do
+		(instance :: any)[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local gui = make("ScreenGui", { Name = "MainMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 20 })
+local shade = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35 }, gui)
+make("UIGradient", {
+	Rotation = 90,
+	Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 0.2) }),
+}, shade)
+make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.42, 0), Size = UDim2.fromOffset(700, 60),
+	BackgroundTransparency = 1, Text = "L O R N   D E S C E N T", TextColor3 = WHITE, Font = Enum.Font.RobotoMono, TextSize = 44,
+}, gui)
+local note = make("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.42, 8), Size = UDim2.fromOffset(700, 20),
+	BackgroundTransparency = 1, Text = "there is no bottom", TextColor3 = WHITE, TextTransparency = 0.45,
+	Font = Enum.Font.RobotoMono, TextSize = 14,
+}, gui)
+
+local function button(text: string, detail: string, order: number): (TextButton, TextLabel)
+	local item = make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.55, order * 62), Size = UDim2.fromOffset(320, 50),
+		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.4, Text = text, TextColor3 = WHITE,
+		Font = Enum.Font.RobotoMono, TextSize = 18, AutoButtonColor = true, Modal = order == 0, -- frees the mouse
+	}, gui)
+	make("UIStroke", { Color = WHITE, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, item)
+	local small = make("TextLabel", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 14, 0.5, 0), Size = UDim2.fromOffset(260, 20),
+		BackgroundTransparency = 1, Text = detail, TextColor3 = WHITE, TextTransparency = 0.5,
+		Font = Enum.Font.RobotoMono, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+	}, item)
+	return item, small
+end
+local soloButton = button("SOLO", "a descent of your own", 0)
+local multiButton, here = button("MULTIPLAYER", "", 1)
+
+local function count()
+	local others = #Players:GetPlayers() - 1
+	here.Text = if others == 0 then "nobody else here yet" elseif others == 1 then "1 other here" else others .. " others here"
+end
+Players.PlayerAdded:Connect(count)
+Players.PlayerRemoving:Connect(function()
+	task.defer(count)
+end)
+count()
+
+-- Held still while the menu is up
+local open = true
+local function hold(character: Model?)
+	local root = character and character:WaitForChild("HumanoidRootPart", 10)
+	if root and open then
+		(root :: BasePart).Anchored = true
+	end
+end
+player.CharacterAdded:Connect(hold)
+task.spawn(hold, player.Character)
+
+local function close()
+	if not open then
+		return
+	end
+	open = false
+	RunService:UnbindFromRenderStep("MenuMouse")
+	gui:Destroy()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		(root :: BasePart).Anchored = false
+	end
+end
+
+multiButton.Activated:Connect(close)
+soloButton.Activated:Connect(function()
+	note.Text = "finding a place of your own..."
+	local ok, answer = pcall(remotes.Solo.InvokeServer, remotes.Solo)
+	if not ok or answer == "failed" then
+		note.Text = "no private descent could be had: try again, or play here"
+	elseif answer == "here" then
+		close()
+	end -- "going": the menu stays until the player is moved
+end)
+player:GetAttributeChangedSignal("Menu"):Connect(function()
+	if player:GetAttribute("Menu") == false then
+		close()
+	end
+end)
+-- First person locks the mouse to the middle of the screen every frame: hand it back while the menu is up
+RunService:BindToRenderStep("MenuMouse", Enum.RenderPriority.Last.Value, function()
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	UserInputService.MouseIconEnabled = true
+end)
+gui.Parent = player:WaitForChild("PlayerGui")
+if player:GetAttribute("Menu") == false then
+	close()
+end
