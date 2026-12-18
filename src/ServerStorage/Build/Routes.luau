@@ -165,10 +165,10 @@ local function furnish(steps)
 end
 
 local WELL_HOPS = 24
-function Routes.well(seed: number, chapter: number)
+function Routes.well(seed: number, chapter: number, hops: number?)
 	local deal = dealer(seed, chapter)
 	local steps = { { kind = "start", len = 36, width = 24, checkpoint = true } }
-	for _ = 1, WELL_HOPS do
+	for _ = 1, hops or WELL_HOPS do
 		table.insert(steps, deal())
 	end
 	furnish(steps)
@@ -176,13 +176,15 @@ function Routes.well(seed: number, chapter: number)
 end
 
 -- Runs down a canyon and back, odd ones away from the entrance. Even ones stop short of where they began,
--- with room to spare because furnishing makes some decks longer.
+-- with room to spare because furnishing makes some decks longer. The last run has to head away, to the way down.
 local CANYON_RUNS, CANYON_REACH = 5, 620
-function Routes.canyon(seed: number, chapter: number)
+function Routes.canyon(seed: number, chapter: number, runs: number?, reach: number?)
+	local count, far = runs or CANYON_RUNS, reach or CANYON_REACH
+	assert(count % 2 == 1, "a canyon needs an odd number of runs")
 	local deal = dealer(seed, chapter)
 	local runs, all = {}, {}
 	local at = 0
-	for run = 1, CANYON_RUNS do
+	for run = 1, count do
 		local steps = {}
 		if run == 1 then
 			table.insert(steps, { kind = "start", len = 54, width = 22, checkpoint = true })
@@ -193,7 +195,7 @@ function Routes.canyon(seed: number, chapter: number)
 			local step = deal()
 			local length = Routes.span(step) + step.len
 			local stop = at + (if away then length else -length)
-			if (if away then stop > CANYON_REACH else stop < Routes.Crossing + 44) then
+			if (if away then stop > far else stop < Routes.Crossing + 44) then
 				break
 			end
 			at = stop
@@ -212,9 +214,9 @@ function Routes.of(hall): { any }
 	if hall.build == "Yard" then
 		return { Routes.Still }
 	elseif hall.build == "Canyon" then
-		runs = if hall.route then Routes[hall.route] else Routes.canyon(hall.seed, hall.chapter)
+		runs = if hall.route then Routes[hall.route] else Routes.canyon(hall.seed, hall.chapter, hall.runs, hall.reach)
 	else
-		runs = { if hall.route then Routes[hall.route] else Routes.well(hall.seed, hall.chapter) }
+		runs = { if hall.route then Routes[hall.route] else Routes.well(hall.seed, hall.chapter, hall.hops) }
 	end
 	if hall.who then
 		runs[1][1].remnant = hall.who
@@ -254,6 +256,18 @@ function Routes.measure(steps): (number, number)
 		drop += Routes.fall(step)
 	end
 	return length, drop
+end
+
+-- The radius of the circle a well's route takes round its core, so that the middle of the last deck comes out
+-- straight ahead of the core (+Z), where the way down leaves: half a turn, plus whole turns.
+local RING_MIN = 130
+function Routes.ringFor(steps): number
+	local along = Routes.measure(steps) - steps[#steps].len / 2
+	local halves = math.max(math.floor(along / (math.pi * RING_MIN)), 1)
+	if halves % 2 == 0 then
+		halves -= 1
+	end
+	return along / (math.pi * halves)
 end
 
 -- The widest gap a full-speed jump clears when landing this much lower.
