@@ -22,7 +22,9 @@ Between every two halls is a **warren**: corridors, crawlways, stairs and gaps b
 Each warren is inside a pier that stands in the gorge.
 
 There are no floors to land on. A fall of 200 studs with nothing held ends at the last checkpoint (`VoidFall` in `Movement/Config.luau`).
-The server counts falls itself, from where the body went (a long fast drop, then put back far higher: `World/FallWatch`).
+The server counts falls itself, from where the body went (a long fast drop, then put back far higher: `World/FallWatch`). The no-fall badge reads that count, not the client's.
+A solo server skips the menu, so its panel of best descents and logs found opens on B / Select, and by itself for a while after the first terminal heard (`BoardClient`); on touch that is how it is seen.
+On touch the buttons sit clear of the depth line and Roblox's jump button, the lesson moves to the empty key-hint line in two lines, and markers keep 300 px off the right edge. Checked by working out each box at 844x390 (a snippet, not on a phone): no overlaps.
 
 Remnants along the way talk. A board at each exit sends players back to anything they missed.
 **Viewing scopes** fly the camera through a place, to take in its size.
@@ -37,6 +39,7 @@ Every 42 seconds the city **moves**: the ground shakes, dust falls and parts of 
 | Reel in / out | E / Q | R1 / L1 |
 | Use, talk, look | F | X |
 | Mark a point for the others | G | D-pad up |
+| Best descents and logs found | B | Select |
 | Go to the deepest player (at a terminal) | T | Y |
 
 The hook only bites **lit steel**: anchors, girders, arms and wires. In a fast fall it tears out, so you can't drop and catch yourself.

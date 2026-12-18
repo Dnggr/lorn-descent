@@ -13,7 +13,7 @@ gui.DisplayOrder = 4
 
 local list = Instance.new("Frame")
 list.AnchorPoint = Vector2.new(0.5, 0)
-list.Position = UDim2.new(0.5, 0, 0.6, -19)
+list.Position = UDim2.new(0.5, 0, 0.5, 30) -- under the chain count, above the notice line, also on a phone
 list.Size = UDim2.fromOffset(0, 0)
 list.BackgroundTransparency = 1
 list.Parent = gui

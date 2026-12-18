@@ -18,8 +18,11 @@ local pingRemote = ReplicatedStorage:WaitForChild("BodyRemotes"):WaitForChild("P
 local player = Players.LocalPlayer
 local WHITE = Color3.new(1, 1, 1)
 local WARM = Color3.fromRGB(255, 206, 128) -- the prompts' bar: something to look at
-local MARGIN = 36 -- pixels from the screen's edge for a marker held there
-local BOTTOM = 112 -- from the bottom: over the speed, bars and key hints, under the text panel
+-- Pixels from each edge for a marker held there: room for its name at the sides, over the speed, bars and key
+-- hints at the bottom, and on a touch screen clear of the buttons on the right (see the phone check in the README)
+local INSET = { left = 92, right = 92, top = 36, bottom = 112 }
+local TOUCH_INSET = { left = 92, right = 300, top = 36, bottom = 130 }
+local UserInputService = game:GetService("UserInputService")
 local LOOK_EVERY = 0.3 -- seconds between checks of whether something stands between
 
 local sound = Soundscape.create()
@@ -60,7 +63,8 @@ end
 -- Where a point sits on the screen now: the spot, whether held at the edge
 local function onScreen(position: Vector3): (Vector2, boolean)
 	local camera = workspace.CurrentCamera
-	return Markers.place(camera.CFrame:PointToObjectSpace(position), camera.FieldOfView, camera.ViewportSize, MARGIN, BOTTOM)
+	return Markers.place(camera.CFrame:PointToObjectSpace(position), camera.FieldOfView, camera.ViewportSize,
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then TOUCH_INSET else INSET)
 end
 
 -- The others --------------------------------------------------------------------------------------

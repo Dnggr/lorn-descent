@@ -7,12 +7,15 @@ local K = Enum.KeyCode
 local ACTIONS = {
 	{ name = "Jump", keys = { K.Space, K.ButtonA } }, -- touch uses Roblox's own jump button
 	{ name = "Sprint", keys = { K.LeftShift, K.ButtonL3 } },
-	{ name = "Slide", keys = { K.C, K.LeftControl, K.ButtonB }, touch = "SLIDE", at = UDim2.new(1, -190, 1, -70) },
-	{ name = "Grapple", keys = { K.MouseLeftButton, K.ButtonR2 }, touch = "HOOK", at = UDim2.new(1, -60, 1, -190) },
-	{ name = "ReelIn", keys = { K.E, K.ButtonR1 }, touch = "IN", at = UDim2.new(1, -60, 1, -280) },
-	{ name = "ReelOut", keys = { K.Q, K.ButtonL1 }, touch = "OUT", at = UDim2.new(1, -140, 1, -240) },
+	-- Touch buttons keep clear of the depth line at the top right and of Roblox's jump button (checked for 844x390)
+	{ name = "Slide", keys = { K.C, K.LeftControl, K.ButtonB }, touch = "SLIDE", at = UDim2.new(1, -200, 1, -70) },
+	{ name = "Grapple", keys = { K.MouseLeftButton, K.ButtonR2 }, touch = "HOOK", at = UDim2.new(1, -90, 1, -190) },
+	{ name = "ReelIn", keys = { K.E, K.ButtonR1 }, touch = "IN", at = UDim2.new(1, -90, 1, -270) },
+	{ name = "ReelOut", keys = { K.Q, K.ButtonL1 }, touch = "OUT", at = UDim2.new(1, -170, 1, -230) },
+	-- Opens the quiet panel of best descents and logs found (BoardClient); Tab is Roblox's own player list. On touch it opens at the first terminal
+	{ name = "Board", keys = { K.B, K.ButtonSelect } },
 	-- Marks the point looked at for the others (MatesClient)
-	{ name = "Ping", keys = { K.G, K.DPadUp }, touch = "PING", at = UDim2.new(1, -235, 1, -155), small = true },
+	{ name = "Ping", keys = { K.G, K.DPadUp }, touch = "PING", at = UDim2.new(1, -260, 1, -250), small = true },
 }
 
 local Inputs = {}

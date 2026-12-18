@@ -8,8 +8,8 @@ local Readout = require(script.Parent.Parent:WaitForChild("World"):WaitForChild(
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 70, 50)
-local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use   G mark"
-local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use   UP mark"
+local KEY_HINTS = "SHIFT sprint   SPACE jump   C slide   HOLD LMB hook lit steel   E/Q reel   F use   G mark   B board"
+local PAD_HINTS = "A jump   B slide   HOLD R2 hook lit steel   R1/L1 reel   X use   UP mark   SELECT board"
 local TRACK = 140 -- pixels from roof to gate on the descent mark
 
 local function make(class: string, props, parent: Instance?)
@@ -145,6 +145,18 @@ function Hud.create()
 	})
 	lesson.TextSize = 15
 	lesson.TextColor3 = Color3.fromRGB(255, 236, 206) -- the warm white of the prompts: something to do
+	-- On touch the key hints are empty and the buttons take the lower right: the lesson goes to the bottom, in two
+	-- lines left of the SLIDE button (checked for a phone at 844x390)
+	local function placeLesson()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		lesson.AnchorPoint = if touch then Vector2.new(0.5, 1) else Vector2.new(0.5, 0.5)
+		lesson.Position = if touch then UDim2.new(0.5, 0, 1, -6) else UDim2.fromScale(0.5, 0.75)
+		lesson.Size = if touch then UDim2.new(1, -480, 0, 34) else UDim2.new(1, -40, 0, 20)
+		lesson.TextWrapped = touch
+		lesson.TextSize = if touch then 13 else 15
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placeLesson)
+	placeLesson()
 
 	-- The word after a fall sits above the black of the fade
 	local fallGui = make("ScreenGui", { Name = "Fallen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 11 }, playerGui)

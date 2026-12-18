@@ -14,16 +14,18 @@ function Markers.label(name: string, studs: number): string
 end
 
 -- Where on a screen of `size` pixels a point sits, given in the camera's own space (x right, y up, -z ahead) and
--- the vertical field of view in degrees; held `margin` pixels inside the edge (`bottom` at the bottom, where the
--- HUD's own lines are). Returns the spot, and whether it was held at the edge (off the screen, or behind).
-function Markers.place(point: Vector3, fov: number, size: Vector2, margin: number, bottom: number?): (Vector2, boolean)
-	local low = bottom or margin
+-- the vertical field of view in degrees; held `margin` pixels inside the edge, or as many as `inset` says on each
+-- side (the HUD's lines at the bottom, touch buttons on the right). Returns the spot, and whether it was held at the
+-- edge (off the screen, or behind).
+export type Inset = { left: number, right: number, top: number, bottom: number }
+function Markers.place(point: Vector3, fov: number, size: Vector2, inset: number | Inset): (Vector2, boolean)
+	local box: Inset = if type(inset) == "number" then { left = inset, right = inset, top = inset, bottom = inset } else inset
 	local centre = size / 2
 	local focal = centre.Y / math.tan(math.rad(fov) / 2)
 	local direction
 	if point.Z < 0 then
 		local spot = centre + Vector2.new(point.X, -point.Y) / -point.Z * focal
-		if spot.X >= margin and spot.X <= size.X - margin and spot.Y >= margin and spot.Y <= size.Y - low then
+		if spot.X >= box.left and spot.X <= size.X - box.right and spot.Y >= box.top and spot.Y <= size.Y - box.bottom then
 			return spot, false
 		end
 		direction = spot - centre
@@ -34,8 +36,9 @@ function Markers.place(point: Vector3, fov: number, size: Vector2, margin: numbe
 			direction = Vector2.new(0, 1)
 		end
 	end
-	local reachX = if math.abs(direction.X) > 1e-6 then (centre.X - margin) / math.abs(direction.X) else math.huge
-	local roomY = if direction.Y > 0 then centre.Y - low else centre.Y - margin
+	local roomX = if direction.X > 0 then centre.X - box.right else centre.X - box.left
+	local roomY = if direction.Y > 0 then centre.Y - box.bottom else centre.Y - box.top
+	local reachX = if math.abs(direction.X) > 1e-6 then roomX / math.abs(direction.X) else math.huge
 	local reachY = if math.abs(direction.Y) > 1e-6 then roomY / math.abs(direction.Y) else math.huge
 	return centre + direction * math.min(reachX, reachY), true
 end
