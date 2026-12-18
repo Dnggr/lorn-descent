@@ -62,3 +62,29 @@ press. The user walks it and approves the size before it is dressed.
 - How falls into the void are caught (a kill height below the haze, never a visible surface).
 - What the far shapes are made of and how they stay loaded.
 - How the first pass switches off dressing without deleting it.
+
+## What the first pass measured (2026-12-18)
+- **How far the air can be seen through** (a wall, and one half as far again behind it): chapter I 6500 studs,
+  II 3000, III 2500, IV 2000. Far further than assumed, so the gorge is 1800 wide (three times the old halls) and its
+  caps are that chapter's distance above and below the route. In chapter I the top is held at 60 below the roof.
+- **Loading stops about 1000 studs out**, well short of the haze, so everything meant to be seen from further is
+  always loaded: the gorge (168 parts), the giants (about 85 per chapter) and the halls' far ends.
+- **Length**, in bot seconds per chapter (a player is taken to need 2.5 times as long, still a guess):
+  I 252 without the lift shaft (10.5 minutes), II 295 (12.3), III 331 (13.8), IV 335 (14.0).
+  Chapter I was 202 before The Arrivals got 7 runs and The Stacks 32 hops; the gate is now 11 598 studs down.
+- **Every hop lands**: 284 of 284 before lengthening, and all 78 of the two lengthened halls after. The other halls'
+  routes did not change, only how deep they sit, and were not replayed.
+- **Falling**: stepping off a deck in The Stacks, the fall ended after 221 studs and the player stood at the
+  checkpoint again 2.3 seconds later, without dying twice.
+- **Frame cost** in Studio, capped at 60 fps: GPU 3.7 to 5.4 ms and 12 to 24 draw calls at the roof and in halls 2, 6
+  and 11 (the empty map was 4.1 ms). CPU time could not be read apart from the cap; real fps still needs the Roblox app.
+
+## Not checked, and open for the second pass
+- Graphics quality 1: whether sky shows where far parts are not drawn. It could not be set from the tools.
+- A person riding the lift, a chute, a rope and a wire with the fall rule on (the bot plays without it).
+- Halls 4 to 12 were looked at from the editor's camera only once, before the last rebuild; hall 2, hall 3 and the
+  shaft's bottom were looked at from the player's eye.
+- Scopes thin the haze: when they come back the caps may show through them.
+- The shaft keeps its fuses and terminals; its lift opens without them while the map is grey.
+- Pump halls, pistons, house fronts and hanging towers were built against walls and ceilings that are gone. They
+  need new places on the blades, the cores and the gorge's walls.

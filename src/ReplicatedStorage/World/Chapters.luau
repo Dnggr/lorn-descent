@@ -17,7 +17,7 @@ local Chapters = {
 	},
 	{
 		number = "II", name = "THE RUST VEINS", line = "Everything that fed the city hangs from here.",
-		top = -2647.8,
+		top = -3119.8,
 		colors = { main = rgb(255, 118, 66), accent = rgb(255, 208, 140) },
 		mood = {
 			ClockTime = 17.95, Brightness = 0.8, Ambient = rgb(226, 172, 154), OutdoorAmbient = rgb(226, 172, 154), Exposure = 0.5,
@@ -27,7 +27,7 @@ local Chapters = {
 	},
 	{
 		number = "III", name = "LANTERN ROWS", line = "Someone still keeps the lamps burning.",
-		top = -5386.5,
+		top = -5858.5,
 		colors = { main = rgb(255, 92, 178), accent = rgb(70, 214, 255) },
 		mood = {
 			ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(164, 130, 204), OutdoorAmbient = rgb(164, 130, 204), Exposure = 0.3,
@@ -37,7 +37,7 @@ local Chapters = {
 	},
 	{
 		number = "IV", name = "THE STILL", line = "No houses. No voices. Still, something is lit.",
-		top = -8284.2,
+		top = -8756.2,
 		colors = { main = rgb(255, 76, 56), accent = rgb(150, 196, 255) },
 		mood = {
 			ClockTime = 18.05, Brightness = 0.3, Ambient = rgb(156, 170, 204), OutdoorAmbient = rgb(156, 170, 204), Exposure = 0.4,
@@ -61,7 +61,7 @@ function Chapters.at(y: number)
 	return Chapters[Chapters.indexAt(y)]
 end
 
-Chapters.gateDepth = 11126.5 -- studs from the roof to the gate; LayerOne checks these numbers
+Chapters.gateDepth = 11598.5 -- studs from the roof to the gate; LayerOne checks these numbers
 Chapters.lid = -880 -- under the shaft's floor there is no sun, whatever the chapter
 Chapters.shade = 1 -- how bright the air between things is; tight spaces dim it so their lamps matter
 Chapters.fog = 1 -- the weather thickens and thins the haze with this

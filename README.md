@@ -4,6 +4,10 @@ A first-person Roblox game about descending through an endless, dead megastructu
 Sprint, slide, wall-run and swing on a physics grapple.
 
 **Status:** four chapters of three halls each, 11 000 studs deep, playable from the sunset roof to the sealed gate.
+The halls stand in one gorge 1 800 studs wide with no floor anywhere: every look down ends in haze.
+
+**Grey first pass.** `Halls.grey` in `World/Halls.luau` is on: halls 2 to 12 are shapes, routes and warrens only, with
+nothing to switch on, talk to or look through, and every way down open. The table below is what comes back when it is turned off.
 
 | Chapter | Halls | To switch on in each hall |
 | --- | --- | --- |
@@ -13,6 +17,9 @@ Sprint, slide, wall-run and swing on a physics grapple.
 | IV The Still | The Nave, The Ossuary, The Yard | 3 beacons |
 
 Between every two halls is a **warren**: corridors, crawlways, stairs and gaps between pipes, before the next hall opens up.
+Each warren is inside a pier that stands in the gorge.
+
+There are no floors to land on. A fall of 200 studs with nothing held ends at the last checkpoint (`VoidFall` in `Movement/Config.luau`).
 
 Remnants along the way talk. A board at each exit sends players back to anything they missed.
 **Viewing scopes** fly the camera through a place, to take in its size.
@@ -37,9 +44,14 @@ Touch has on-screen buttons.
 To add a hall, add an entry, its logs in `World/Story.luau`, and rebuild. The build reports any depth in `World/Chapters.luau` that has to change.
 
 A hall's route is either hand-made in `Build/Routes.luau` or drawn from a `seed`, within that chapter's difficulty in `LEVELS`.
+A made route is as long as the hall asks: `hops` for a hall round a core, `runs` (odd) and `reach` for a street.
+
+`Build/Void.luau` makes the big structure: the gorge's walls and its caps beyond the haze, the piers, and the giant
+columns, viaducts and window blocks in the middle distance. Its header says how far each chapter's air can be seen through.
+Halls build only what is near their route; what goes on above and below is a plain "far end".
 `Build/Warren.luau` makes the tight spaces; `DreadClient` makes them uneasy.
 
-Speed comes from loading only what is near the player. `LightClient` turns off far lamps, and shadows where there is no sun.
+Speed comes from loading only what is near the player; only the roof's skyline, the gorge, the giants and the far ends are always loaded. `LightClient` turns off far lamps, and shadows where there is no sun.
 
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
@@ -55,6 +67,8 @@ Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.
 Progress is saved per player in the `Progress_v5` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
 `tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land; its header says how to run it.
+It also adds up seconds per hall, which is how the length of a chapter is measured.
+In Studio, `player:SetAttribute("DevWarp", Vector3.new(...))` on the client puts the player anywhere, as a checkpoint would.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.
 
 Design and plans are in `docs/superpowers`.

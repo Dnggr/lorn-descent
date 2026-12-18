@@ -185,7 +185,8 @@ local function attempt(hop): (boolean, string, number?)
 	held.ReelOut, held.Slide = false, false
 	controller:teleport(start)
 	root.Anchored = true
-	player:RequestStreamAroundAsync(to, 5)
+	-- Asked for in its own thread: deep in the map the request has been seen never to come back
+	task.spawn(pcall, player.RequestStreamAroundAsync, player, to, 5)
 	local waited = 0
 	while waited < 6 and not (workspace:Raycast(start, Vector3.yAxis * -8, controller.params)
 		and workspace:Raycast(to + dir * 4 + Vector3.yAxis * 4, Vector3.yAxis * -8, controller.params)) do

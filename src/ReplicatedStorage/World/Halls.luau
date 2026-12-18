@@ -9,12 +9,12 @@
 local Halls = {
 	{ chapter = 1, name = "FREIGHT LIFT 7", build = "Shaft" },
 	{
-		chapter = 1, name = "THE ARRIVALS", build = "Canyon", seed = 102, who = "porter", walls = { "liftHall", "arcade", "windows", "liftHall", "stairs", "louvres" },
+		chapter = 1, name = "THE ARRIVALS", build = "Canyon", seed = 102, runs = 7, who = "porter", walls = { "liftHall", "arcade", "windows", "liftHall", "stairs", "louvres" },
 		line = "Nobody has arrived for a very long time.",
 		scope = "Four hundred platforms. The board still lists a train. It has been two minutes away for nine hundred years.",
 	},
 	{
-		chapter = 1, name = "THE STACKS", build = "Well", seed = 103, who = "tenant", core = "tower", coreUses = { "windows", "arcade", "windows" },
+		chapter = 1, name = "THE STACKS", build = "Well", seed = 103, hops = 32, who = "tenant", core = "tower", coreUses = { "windows", "arcade", "windows" },
 		walls = { "windows", "stairs", "arcade", "windows", "pipes" },
 		line = "One door for every person who was ever going to live here.",
 		scope = "Homes for two million. The beds were made. No one was told the address.",
