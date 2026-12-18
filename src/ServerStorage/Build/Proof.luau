@@ -52,8 +52,8 @@ end
 
 -- What the second pass must stay out of: the air over every place stood on, every flight of every edge, every hold.
 -- Returns a function (cf, size, margin) that says whether a box, in the Mouth's space, comes within margin of it.
-local function keeper()
-	local CELL = 24
+local CELL = 24
+local function grid()
 	local cells = {}
 	local function add(p: Vector3)
 		local key = V(p.X // CELL, p.Y // CELL, p.Z // CELL)
@@ -64,29 +64,7 @@ local function keeper()
 		end
 		table.insert(list, p)
 	end
-	for name, stand in S do
-		if name ~= "Apron" then
-			local size = stand.size
-			local nx, nz = math.ceil(size.X / 5), math.ceil(size.Z / 5)
-			for i = 0, nx do
-				for k = 0, nz do
-					for _, h in { 2, 6, 10 } do
-						add(stand.cf * V(size.X * (i / nx - 0.5), size.Y / 2 + h, size.Z * (k / nz - 0.5)))
-					end
-				end
-			end
-		end
-	end
-	for _, edge in W.edges do
-		local _, _, facts = W.prove(edge, Reach)
-		for _, p in (facts and facts.path) or {} do
-			add(p)
-		end
-	end
-	for _, hold in H do
-		add(hold.at)
-	end
-	return function(cf: CFrame, size: Vector3, margin: number): boolean
+	local function test(cf: CFrame, size: Vector3, margin: number): boolean
 		local half = size / 2 + Vector3.one * margin
 		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
 		local reach = V(
@@ -111,6 +89,156 @@ local function keeper()
 		end
 		return false
 	end
+	return add, test
+end
+
+-- Returns keep (the air over places stood on, the flights, the holds) and paths (the flights and holds alone: what
+-- a railing or a pile of stock on a floor must stay out of).
+local function keeper()
+	local add, keep = grid()
+	local addPath, paths = grid()
+	for name, stand in S do
+		if name ~= "Apron" then
+			local size = stand.size
+			local nx, nz = math.ceil(size.X / 5), math.ceil(size.Z / 5)
+			for i = 0, nx do
+				for k = 0, nz do
+					for _, h in { 2, 6, 10 } do
+						add(stand.cf * V(size.X * (i / nx - 0.5), size.Y / 2 + h, size.Z * (k / nz - 0.5)))
+					end
+				end
+			end
+		end
+	end
+	for _, edge in W.edges do
+		local _, _, facts = W.prove(edge, Reach)
+		for _, p in (facts and facts.path) or {} do
+			add(p)
+			addPath(p)
+		end
+	end
+	for _, hold in H do
+		add(hold.at)
+		addPath(hold.at)
+	end
+	return keep, paths
+end
+
+-- The first look down from the apron's edge (MouthCheck's): a function (cf, size) that says whether a box would
+-- stand between the eye and any of the points on the four first pieces it looks for.
+local function sightLines()
+	local eye = W.EDGE_EYE
+	local points = {}
+	for _, name in W.FIRST do
+		local stand = S[name]
+		local half = stand.size / 2
+		for _, fx in { -0.8, -0.4, 0, 0.4, 0.8 } do
+			for _, fz in { -0.8, -0.4, 0, 0.4, 0.8 } do
+				table.insert(points, stand.cf * V(fx * half.X, half.Y, fz * half.Z))
+			end
+		end
+	end
+	return function(cf: CFrame, size: Vector3): boolean
+		local half = size / 2 + Vector3.one
+		local a = cf:PointToObjectSpace(eye)
+		for _, p in points do
+			local d = cf:PointToObjectSpace(p) - a
+			local t0, t1 = 0, 1
+			local through = true
+			for _, axis in { "X", "Y", "Z" } do
+				local o, dd, h = a[axis], d[axis], half[axis]
+				if math.abs(dd) < 1e-6 then
+					if math.abs(o) > h then
+						through = false
+						break
+					end
+				else
+					local u0, u1 = (-h - o) / dd, (h - o) / dd
+					if u0 > u1 then
+						u0, u1 = u1, u0
+					end
+					t0, t1 = math.max(t0, u0), math.min(t1, u1)
+					if t0 > t1 then
+						through = false
+						break
+					end
+				end
+			end
+			if through then
+				return true
+			end
+		end
+		return false
+	end
+end
+
+-- Railings on the open edges of the floors and landings: wherever no flight leaves or lands, no other place to stand
+-- runs on, and no wall closes it. torn: the floors' broken edges (no rail on those).
+local EDGES = { "x0", "x1", "z0", "z1" }
+local function railings(works, paths, torn: { [string]: { string } })
+	local made = 0
+	for _, name in { "F1", "F1b", "F2", "F2b", "F3", "F4", "V1", "G1", "ML", "ML2", "Quay" } do
+		local stand = S[name]
+		local c, half = stand.cf.Position, stand.size / 2
+		local top = c.Y + half.Y
+		local skip = {}
+		for _, side in torn[name] or {} do
+			skip[side] = true
+		end
+		for _, side in EDGES do
+			if skip[side] or (name == "Quay" and side ~= "z0") then
+				continue
+			end
+			local a, b, out
+			if side == "x0" or side == "x1" then
+				local x = if side == "x0" then c.X - half.X + 0.4 else c.X + half.X - 0.4
+				a, b, out = V(x, top, c.Z - half.Z + 0.4), V(x, top, c.Z + half.Z - 0.4), V(if side == "x0" then -1 else 1, 0, 0)
+			else
+				local z = if side == "z0" then c.Z - half.Z + 0.4 else c.Z + half.Z - 0.4
+				a, b, out = V(c.X - half.X + 0.4, top, z), V(c.X + half.X - 0.4, top, z), V(0, 0, if side == "z0" then -1 else 1)
+			end
+			-- against a pit wall: nothing to fall from
+			local edgeAt = a + out * 0.4
+			if edgeAt.X <= W.PIT.x0 + 2 or edgeAt.X >= W.PIT.x1 - 2 or edgeAt.Z <= W.PIT.z0 + 2 or edgeAt.Z >= W.PIT.z1 - 2 then
+				continue
+			end
+			local length = (b - a).Magnitude
+			local n = math.max(1, math.floor(length / 4))
+			local function clear(t0: number, t1: number): boolean
+				local p, q = a:Lerp(b, t0), a:Lerp(b, t1)
+				local cf = CFrame.lookAt((p + q) / 2 + V(0, 1.8, 0), q + V(0, 1.8, 0))
+				if paths(cf, V(0.6, 3.6, (q - p).Magnitude), 2.5) then
+					return false
+				end
+				for other, box in S do
+					if other ~= name then
+						for _, at in { p, q, (p + q) / 2 } do
+							local o = box.cf:PointToObjectSpace(at + V(0, 1, 0))
+							local h = box.size / 2 + Vector3.one * 2
+							if math.abs(o.X) <= h.X and math.abs(o.Y) <= h.Y + 2 and math.abs(o.Z) <= h.Z then
+								return false
+							end
+						end
+					end
+				end
+				return true
+			end
+			local from = nil
+			for i = 0, n do
+				local ok = i < n and clear(i / n, (i + 1) / n)
+				if ok then
+					from = from or i / n
+				elseif from then
+					if (i / n - from) * length >= 5 then
+						works:railing(a:Lerp(b, from), a:Lerp(b, i / n))
+						made += 1
+					end
+					from = nil
+				end
+			end
+		end
+	end
+	return made
 end
 
 -- Takes away what the second pass left held by nothing (a lamp on a column that was not built, a beam whose
@@ -253,20 +381,28 @@ return function()
 	works:fallen("L2", S.L2)
 	works:floor("F4", S.F4, { "z1" }, true)
 	-- the runway beam over the gap, from the left wall to a column, and the eye under it
-	works:ibeam(V(pit.x0, -41.6, 378), V(-36, -41.6, 378), 3, 2)
-	works:block("Column", "concrete", V(-38, -700, 376), V(-34, -40, 380))
+	works:ibeam(V(pit.x0, -41.6, 378), V(-56, -41.6, 378), 3, 2)
+	works:block("RunwayGirder", "steel", V(-58.5, -45, 356.5), V(-53.5, -40.1, 411.5))
 	works:hold("EC1", H.EC1.at, "eye")
 	works:bar("EyeBracket", "rust", V(-92, -127.5, 524), V(-92, -127.5, 528), 1, 1, false)
 	works:hold("EC2", H.EC2.at, "eye")
-	-- what was left on the floors: cages of stock on the floor rails, crates
+	-- what was left on the floors: cages of stock on the floor rails, girders and coils waiting to go up
 	works:block("FloorRail", "rust", V(-150, -14, 4), V(-149, -13.6, 70), false)
 	works:block("FloorRail", "rust", V(-140, -14, 4), V(-139, -13.6, 70), false)
 	works:block("StockCage", "rust", V(-152, -14, 40), V(-137, -6, 56))
-	works:block("Crate", "wood", V(-95, -66, 228), V(-87, -60, 236))
-	works:block("Crate", "wood", V(-150, -72, 330), V(-142, -67, 338))
+	works:stock("girders", V(-91, -66, 232), 0)
+	works:stock("coil", V(-146, -72, 334), 0)
 	works:lamp(V(-64, -60, 296), 30, nil, V(-64, -66, 296))
 	works:lamp(V(-64, -122, 520), 30, nil, V(-64, -127, 520))
 	task.wait()
+
+	-- the mass the store stands on, down into the haze under its last storey
+	do
+		local store = Works.STORE
+		local h = store.pier / 2
+		local mass = works:block("StoreMass", "wall", V(store.xs[1] - h - 3, deep, 0), V(store.xs[2] + h + 3, store.top - store.levels * store.storey, store.z1 + h + 3))
+		mass:SetAttribute("Root", true)
+	end
 
 	-- (d) The offices in the right wall
 	works:office("O1", S.O1, pit.x1)
@@ -354,10 +490,35 @@ return function()
 	task.wait()
 
 	-- The second pass: what the ways hang in. Nothing solid of it is built in a flight or over a place stood on.
-	works.keep = keeper()
+	local keep, paths = keeper()
+	works.keep = keep
 	works.dressing = true
-	-- the store's frame round the freight floors: the building the pit was cut through
-	works:frame({ -176, -54 }, 24, 456, 48, -2, 36, 11, pit.x0)
+	-- the store round the freight floors, the building the pit was cut through, seen into from the edge
+	works.sight = sightLines()
+	works:store()
+	works.sight = nil
+	task.wait()
+	-- the roof over the pit: slots down its length over the racks, the middle, the crane line and the offices, and
+	-- a bay fallen in over the middle
+	works:roof({ { -204, -188 }, { -34, -16 }, { 104, 118 }, { 156, 170 } }, { { -8, 66, 262, 368 } })
+	task.wait()
+	-- railings on the open edges, and more stock on the floors and the quay, out of every flight
+	local torn = { F1 = { "z1", "x0" }, F1b = { "z0", "z1" }, F2 = { "z1", "x1" }, F2b = { "z1" }, F3 = { "z0" }, F4 = { "z1" } }
+	local railed = railings(works, paths, torn)
+	works.keep = paths
+	for _, pile in {
+		{ "girders", V(-68, -14, 30), 0 }, { "plate", V(-70, -20, 136), 0.2 }, { "coil", V(-158, -66, 276), 0 },
+		{ "plate", V(-66, -66, 226), -0.3 }, { "girders", V(-150, -76, 428), 0 }, { "plate", V(-30, W.QUAY, 500), 0.3 },
+		{ "girders", V(40, W.QUAY, 548), math.rad(90) }, { "coil", V(140, W.QUAY, 502), math.rad(90) },
+		{ "plate", V(-150, W.QUAY, 505), -0.2 }, { "girders", V(-40, W.QUAY, 522), 0 },
+	} do
+		if not paths(CFrame.new(pile[2] + V(0, 3, 0)) * CFrame.Angles(0, pile[3], 0), V(11, 6, 18), 3) then
+			works:stock(pile[1], pile[2], pile[3])
+		end
+	end
+	works.keep = keep
+	-- the mass's faces: rooms cut into them, the light still on in a few
+	works:cells(V(Works.STORE.xs[2] + 6.5, 0, 230), Vector3.xAxis, 460, -226, -640, -420)
 	task.wait()
 	-- the rooms the cut went through, and the services, on all four walls
 	local walls = {
@@ -387,8 +548,10 @@ return function()
 	model:SetAttribute("Start", W.ORIGIN + START + V(0, 3, 0))
 	model:SetAttribute("Landing", W.ORIGIN + LANDING + V(0, 3, 0))
 	model.Parent = workspace
-	local strung, hung = works:wires(walls, 180, 9)
+	local strung, hung = works:wires(walls, 80, 9)
+	local knots = works:knots(12)
+	local draped = works:drapes(8)
 	works.dressing = false
 	local gone = prune(model, works.extras)
-	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung)`
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings)`
 end

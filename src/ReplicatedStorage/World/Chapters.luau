@@ -93,15 +93,15 @@ Chapters.proof = {
 	mood = {
 		-- Black and white, as the owner's reference pictures are: a high sun straight down the pit, hard contrast,
 		-- no colour, and pale air, so that what is far goes light and what is near stands dark against it.
-		ClockTime = 12.6, Brightness = 4, Ambient = rgb(190, 190, 190), OutdoorAmbient = rgb(200, 200, 200), Exposure = 0.9,
-		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.16, Haze = 1, Glare = 0,
+		ClockTime = 12.6, Brightness = 4, Ambient = rgb(190, 190, 190), OutdoorAmbient = rgb(200, 200, 200), Exposure = 0.6,
+		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.1, Haze = 1, Glare = 0,
 		Tint = rgb(255, 255, 255), Saturation = -0.95, Contrast = 0.22,
 	},
 	deep = {
-		Brightness = 4, Ambient = rgb(175, 175, 175), OutdoorAmbient = rgb(184, 184, 184), Exposure = 0.9,
+		Brightness = 4, Ambient = rgb(255, 255, 255), OutdoorAmbient = rgb(255, 255, 255), Exposure = 1.7,
 		AirColor = rgb(200, 200, 196), AirDecay = rgb(186, 186, 182),
 	},
-	dusk = 230, -- studs under the roof by which the pit's own dark is whole
+	dusk = 60, -- studs under the apron by which the eye has got used to the dark under the pit's roof
 }
 
 function Chapters.inProof(position: Vector3?): boolean
