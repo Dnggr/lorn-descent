@@ -4,6 +4,8 @@
 --   line   shown with the name when the player steps out into it
 --   scope  what the hall's viewing scope says
 --   who    the remnant at its entrance (see World.Tasks)
+--   hops   how many hops a made well route has (24 if left out)
+--   runs, reach   how many times a made canyon route goes down the street and back (odd; 5), and how far (620)
 local Halls = {
 	{ chapter = 1, name = "FREIGHT LIFT 7", build = "Shaft" },
 	{
@@ -62,6 +64,10 @@ local Halls = {
 	},
 	{ chapter = 4, name = "THE YARD", build = "Yard", line = "No houses. No voices. Still, something is lit." },
 }
+
+-- The first pass of the big structure: shapes, routes and warrens only. While this is on, halls 2 to 12 are built
+-- without anything to switch on, talk to, look through or press, and every way down is open. See Build.Void.
+Halls.grey = true
 
 -- The hall at a height. layer is workspace.LayerOne, where the builder notes the top of each.
 function Halls.at(layer: Instance, y: number): number

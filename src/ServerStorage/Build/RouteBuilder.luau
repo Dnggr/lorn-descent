@@ -4,6 +4,7 @@
 --   plate(kit, frame, size)   a wall to run along
 --   anchor(kit, position)     a point to hook
 --   post(kit, position)       whatever holds the end of a wire
+local Halls = require(game:GetService("ReplicatedStorage").World.Halls)
 local Kit = require(script.Parent.Kit)
 local Quest = require(script.Parent.Quest)
 local Routes = require(script.Parent.Routes)
@@ -143,14 +144,16 @@ function RouteBuilder.build(parent: Instance, name: string, frame: CFrame, color
 			local number = context.checkpoint(frame * (deck.Position + UP * 4))
 			local onDeck = Kit.new(model, frame * deck, colors)
 			onDeck:checkpoint(Vector3.zero, number)
-			onDeck:terminal(-step.width / 2 + 2.5, 0, 2, number)
+			if not Halls.grey then
+				onDeck:terminal(-step.width / 2 + 2.5, 0, 2, number)
+			end
 		end
-		if step.task then
+		if step.task and not Halls.grey then
 			local spot = frame * deck * CFrame.new(math.min(step.width / 2 - 2.5, 9), 0, 0)
 			Quest.item(parent, spot * CFrame.Angles(0, math.rad(-90), 0), context.kind, context.chapter, step.task, colors.accent,
 				frame * (deck.Position + UP * 4))
 		end
-		if step.remnant then
+		if step.remnant and not Halls.grey then
 			Quest.remnant(parent, frame * deck * CFrame.new(step.width / 2 - 4, 0, -step.len / 4) * CFrame.Angles(0, math.pi * 0.85, 0),
 				step.remnant, colors.accent)
 		end

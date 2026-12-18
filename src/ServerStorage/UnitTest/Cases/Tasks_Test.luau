@@ -54,4 +54,30 @@ return function(t)
 			expect.truthy(#remnant.before > 0 and #remnant.after > 0)
 		end
 	end)
+
+	-- The first pass of the big structure is grey: shapes and route only. Turn Halls.grey off and this has to change.
+	t.test("a grey map has nothing to switch on, nobody to talk to and nothing to press", function()
+		if not Halls.grey then
+			return
+		end
+		local CollectionService = game:GetService("CollectionService")
+		local layer = workspace.LayerOne
+		for _, item in CollectionService:GetTagged("TaskItem") do
+			expect.truthy(item:GetPivot().Position.Y > -900) -- the shaft keeps its fuses; it was not rebuilt
+		end
+		for _, part in layer:GetDescendants() do
+			if part.Name == "Terminal" and not layer.Hall1:IsAncestorOf(part) and part.Parent.Name ~= "Gate" then
+				error(part:GetFullName())
+			end
+		end
+		expect.equal(workspace:GetAttribute("Grey"), true)
+	end)
+
+	t.test("every hop knows which hall it is in", function()
+		local hops = game:GetService("HttpService"):JSONDecode(game:GetService("ServerStorage").RouteHops.Value)
+		expect.truthy(#hops > 200)
+		for _, hop in hops do
+			expect.truthy(hop.hall and hop.hall >= 2 and hop.hall <= #Halls)
+		end
+	end)
 end

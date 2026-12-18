@@ -52,6 +52,11 @@ end
 local shownHall = 0
 local function showObjective(hall: number)
 	shownHall = hall
+	if Halls.grey and hall > 1 then -- nothing to switch on yet: only the name of the place
+		title.Text = Halls[hall].name
+		counter.Text = ""
+		return
+	end
 	local spec = Tasks[hall]
 	local count = Tasks.count(done, hall)
 	title.Text = spec.title
@@ -93,7 +98,8 @@ local function refreshAll()
 		refreshPanel(model)
 	end
 	for chapter in ipairs(Tasks) do
-		workspace:SetAttribute("Open" .. chapter, Tasks.complete(done, chapter))
+		-- A grey map has nothing to switch on, so every way down is open
+		workspace:SetAttribute("Open" .. chapter, Tasks.complete(done, chapter) or workspace:GetAttribute("Grey") == true)
 	end
 	showObjective(math.max(shownHall, 1))
 end
