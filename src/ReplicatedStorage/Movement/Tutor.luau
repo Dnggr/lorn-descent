@@ -23,7 +23,7 @@ function Tutor.new(hud, remote: RemoteEvent)
 		hud = hud, remote = remote, teacher = Lessons.teacher(), learned = {}, ready = false,
 		clock = 0, lookIn = 0, facts = {}, hookedFor = 0, idleFor = 0, wasHooked = false, gripSeen = false, shown = nil,
 		fellUntil = 0, -- after a death by falling, the red ring's lesson is shown back on the pad until then
-		controls = nil, -- how the hook is held (Movement/Controls), so its lessons name the right way; set by the client
+		controls = nil, -- how the hook is held and slide and let-out pressed (Movement/Controls), so lessons name the right way; set by the client
 		shownHook = nil,
 	}, Tutor)
 end
@@ -111,7 +111,7 @@ function Tutor:step(dt: number, controller)
 	self.clock += dt
 	local state = controller.state
 	local hooked = controller.rope ~= nil and controller.rope.length ~= nil
-	local reeling = hooked and (controller:held("ReelIn") or controller:held("ReelOut"))
+	local reeling = hooked and (controller.rope.reel or 0) ~= 0 -- held or tapped (Movement/Controls)
 	self.hookedFor = if hooked then self.hookedFor + dt else 0
 	self.idleFor = if hooked and not reeling then self.idleFor + dt else 0
 
@@ -149,9 +149,11 @@ function Tutor:step(dt: number, controller)
 	end
 	local id = self.teacher:step(self.clock, self.facts, self.learned)
 	local hook = if self.controls then self.controls.hook else nil
-	if id ~= self.shown or (id and hook ~= self.shownHook) then
-		self.shown, self.shownHook = id, hook
-		self.hud.lesson(if id then Lessons.text(id, INPUT[UserInputService.PreferredInput] or "Keyboard", hook) else nil)
+	local press = if self.controls then self.controls.press else nil
+	local way = (hook or "") .. (press or "")
+	if id ~= self.shown or (id and way ~= self.shownHook) then
+		self.shown, self.shownHook = id, way
+		self.hud.lesson(if id then Lessons.text(id, INPUT[UserInputService.PreferredInput] or "Keyboard", hook, press) else nil)
 	end
 end
 

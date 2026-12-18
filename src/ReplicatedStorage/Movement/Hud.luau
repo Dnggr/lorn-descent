@@ -5,11 +5,16 @@ local UserInputService = game:GetService("UserInputService")
 
 local C = require(script.Parent.Config)
 local Controls = require(script.Parent.Controls)
+local Motion = require(script.Parent.Motion)
 local Readout = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Readout"))
 
 local WHITE = Color3.new(1, 1, 1)
 local RED = Color3.fromRGB(255, 70, 50)
 local TRACK = 140 -- pixels from roof to gate on the descent mark
+-- Holds in reach are marked with small white dots (Controls.hints): found by the HUD, not by colour in the world
+local DOTS = 6
+local DOT_CONE = 0.5 -- cosine: within 60 degrees of the line of sight
+local DOTS_EVERY = 0.12
 
 local function make(class: string, props, parent: Instance?)
 	local instance = Instance.new(class)
@@ -64,6 +69,18 @@ function Hud.create()
 		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(18, 18),
 		BackgroundTransparency = 1, Rotation = 45,
 	}, gui))
+
+	local dots = {}
+	for index = 1, DOTS do
+		dots[index] = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(4, 4), Rotation = 45, Visible = false,
+			BackgroundColor3 = WHITE, BackgroundTransparency = 0.35, BorderSizePixel = 0,
+		}, gui)
+	end
+	local marked: { { part: BasePart, point: Vector3 } } = {}
+	local dotsAt = 0
+	local sight = RaycastParams.new()
+	sight.FilterType = Enum.RaycastFilterType.Exclude
 
 	-- The corners of the view fall away into dark, as through a lens
 	-- On a long fall they close in and deepen (hud.edges), so the void is felt coming.
@@ -187,8 +204,49 @@ function Hud.create()
 		-- The ring sits on the hold the hook would take, which need not be dead centre
 		local spot = if aim then workspace.CurrentCamera:WorldToViewportPoint(aim.Position) else nil
 		ring.Parent.Position = if spot then UDim2.fromOffset(spot.X, spot.Y) else UDim2.fromScale(0.5, 0.5)
-		ring.Transparency = if inRange then 0.1 else 1
-		ring.Color = if not attached and controller:fallingTooFast() then RED else WHITE -- red: the hook would tear out
+		local red = not attached and controller:fallingTooFast()
+		-- The ring is a setting; red (the hook would tear out) is always shown while a hold is in reach
+		ring.Transparency = if inRange and (Controls.showRing(shownControls) or red) then 0.1 else 1
+		ring.Color = if red then RED else WHITE
+		-- The dots: which holds, a few times a second (the controller already keeps the holds in reach); where, every frame
+		local camera = workspace.CurrentCamera
+		if os.clock() >= dotsAt then
+			dotsAt = os.clock() + DOTS_EVERY
+			table.clear(marked)
+			if Controls.showDots(shownControls) and not attached and controller.holds then
+				local origin, look = camera.CFrame.Position, camera.CFrame.LookVector
+				local parts, points = {}, {}
+				for _, part in controller.holds do
+					if part.Parent then
+						table.insert(parts, part)
+						table.insert(points, Motion.nearestOnBox(part.CFrame, part.Size, origin, look))
+					end
+				end
+				sight.FilterDescendantsInstances = { controller.character }
+				for _, index in Motion.dots(origin, look, points, C.GrappleRange, DOT_CONE, DOTS) do
+					local point = points[index]
+					local blocked = workspace:Raycast(origin, point - origin, sight)
+					if not blocked or blocked.Instance == parts[index] or (blocked.Position - point).Magnitude < 1.5 then
+						table.insert(marked, { part = parts[index], point = point })
+					end
+				end
+			end
+		end
+		for index, dot in dots do
+			local mark = marked[index]
+			local spot, visible = nil, false
+			if mark and mark.part.Parent then
+				local at, onScreen = camera:WorldToViewportPoint(mark.point)
+				spot, visible = at, onScreen
+			end
+			dot.Visible = visible
+			if visible then
+				local target = aim ~= nil and aim.Instance == mark.part -- the one the hook would take is larger
+				dot.Position = UDim2.fromOffset(spot.X, spot.Y)
+				dot.Size = if target then UDim2.fromOffset(7, 7) else UDim2.fromOffset(4, 4)
+				dot.BackgroundTransparency = if target then 0.1 else 0.45
+			end
+		end
 		reticle.BackgroundTransparency = if inRange then 0 else 0.6
 		stamina.Size = UDim2.fromScale(controller.stamina / C.MaxStamina, 1)
 		stamina.Parent.Visible = controller.stamina < C.MaxStamina

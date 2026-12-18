@@ -204,6 +204,23 @@ return function(t)
 		expect.near(point.Z, -30, 0.51)
 	end)
 
+	t.test("dots: holds in reach and in front, the nearest the line of sight first, at most a few", function()
+		local points = {
+			Vector3.new(0, 0, -40), -- dead ahead
+			Vector3.new(20, 0, -40), -- off to the side, still in front
+			Vector3.new(0, 0, 40), -- behind
+			Vector3.new(0, 0, -200), -- out of reach
+			Vector3.new(5, 0, -40),
+		}
+		local picked = Motion.dots(Vector3.zero, FWD, points, C.GrappleRange, 0.5, 2)
+		expect.equal(#picked, 2)
+		expect.equal(picked[1], 1)
+		expect.equal(picked[2], 5)
+		local all = Motion.dots(Vector3.zero, FWD, points, C.GrappleRange, 0.5, 6)
+		expect.equal(#all, 3)
+		expect.equal(all[3], 2)
+	end)
+
 	t.test("snap: looked straight at, a beam is hooked where it is looked at", function()
 		local point = Motion.nearestOnBox(CFrame.new(0, 0, -30), Vector3.new(30, 1, 1), Vector3.new(4, 0, 0), FWD)
 		expect.near(point.X, 4, 1e-3)

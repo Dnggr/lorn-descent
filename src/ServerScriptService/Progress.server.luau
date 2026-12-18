@@ -328,14 +328,15 @@ learnedRemote.OnServerEvent:Connect(function(player: Player, id: any)
 	end
 end)
 
-controlsRemote.OnServerEvent:Connect(function(player: Player, run: any, hook: any)
+controlsRemote.OnServerEvent:Connect(function(player: Player, run: any, hook: any, press: any, hints: any)
 	local state = states[player]
 	if not state or type(run) ~= "string" or type(hook) ~= "string" then
 		return
 	end
-	local controls = Controls.clean({ run = run, hook = hook, at = os.time() })
+	local controls = Controls.clean({ run = run, hook = hook, press = press, hints = hints, at = os.time() })
 	local now = state.controls
-	if controls and (not now or now.run ~= controls.run or now.hook ~= controls.hook) then
+	if controls and (not now or now.run ~= controls.run or now.hook ~= controls.hook or now.press ~= controls.press
+		or now.hints ~= controls.hints) then
 		state.controls = controls
 		state.dirty = true
 	end

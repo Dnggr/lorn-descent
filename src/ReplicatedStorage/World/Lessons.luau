@@ -2,7 +2,7 @@
 -- player has learned by doing the move; the teacher says which one lesson to show now, if any.
 --
 -- Facts (all optional booleans):
---   aimHold   lit steel is in reach and the ring is on it      red       the ring is red: falling too fast to hook
+--   aimHold   a hold is in reach and the ring is on it      red       the ring is red: falling too fast to hook
 --   aimWire   the hold in reach is a wire                       hanging   hooked and not reeling for 2 s
 --   swinging  hooked, in the air and moving fast               wallNear  in the air at speed with a wall beside
 --   running   sprinting on the ground                          crawl     at the mouth of a low way through
@@ -45,21 +45,27 @@ local LIST = {
 	},
 	{
 		id = "hook", when = "aimHold",
-		Keyboard = "Lit steel holds. HOLD LEFT MOUSE on it to hook.",
-		Touch = "Lit steel holds. HOLD the HOOK button on it.",
-		Gamepad = "Lit steel holds. HOLD R2 on it to hook.",
+		Keyboard = "Hooks, rings and lit steel hold. HOLD LEFT MOUSE on one to hook.",
+		Touch = "Hooks, rings and lit steel hold. HOLD the HOOK button on one.",
+		Gamepad = "Hooks, rings and lit steel hold. HOLD R2 on one to hook.",
 		-- With the hook set to click (Movement/Controls)
 		click = {
-			Keyboard = "Lit steel holds. CLICK on it to hook, click again to let go.",
-			Touch = "Lit steel holds. TAP HOOK on it, tap again to let go.",
-			Gamepad = "Lit steel holds. PRESS R2 on it to hook, again to let go.",
+			Keyboard = "Hooks and rings hold. CLICK on one to hook, again to let go.",
+			Touch = "Hooks and rings hold. TAP HOOK on one, tap again to let go.",
+			Gamepad = "Hooks and rings hold. PRESS R2 on one to hook, again to let go.",
 		},
 	},
 	{
 		id = "reel", when = "hanging",
-		Keyboard = "E pulls you up the rope. Q lets it out.",
-		Touch = "IN pulls you up the rope. OUT lets it out.",
-		Gamepad = "R1 pulls you up the rope. L1 lets it out.",
+		Keyboard = "E pulls you up the rope. Tap Q: it lets out a length, tap to stop.",
+		Touch = "IN pulls you up the rope. Tap OUT: it lets out a length.",
+		Gamepad = "R1 pulls you up the rope. Tap L1: it lets out a length.",
+		-- With slide and let-out held (Movement/Controls)
+		held = {
+			Keyboard = "E pulls you up the rope. Q lets it out.",
+			Touch = "IN pulls you up the rope. OUT lets it out.",
+			Gamepad = "R1 pulls you up the rope. L1 lets it out.",
+		},
 	},
 	{
 		id = "fling", when = "swinging",
@@ -80,9 +86,14 @@ local LIST = {
 	},
 	{
 		id = "slide", when = "running",
-		Keyboard = "C while running: slide, and keep your speed.",
-		Touch = "SLIDE while running: slide, and keep your speed.",
-		Gamepad = "B while running: slide, and keep your speed.",
+		Keyboard = "Tap C while running: you slide until you slow. Tap again to stand.",
+		Touch = "Tap SLIDE while running: you slide until you slow.",
+		Gamepad = "Tap B while running: you slide until you slow.",
+		held = {
+			Keyboard = "C while running: slide, and keep your speed.",
+			Touch = "SLIDE while running: slide, and keep your speed.",
+			Gamepad = "B while running: slide, and keep your speed.",
+		},
 	},
 }
 local BY_ID = {}
@@ -92,12 +103,14 @@ for _, lesson in LIST do
 	table.insert(Lessons.IDS, lesson.id)
 end
 
--- input: "Keyboard", "Touch" or "Gamepad"; anything else reads as keyboard. hook: how the hook is held
--- (Movement/Controls), "hold" when not given.
-function Lessons.text(id: string, input: string, hook: string?): string
+-- input: "Keyboard", "Touch" or "Gamepad"; anything else reads as keyboard. hook: how the hook is held, press:
+-- whether slide and let-out are tapped or held (Movement/Controls); "hold" and "tap" when not given.
+function Lessons.text(id: string, input: string, hook: string?, press: string?): string
 	local lesson = BY_ID[id]
 	if hook == "click" and lesson.click then
 		lesson = lesson.click
+	elseif press == "hold" and lesson.held then
+		lesson = lesson.held
 	end
 	return lesson[input] or lesson.Keyboard
 end

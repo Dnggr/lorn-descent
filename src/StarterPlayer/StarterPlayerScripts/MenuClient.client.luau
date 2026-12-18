@@ -108,6 +108,8 @@ local Controls = require(ReplicatedStorage:WaitForChild("Movement"):WaitForChild
 local SAYS = {
 	run = { always = "running: always · hold SHIFT to walk", toggle = "running: tap SHIFT to run or walk", hold = "running: hold SHIFT to run" },
 	hook = { hold = "hook: hold to hang on", click = "hook: click, click again to let go" },
+	press = { tap = "slide, let out rope: tap", hold = "slide, let out rope: hold" },
+	hints = { dots = "holds in reach: dots", both = "holds in reach: dots and ring", off = "holds in reach: not shown" },
 }
 local function setting(attribute: string, kind: string, default: string, nextOf, order: number)
 	local item = make("TextButton", {
@@ -127,6 +129,8 @@ local function setting(attribute: string, kind: string, default: string, nextOf,
 end
 setting("RunMode", "run", Controls.DEFAULT_RUN, Controls.nextRun, -30)
 setting("HookMode", "hook", Controls.DEFAULT_HOOK, Controls.nextHook, -29)
+setting("PressMode", "press", Controls.DEFAULT_PRESS, Controls.nextPress, -28)
+setting("HintMode", "hints", Controls.DEFAULT_HINTS, Controls.nextHints, -27)
 
 -- Going straight to a friend who is deeper (World/Team): the server gives this player that friend's pad
 local Team = require(World:WaitForChild("Team"))

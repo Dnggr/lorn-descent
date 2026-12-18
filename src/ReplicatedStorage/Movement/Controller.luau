@@ -140,6 +140,13 @@ function Controller.new(character: Model, actions, controls)
 	table.insert(self.connections, actions.Sprint.Pressed:Connect(function()
 		Controls.sprintPressed(self.controls) -- a tap switches run and walk, in that mode
 	end))
+	-- Taps: a slide runs its course, a let-out pays out a length (Movement/Controls)
+	table.insert(self.connections, actions.Slide.Pressed:Connect(function()
+		Controls.slidePressed(self.controls)
+	end))
+	table.insert(self.connections, actions.ReelOut.Pressed:Connect(function()
+		Controls.reelOutPressed(self.controls, self.rope ~= nil and self.rope.length ~= nil)
+	end))
 	local function hook(event: string)
 		local what = Controls.hookAction(self.controls, event, self.rope ~= nil)
 		if what == "fire" then
@@ -194,6 +201,7 @@ end
 
 function Controller:teleport(position: Vector3)
 	self:releaseGrapple(true)
+	Controls.jumped(self.controls) -- no tapped slide carries over
 	self:setPosture(false)
 	self.body.CanCollide = true
 	self.character:PivotTo(CFrame.new(position) * self.root.CFrame.Rotation)
@@ -332,6 +340,7 @@ function Controller:releaseGrapple(quiet: boolean?)
 		return
 	end
 	self.rope = nil
+	Controls.released(self.controls)
 	rope.hook:Destroy()
 	if rope.from ~= self.muzzle then
 		rope.from:Destroy()
@@ -386,11 +395,9 @@ function Controller:updateRope(dt: number)
 	rope.anchor = anchor
 	rope.hook.Position = anchor
 
-	local reel = 0
-	if self:held("ReelIn") then
-		reel = C.ReelInSpeed
-	elseif self:held("ReelOut") then
-		reel = -C.ReelOutSpeed
+	local reel = Controls.reel(self.controls, self:held("ReelIn"), self:held("ReelOut"), dt)
+	if reel < 0 and rope.length >= C.MaxRope then
+		Controls.released(self.controls) -- all the rope there is is out
 	end
 	rope.reel = reel
 	local before = self.velocity - drift
@@ -487,6 +494,7 @@ end
 
 function Controller:jump(velocity: Vector3)
 	self.velocity = velocity
+	Controls.jumped(self.controls)
 	self.jumpPressedAt = -10
 	self.lastGroundedAt = -10
 	self.noGroundUntil = self.time + 0.15
@@ -495,7 +503,8 @@ function Controller:jump(velocity: Vector3)
 end
 
 function Controller:stepGround(dt: number, wish: Vector3, height: number, normal: Vector3, wantsJump: boolean)
-	local low = self:held("Slide") or (self.low and not self:canStand())
+	local low = Controls.low(self.controls, self:held("Slide"), flat(self.velocity).Magnitude, normal.Y < C.SlideSlopeY, true)
+		or (self.low and not self:canStand())
 	self:setPosture(low)
 	self.state = if low then "Slide" else "Ground"
 	self.lastGroundedAt = self.time

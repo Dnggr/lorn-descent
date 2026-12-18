@@ -123,6 +123,30 @@ function Motion.snap(origin: Vector3, look: Vector3, points: { Vector3 }, range:
 	return best
 end
 
+-- The holds to mark with a dot on the screen: within range and within the cone in front (cosine of its half
+-- angle), nearest the line of sight first, at most most of them. Returns their places in the list.
+function Motion.dots(origin: Vector3, look: Vector3, points: { Vector3 }, range: number, cosine: number, most: number): { number }
+	local found = {}
+	for index, point in points do
+		local to = point - origin
+		local distance = to.Magnitude
+		if distance > 0.01 and distance <= range then
+			local dot = to:Dot(look) / distance
+			if dot >= cosine then
+				table.insert(found, { index, dot })
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return a[2] > b[2]
+	end)
+	local picked = {}
+	for k = 1, math.min(most, #found) do
+		picked[k] = found[k][1]
+	end
+	return picked
+end
+
 -- The place on a box that a line of sight passes closest to.
 function Motion.nearestOnBox(frame: CFrame, size: Vector3, origin: Vector3, look: Vector3): Vector3
 	local half = size / 2

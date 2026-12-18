@@ -89,6 +89,26 @@ return function(t)
 		expect.equal(Lessons.text("slide", "Keyboard", "click"), Lessons.text("slide", "Keyboard"))
 	end)
 
+	t.test("slide and rope lessons say tap by default, and hold only in hold mode", function()
+		for _, input in { "Keyboard", "Touch", "Gamepad" } do
+			for _, id in { "slide", "reel" } do
+				local tap = Lessons.text(id, input, "hold", "tap")
+				expect.truthy(string.find(string.lower(tap), "tap", 1, true))
+				expect.equal(Lessons.text(id, input), tap) -- tap is the default
+				local held = Lessons.text(id, input, "hold", "hold")
+				expect.truthy(#held > 8 and #held < 90)
+				expect.falsy(string.find(string.lower(held), "tap", 1, true))
+			end
+		end
+	end)
+
+	t.test("the hook lesson names hooks and rings, not lit steel", function()
+		for _, input in { "Keyboard", "Touch", "Gamepad" } do
+			expect.falsy(string.find(Lessons.text("hook", input), "Lit steel", 1, true))
+			expect.falsy(string.find(Lessons.text("hook", input, "click"), "Lit steel", 1, true))
+		end
+	end)
+
 	t.test("the crawl lesson does not ask for C to be held through a low way: it holds by itself", function()
 		for _, input in { "Keyboard", "Touch", "Gamepad" } do
 			expect.falsy(string.find(Lessons.text("crawl", input), "Hold", 1, true))
