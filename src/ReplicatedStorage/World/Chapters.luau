@@ -85,20 +85,21 @@ function Chapters.moodAt(y: number)
 end
 
 -- The Mouth (Build/Proof), a proof of the new descent away from the map, has its own light wherever the player is
--- inside it: a dead roof under an overcast afternoon, dust in the air, almost no colour. Only the work lamps are warm.
--- The pit takes some daylight away on the way down (deep, by the quay) and its haze darkens, so the lamps and the
--- rooms still lit stand out. The ambient is high because the works' materials are dark: with less, shade is black.
+-- inside it. deep is what it fades to by the quay. The ambient is high because the works' materials are dark:
+-- with less (96 was tried), everything in shade is black.
 Chapters.proof = {
 	min = Vector3.new(7600, -1500, -200),
 	max = Vector3.new(8400, 400, 800),
 	mood = {
-		ClockTime = 15.2, Brightness = 2.6, Ambient = rgb(225, 215, 202), OutdoorAmbient = rgb(235, 225, 210), Exposure = 0.7,
-		AirColor = rgb(132, 126, 116), AirDecay = rgb(96, 90, 82), Density = 0.28, Haze = 2.6, Glare = 0,
-		Tint = rgb(255, 244, 228), Saturation = -0.6, Contrast = 0.12,
+		-- Black and white, as the owner's reference pictures are: a high sun straight down the pit, hard contrast,
+		-- no colour, and pale air, so that what is far goes light and what is near stands dark against it.
+		ClockTime = 12.6, Brightness = 4, Ambient = rgb(190, 190, 190), OutdoorAmbient = rgb(200, 200, 200), Exposure = 0.9,
+		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.16, Haze = 1, Glare = 0,
+		Tint = rgb(255, 255, 255), Saturation = -0.95, Contrast = 0.22,
 	},
 	deep = {
-		Brightness = 1.8, Ambient = rgb(205, 196, 186), OutdoorAmbient = rgb(212, 203, 192), Exposure = 0.8,
-		AirColor = rgb(104, 99, 92), AirDecay = rgb(72, 68, 63),
+		Brightness = 4, Ambient = rgb(175, 175, 175), OutdoorAmbient = rgb(184, 184, 184), Exposure = 0.9,
+		AirColor = rgb(200, 200, 196), AirDecay = rgb(186, 186, 182),
 	},
 	dusk = 230, -- studs under the roof by which the pit's own dark is whole
 }
