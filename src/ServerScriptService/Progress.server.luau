@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local World = ReplicatedStorage:WaitForChild("World")
 local LAST_CHECKPOINT = #require(World:WaitForChild("Story"))
 local Tasks = require(World:WaitForChild("Tasks"))
+local Lessons = require(World:WaitForChild("Lessons"))
 local SAVE_INTERVAL = 90
 
 local remotes = Instance.new("Folder")
@@ -22,6 +23,9 @@ heard.Parent = remotes
 local taskDone = Instance.new("RemoteEvent")
 taskDone.Name = "Task"
 taskDone.Parent = remotes
+local learnedRemote = Instance.new("RemoteEvent")
+learnedRemote.Name = "Learned"
+learnedRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 local okStore, store = pcall(function()
@@ -30,7 +34,7 @@ end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))
 end
-local states = {} -- player -> { checkpoint, heard, tasks, dirty, loaded, canSave }
+local states = {} -- player -> { checkpoint, heard, tasks, learned, dirty, loaded, canSave }
 
 local function key(player: Player): string
 	return "User_" .. player.UserId
@@ -44,7 +48,7 @@ local function spotFor(index: number): Vector3?
 end
 
 local function load(player: Player)
-	local state = { checkpoint = 0, heard = {}, tasks = {}, dirty = false, loaded = false, canSave = false }
+	local state = { checkpoint = 0, heard = {}, tasks = {}, learned = {}, dirty = false, loaded = false, canSave = false }
 	states[player] = state
 	for attempt = 1, if okStore then 3 else 0 do
 		local ok, data = pcall(function()
@@ -55,6 +59,7 @@ local function load(player: Player)
 				state.checkpoint = math.clamp(tonumber(data.checkpoint) or 0, 0, LAST_CHECKPOINT)
 				state.heard = if type(data.heard) == "table" then data.heard else {}
 				state.tasks = if type(data.tasks) == "table" then data.tasks else {}
+				state.learned = if type(data.learned) == "table" then data.learned else {} -- saves from before lessons lack it
 			end
 			state.canSave = true -- never overwrite a save that could not be read
 			break
@@ -76,7 +81,7 @@ local function save(player: Player)
 	state.dirty = false
 	local ok, err = pcall(function()
 		store:UpdateAsync(key(player), function()
-			return { checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks }, { player.UserId }
+			return { checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned }, { player.UserId }
 		end)
 	end)
 	if not ok then
@@ -92,7 +97,7 @@ getProgress.OnServerInvoke = function(player: Player)
 	end
 	local state = states[player]
 	if not state then
-		return { checkpoint = 0, heard = {}, tasks = {} }
+		return { checkpoint = 0, heard = {}, tasks = {}, learned = {} }
 	end
 	local spot = spotFor(state.checkpoint)
 	if spot then
@@ -100,8 +105,17 @@ getProgress.OnServerInvoke = function(player: Player)
 			player:RequestStreamAroundAsync(spot, 5)
 		end)
 	end
-	return { checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks }
+	return { checkpoint = state.checkpoint, spot = spot, heard = state.heard, tasks = state.tasks, learned = state.learned }
 end
+
+-- A move the player has done, so its lesson never shows again
+learnedRemote.OnServerEvent:Connect(function(player: Player, id: any)
+	local state = states[player]
+	if state and state.loaded and Lessons.valid(id) and not table.find(state.learned, id) then
+		table.insert(state.learned, id)
+		state.dirty = true
+	end
+end)
 
 local function nearSpot(player: Player, index: number, distance: number): boolean
 	local spot = spotFor(index)

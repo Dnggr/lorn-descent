@@ -12,6 +12,7 @@ local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
 local Motion = require(Movement:WaitForChild("Motion"))
+local Tutor = require(Movement:WaitForChild("Tutor"))
 local Wire = require(Movement:WaitForChild("Wire"))
 local World = ReplicatedStorage:WaitForChild("World")
 local BuilderMotion = require(World:WaitForChild("BuilderMotion"))
@@ -31,6 +32,7 @@ local player = Players.LocalPlayer
 local actions = Inputs.create()
 local hud = Hud.create()
 local sound = Soundscape.create()
+local tutor = Tutor.new(hud, remotes:WaitForChild("Learned"))
 local controller = nil
 local body, effects = nil, nil
 local phase = 0 -- of the stride, for the body and the sway of the eye
@@ -114,6 +116,7 @@ local function onCharacter(character: Model)
 		local rope = new.rope
 		effects:event(name, nil, if rope then rope.hook.Position else nil)
 		announce(name)
+		tutor:event(name, new)
 		if name == "Tear" then
 			Shake.add(0.45)
 			sound.play("Creak", 2)
@@ -157,6 +160,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 		return
 	end
 	controller:step(dt)
+	tutor:step(dt, controller)
 
 	local moving = controller.velocity.Magnitude
 	if (controller.state == "Ground" or controller.state == "WallRun") and moving > 4 then
@@ -330,7 +334,12 @@ workspace:GetAttributeChangedSignal("GoTo"):Connect(function()
 	end
 end)
 
--- Returning players pick up at the deepest terminal they reached.
+-- Returning players pick up at the deepest terminal they reached. A save that is slow (or never comes: Studio, an
+-- outage) is waited for 5 s at most; after that pads answer and lessons teach with what is known.
+task.delay(5, function()
+	progressKnown = true
+	tutor.ready = true
+end)
 task.spawn(function()
 	local ok, progress = pcall(function()
 		return remotes:WaitForChild("GetProgress"):InvokeServer()
@@ -339,6 +348,7 @@ task.spawn(function()
 		deepest = math.max(deepest, progress.checkpoint)
 	end
 	progressKnown = true
+	tutor:load(if ok and progress then progress.learned else nil)
 	if not ok or not progress or progress.checkpoint == 0 or not progress.spot then
 		return
 	end

@@ -1,0 +1,136 @@
+-- Lessons at the moment they are needed. Pure: the client says what is happening (facts), and which lessons the
+-- player has learned by doing the move; the teacher says which one lesson to show now, if any.
+--
+-- Facts (all optional booleans):
+--   aimHold   lit steel is in reach and the ring is on it      red       the ring is red: falling too fast to hook
+--   aimWire   the hold in reach is a wire                       hanging   hooked and not reeling for 2 s
+--   swinging  hooked, in the air and moving fast               wallNear  in the air at speed with a wall beside
+--   running   sprinting on the ground                          crawl     at the mouth of a low way through
+--   gripLow   hooked and stamina running out                   card      a title card or a voice is on screen
+local Lessons = {}
+
+Lessons.QUIET = 4 -- seconds of nothing between two lessons
+Lessons.SHORTEST = 4 -- a lesson stays this long even when its moment passes, to be read
+Lessons.LONGEST = 9 -- and goes away after this long if the player does not take it up
+Lessons.AGAIN = 40 -- before a lesson not taken up can come back
+
+-- Most urgent first. Each is learned by doing it (see the client's Tutor), never by reading it.
+local LIST = {
+	{
+		id = "tear", when = "red",
+		Keyboard = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
+		Touch = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
+		Gamepad = "Red ring: too fast. The hook would tear out. Throw it before you fall.",
+	},
+	{
+		id = "grip", when = "gripLow",
+		Keyboard = "Your grip is going. Find a floor and it comes back.",
+		Touch = "Your grip is going. Find a floor and it comes back.",
+		Gamepad = "Your grip is going. Find a floor and it comes back.",
+	},
+	{
+		id = "crawl", when = "crawl",
+		Keyboard = "The way on is low. Hold C to crawl.",
+		Touch = "The way on is low. Hold SLIDE to crawl.",
+		Gamepad = "The way on is low. Hold B to crawl.",
+	},
+	{
+		id = "wire", when = "aimWire",
+		Keyboard = "A wire. Hook it and you roll down along it.",
+		Touch = "A wire. Hook it and you roll down along it.",
+		Gamepad = "A wire. Hook it and you roll down along it.",
+	},
+	{
+		id = "hook", when = "aimHold",
+		Keyboard = "Lit steel holds. HOLD LEFT MOUSE on it to hook.",
+		Touch = "Lit steel holds. HOLD the HOOK button on it.",
+		Gamepad = "Lit steel holds. HOLD R2 on it to hook.",
+	},
+	{
+		id = "reel", when = "hanging",
+		Keyboard = "E pulls you up the rope. Q lets it out.",
+		Touch = "IN pulls you up the rope. OUT lets it out.",
+		Gamepad = "R1 pulls you up the rope. L1 lets it out.",
+	},
+	{
+		id = "fling", when = "swinging",
+		Keyboard = "Let go of the mouse at speed and you fly on.",
+		Touch = "Let go of HOOK at speed and you fly on.",
+		Gamepad = "Let go of R2 at speed and you fly on.",
+	},
+	{
+		id = "wallrun", when = "wallNear",
+		Keyboard = "Keep running at a wall beside you and you run along it. SPACE leaps off.",
+		Touch = "Keep running at a wall beside you and you run along it. JUMP leaps off.",
+		Gamepad = "Keep running at a wall beside you and you run along it. A leaps off.",
+	},
+	{
+		id = "slide", when = "running",
+		Keyboard = "C while running: slide, and keep your speed.",
+		Touch = "SLIDE while running: slide, and keep your speed.",
+		Gamepad = "B while running: slide, and keep your speed.",
+	},
+}
+local BY_ID = {}
+Lessons.IDS = {}
+for _, lesson in LIST do
+	BY_ID[lesson.id] = lesson
+	table.insert(Lessons.IDS, lesson.id)
+end
+
+-- input: "Keyboard", "Touch" or "Gamepad"; anything else reads as keyboard.
+function Lessons.text(id: string, input: string): string
+	local lesson = BY_ID[id]
+	return lesson[input] or lesson.Keyboard
+end
+
+function Lessons.valid(id: any): boolean
+	return type(id) == "string" and BY_ID[id] ~= nil
+end
+
+local Teacher = {}
+Teacher.__index = Teacher
+
+function Lessons.teacher()
+	return setmetatable({ current = nil, shownAt = 0, quietUntil = -math.huge, again = {} }, Teacher)
+end
+
+function Teacher:hide(now: number, taken: boolean)
+	if not taken then
+		self.again[self.current] = now + Lessons.AGAIN
+	end
+	self.current = nil
+	self.quietUntil = now + Lessons.QUIET
+end
+
+-- now: seconds. learned: { [id] = true }. Returns the id of the lesson to show, or nil.
+function Teacher:step(now: number, facts, learned): string?
+	local current = self.current
+	if current then
+		if learned[current] then
+			self:hide(now, true)
+		elseif facts.card then
+			self.current = nil -- put away, not given up on
+		else
+			local shown = now - self.shownAt
+			if shown > Lessons.LONGEST or (shown > Lessons.SHORTEST and not facts[BY_ID[current].when]) then
+				self:hide(now, false)
+			end
+		end
+		if self.current then
+			return self.current
+		end
+	end
+	if facts.card or now < self.quietUntil then
+		return nil
+	end
+	for _, lesson in LIST do
+		if not learned[lesson.id] and facts[lesson.when] and now >= (self.again[lesson.id] or -math.huge) then
+			self.current, self.shownAt = lesson.id, now
+			return lesson.id
+		end
+	end
+	return nil
+end
+
+return Lessons

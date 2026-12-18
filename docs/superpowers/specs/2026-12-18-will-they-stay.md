@@ -23,7 +23,7 @@ The developer's objection stands: eleven grey halls will lose players whatever i
 that make hall 1 excellent come first, then the halls are dressed, then the reasons to return.
 
 1. A pad that answers and a depth readout (questions 2, 3). Built: a new pad plays a tone and shows "CHECKPOINT n/39 · m"; depth in metres (0.28 m a stud) and a thin roof-to-gate line stay top right; a fall gets a far boom and a word before the fade, counted on the player's "Deaths" attribute (`World/Readout`, `Movement/Hud`).
-2. Lessons at the moment they are needed, phones included (1, 10). Open.
+2. Lessons at the moment they are needed, phones included (1, 10). Built: nine lessons (hook, red ring, reel, fling, wall-run, slide, wire, crawl, grip), one at a time, learned by doing the move and saved as `learned` in Progress_v5 (`World/Lessons`, `Movement/Tutor`); pads and lessons wait for the save 5 s at most.
 3. Sound and feel for every move, death and the rope (8, 9). Open.
 4. Measure the funnel (11). Open.
 5. Dress halls 2 to 12 (5). Open.

@@ -50,9 +50,14 @@ local function showCard(chapter, hall)
 	line.Text = if hall then hall.line else chapter.line
 	title.TextColor3 = chapter.colors.main:Lerp(Color3.new(1, 1, 1), 0.35)
 	fade(0, 1.2)
+	player:SetAttribute("Card", true) -- lessons keep quiet while it is up
 	task.delay(5, function()
 		if card == mine then
 			fade(1, 1.5)
+			task.wait(1.5)
+			if card == mine then
+				player:SetAttribute("Card", false)
+			end
 		end
 	end)
 end

@@ -119,6 +119,13 @@ function Hud.create()
 	})
 	notice.TextSize = 15
 	local noticeCount = 0
+	-- Just under it, the lesson of the moment (see Movement/Tutor)
+	local lesson = label(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.75), Size = UDim2.new(1, -40, 0, 20),
+		TextTransparency = 1,
+	})
+	lesson.TextSize = 15
+	lesson.TextColor3 = Color3.fromRGB(255, 236, 206) -- the warm white of the prompts: something to do
 
 	-- The word after a fall sits above the black of the fade
 	local fallGui = make("ScreenGui", { Name = "Fallen", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 11 }, playerGui)
@@ -167,6 +174,16 @@ function Hud.create()
 				TweenService:Create(notice, TweenInfo.new(1.2), { TextTransparency = 1 }):Play()
 			end
 		end)
+	end
+
+	-- A lesson in, or (nil) out.
+	function hud.lesson(text: string?)
+		if text then
+			lesson.Text = text
+			TweenService:Create(lesson, TweenInfo.new(0.4), { TextTransparency = 0.1 }):Play()
+		else
+			TweenService:Create(lesson, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		end
 	end
 
 	-- The word after a fall: shown while the view goes black, gone soon after it comes back.

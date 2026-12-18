@@ -4,12 +4,10 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local World = ReplicatedStorage:WaitForChild("World")
 local Chapters = require(World:WaitForChild("Chapters"))
 local Halls = require(World:WaitForChild("Halls"))
-local Panel = require(World:WaitForChild("Panel"))
 local layer = workspace:WaitForChild("LayerOne")
 
 local LAMP_REACH = 140
@@ -22,7 +20,6 @@ local random = Random.new()
 local blackout = 0 -- lamps stay dark until this time
 local watched = {} -- watcher -> seconds looked at
 local gone = {} -- places whose watcher has left; they stay gone when the place streams back in
-local taught = false
 
 -- Is the player between halls? LayerOne carries the box around every warren.
 local function insideWarren(position: Vector3): boolean
@@ -36,14 +33,6 @@ local function insideWarren(position: Vector3): boolean
 		end
 	end
 	return false
-end
-
-local function teach()
-	taught = true
-	local how = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Hold B"
-		elseif UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Hold SLIDE"
-		else "Hold C"
-	Panel.say(`The way on is low. {how} to crawl.`)
 end
 
 local function leave(watcher: Model)
@@ -102,7 +91,6 @@ local function updateLamps(eye: Vector3)
 end
 
 local tight, checkAt = false, 0
-local lastPosition: Vector3? = nil
 RunService.Heartbeat:Connect(function(dt: number)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
@@ -111,7 +99,6 @@ RunService.Heartbeat:Connect(function(dt: number)
 	local now = os.clock()
 	if now > checkAt then
 		checkAt = now + 0.2
-		lastPosition = root.Position
 		local inside = insideWarren(root.Position)
 		if inside ~= tight then
 			tight = inside
@@ -125,12 +112,4 @@ RunService.Heartbeat:Connect(function(dt: number)
 	local eye = workspace.CurrentCamera.CFrame
 	updateLamps(eye.Position)
 	updateWatchers(dt, eye)
-	if not taught then
-		for _, spot in CollectionService:GetTagged("CrawlMouth") do
-			if (spot.Position - (lastPosition or root.Position)).Magnitude < 16 then
-				teach()
-				break
-			end
-		end
-	end
 end)
