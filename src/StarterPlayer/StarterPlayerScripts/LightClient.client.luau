@@ -14,17 +14,15 @@ local layer = workspace:WaitForChild("LayerOne")
 local BASE, PER_RANGE = 130, 3.2 -- wide lights are seen from further away
 local PER_FRAME = 40
 local CHOOSE_EVERY = 0.25
-local JUDGE_EVERY = 2
+local JUDGE_EVERY = 0.5 -- often, so that turning to a slow view gives up a shadow before it is felt
+local WINDOW = 45 -- frames judged each time: the last third of a second at 150 a second, more at 60
 
 -- How many lamps throw shadows is settled by how long the graphics card takes: see Lamps.budget
-local allowed = 2
-local cost: number? = nil
-local function graphicsTime(): number?
-	local ok, value = pcall(function()
-		return Stats.PerformanceStats.GPU:GetValue()
-	end)
-	return if ok and type(value) == "number" and value > 0 then value else nil
-end
+local allowed = 1
+local frames: { number } = {}
+local calm = 0 -- seconds since the number of shadows or the lens last changed
+local holdOff, added, heldAt = Lamps.ADD_AFTER, false, Vector3.zero -- see Lamps.patience; somewhere new starts afresh
+local AFRESH = 200
 workspace:SetAttribute("ShadowLamps", allowed)
 
 local lights, slots = {}, {}
@@ -158,16 +156,33 @@ RunService.Heartbeat:Connect(function(dt: number)
 			end
 		end
 	end
-	local took = graphicsTime()
+	local took = Lamps.graphicsTime(Stats)
 	if took then
-		cost = if cost then cost + (took - cost) * math.min(dt * 2, 1) else took
+		table.insert(frames, took)
+		if #frames > WINDOW then
+			table.remove(frames, 1)
+		end
 	end
 	sinceJudged += dt
-	if sinceJudged >= JUDGE_EVERY and cost then
+	calm += dt
+	if sinceJudged >= JUDGE_EVERY and #frames >= 10 then
 		sinceJudged = 0
-		allowed = Lamps.budget(allowed, cost)
-		Chapters.lens = Lamps.blur(Chapters.lens, allowed, cost)
-		workspace:SetAttribute("ShadowLamps", allowed)
+		local mean, high = Lamps.spread(frames)
+		local lens = Lamps.blur(Chapters.lens, allowed, mean, high, calm)
+		-- the lens goes first: only with it off is a shadow given up
+		if (eye - heldAt).Magnitude > AFRESH then
+			holdOff = Lamps.ADD_AFTER
+		end
+		local now = if Chapters.lens and not lens then allowed else Lamps.budget(allowed, mean, high, calm, holdOff)
+		if now < allowed and added then
+			holdOff, heldAt = Lamps.patience(holdOff, calm), eye
+		end
+		if now ~= allowed or lens ~= Chapters.lens then
+			added = now > allowed
+			allowed, Chapters.lens, calm = now, lens, 0
+			table.clear(frames) -- judge the new number on frames drawn with it
+			workspace:SetAttribute("ShadowLamps", allowed)
+		end
 	end
 	sinceChoice += dt
 	if sinceChoice >= CHOOSE_EVERY then
