@@ -22,7 +22,8 @@ Between every two halls is a **warren**: corridors, crawlways, stairs and gaps b
 Each warren is inside a pier that stands in the gorge.
 
 There are no floors to land on. A fall of 200 studs with nothing held ends at the last checkpoint (`VoidFall` in `Movement/Config.luau`).
-The server counts falls itself, from where the body went (a long fast drop, then put back far higher: `World/FallWatch`). The no-fall badge reads that count, not the client's.
+The server counts falls itself, one count for every kind of death: a jump far faster than the body could move that lands near a checkpoint (a long drop put back, or a landing that killed on the pad itself), and the client's word that it died, paced and never counted twice (`World/FallWatch`). The no-fall badge reads that count, not the client's.
+Before the first pad, on the roof by the spawn, a lit girder hangs over two plinths: the first hook is over a floor (`Build/Shaft`).
 A solo server skips the menu, so its panel of best descents and logs found opens on B / Select, and by itself for a while after the first terminal heard (`BoardClient`); on touch that is how it is seen.
 On touch the buttons sit clear of the depth line and Roblox's jump button, the lesson moves to the empty key-hint line in two lines, and markers keep 300 px off the right edge. Checked by working out each box at 844x390 (a snippet, not on a phone): no overlaps.
 
@@ -63,6 +64,7 @@ Touch has on-screen buttons.
 `World/Halls.luau` lists the halls in order: name, texts, walls, and which builder makes it (`Shaft`, `Well`, `Canyon` or `Yard` in `Build/`).
 To add a hall, add an entry, its logs in `World/Story.luau`, and rebuild. The build reports any depth in `World/Chapters.luau` that has to change.
 
+Two halls of one kind are told apart by their own `lamp` colour, a set `piece` seen from the first pad with a `sign` naming it, and for streets how many windows are `lit` (`World/Halls.luau`; built in `Build/Well` and `Build/Canyon`).
 A hall's route is either hand-made in `Build/Routes.luau` or drawn from a `seed`, within that chapter's difficulty in `LEVELS`.
 A made route is as long as the hall asks: `hops` for a hall round a core, `runs` (odd) and `reach` for a street.
 
@@ -71,7 +73,7 @@ columns, viaducts and window blocks in the middle distance. Its header says how 
 Halls build only what is near their route; what goes on above and below is a plain "far end".
 `Build/Warren.luau` makes the tight spaces; `DreadClient` makes them uneasy.
 
-Speed comes from loading only what is near the player; only the roof's skyline, the gorge, the giants and the far ends are always loaded. `LightClient` turns off far lamps, and shadows where there is no sun.
+Speed comes from loading only what is near the player; only the roof's skyline, the gorge, the giants and the far ends are always loaded. `LightClient` turns off far lamps, and shadows where there is no sun. On the roof the sun's shadows (about 0.9 ms) are kept only while the frame budget has room for them (`Lamps.sun`).
 
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
@@ -84,11 +86,12 @@ Someone still lives with the pumps: `tended` in `World/Halls.luau` puts a tender
 Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau`; fog and dust are in `WeatherClient`.
 After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
 `Build/Survey.luau` looks over a built map for set pieces that float, things to use with no floor, and dressing
-through a deck or in a hop's way; `Survey_Test` fails while it finds any.
+through a deck or in a hop's way, and lamps (neon) with nothing solid within 1.5 studs; `Survey_Test` fails while it finds any.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
 **Playing well** is counted quietly: moves linked without standing or walking make a chain (`Movement/Flow`), shown as a small number under the reticle from the third link, each link a soft tone a little higher. The server times each hall from its first pad to the next hall's first, and the descent from the first pad to the gate, in seconds played (`World/Timing`); a hall's end shows its time and best, the gate's ending the whole descent with falls and the longest chain.
-Progress is saved per player in the `Progress_v5` data store under `User_<id>`, with the descent's time, falls and longest chain (`descent`) and the bests (`bests`).
+Progress is saved per player in the `Progress_v5` data store under `User_<id>`, with the descent's time, falls and longest chain (`descent`) and the bests (`bests`). Every write is an UpdateAsync that merges with what is stored (`World/Saves`: the newer run wins, within one run the furthest of everything; what was heard, learned and the bests are always kept), retried with growing waits on leaving and on shutdown, which waits for them; every 90 s, and before a solo teleport. A session whose save could not be read plays on and is merged in at its first write.
+The board takes a descent only if every hall's first pad was reached in order and no pad came faster than the distance at 1.5 times falling speed; a descent with a go-to in it has no whole time. Go-to from the menu is only open in the two minutes after it closes and before the first pad.
 
 **Badges and the board.** The server gives a badge for each chapter reached, the gate, a descent from the roof to the gate without a fall, and every log heard (`World/Badges`, `ServerScriptService/Records`). A badge is only given once its id is in `World/Badges.luau`; until then nothing is asked of Roblox. The owner must make these seven on the Roblox website (Creator Hub, the experience, Monetization or Engagement, Badges, Create a Badge; each needs an image), then paste each badge's id over the `0` on its line in `src/ReplicatedStorage/World/Badges.luau`:
 
