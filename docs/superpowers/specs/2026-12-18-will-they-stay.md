@@ -1,0 +1,32 @@
+# Will they play, and will they stay?
+
+The owner's question, worked through by a director and a developer. Each question gets an answer from the code
+as it stands, then a decision, then the commit that settled it. "Open" means not settled yet.
+
+## What the game does today (developer's reading of the code, 2026-12-18)
+| # | Question | Today |
+|---|----------|-------|
+| 1 | Does a new player learn the grapple in the first minute? | Only a line of key hints, and two remnants if spoken to. Nothing on phones. |
+| 2 | Do they know how far they have come? | No depth, percent or checkpoint count anywhere. |
+| 3 | Is falling fair and quick? | About 2.5 s back to play, at the last pad. No sound, no word, no count. |
+| 4 | Is playing well rewarded? | Nothing is counted. The one timer is wrong after a rejoin and is not saved. |
+| 5 | Is there a reason to look around? | Only in hall 1: halls 2 to 12 are grey, with no logs, remnants or tasks. |
+| 6 | Is there a reason to come back tomorrow? | Progress resumes. No badges, bests or boards. |
+| 7 | Does playing together matter? | Bodies are seen, nothing more. "Shared progress" is not built. |
+| 8 | Does every move make a sound? | Slide, wall-run, climb, reel, wire, a taut rope, death, a checkpoint: silent. |
+| 9 | Does speed and weight show on screen? | Field of view, streaks, wind. Nothing for a taut rope or a long fall. |
+| 10 | Does it work on a phone? | Buttons work. No teaching at all. |
+| 11 | Can we tell whether players stay? | No. Nothing is measured. |
+
+## Decisions
+The developer's objection stands: eleven grey halls will lose players whatever is laid on top. So the cheap things
+that make hall 1 excellent come first, then the halls are dressed, then the reasons to return.
+
+1. A pad that answers and a depth readout (questions 2, 3). Open.
+2. Lessons at the moment they are needed, phones included (1, 10). Open.
+3. Sound and feel for every move, death and the rope (8, 9). Open.
+4. Measure the funnel (11). Open.
+5. Dress halls 2 to 12 (5). Open.
+6. Playing together: find each other, join a friend, shared tasks (7). Open.
+7. Skill counted: chains, hall times, bests (4). Open.
+8. Tomorrow: badges per chapter, a board of best descents (6). Open.
