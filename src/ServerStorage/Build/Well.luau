@@ -192,6 +192,52 @@ local function buildTower(layer: Instance, kit, frame: CFrame, top: number, floo
 	end
 end
 
+-- The set piece on the column, seen from the pier: a pressure gauge as wide as a house, or the spare heart's chamber,
+-- lit through its bars. face's +Z looks back along the pier; its -Z runs into the column, which the arm reaches.
+local function buildPiece(face, hall)
+	local V = Vector3.new
+	local color = face.colors.main
+	local function lit(position: Vector3, size: Vector3, turn: number, range: number?): Part
+		local part = face:glow(Vector3.zero, size, range, color)
+		part.CFrame = face.frame * CFrame.new(position) * CFrame.Angles(0, 0, turn)
+		return part
+	end
+	local low
+	if hall.piece == "gauge" then
+		face:trim("GaugeArm", "Rust", V(0, 0, -24), V(8, 8, 44))
+		Detail.Round(face, "GaugeRim", "Rust", V(0, 0, -1.5), 5, 60, Detail.Outward)
+		Detail.Round(face, "GaugeFace", "Panel", V(0, 0, 0), 2.4, 54, Detail.Outward)
+		for i = 0, 10 do
+			local turn = math.rad(-135 + i * 27)
+			local along = CFrame.Angles(0, 0, turn) * V(0, 22, 0)
+			lit(along + V(0, 0, 1.4), V(1.2, if i % 5 == 0 then 6 else 3.5, 0.5), turn)
+		end
+		local needle = math.rad(-48) -- past the red, where it stopped
+		lit(CFrame.Angles(0, 0, needle) * V(0, 9, 0) + V(0, 0, 1.8), V(1.4, 20, 0.5), needle, 70)
+		Detail.Round(face, "GaugeHub", "Rust", V(0, 0, 2), 2.4, 7, Detail.Outward)
+		low = -30
+	else
+		face:trim("HeartArm", "Rust", V(0, 0, -30), V(12, 12, 36))
+		for _, x in { -14, 14 } do
+			face:trim("HeartPipe", "Rust", V(x, 26, -26), V(7, 7, 34))
+		end
+		face:trim("HeartBody", "Panel", V(0, 0, 0), V(46, 60, 26))
+		for _, x in { -10, 10 } do
+			lit(V(x, 0, 13.2), V(6, 48, 0.6), 0, if x > 0 then 70 else nil)
+		end
+		for i = -3, 3 do
+			face:trim("HeartRib", "Rust", V(0, i * 8, 13.8), V(50, 2.4, 2))
+		end
+		for _, y in { -31, 31 } do
+			face:trim("HeartCap", "Rust", V(0, y, 0), V(50, 3, 30))
+		end
+		low = -33
+	end
+	face:trim("LabelStrut", "Rust", V(0, low - 4, 0), V(3, 8, 2))
+	face:trim("LabelBack", "Rust", V(0, low - 10, 0), V(40, 7, 2))
+	Detail.sign(face, V(0, low - 10, 1.3), Vector2.new(36, 5), hall.sign, color)
+end
+
 -- door is where the way from the hall above arrives. Returns where the slide to the next one ends.
 return function(layer: Instance, context, door: Vector3, hall): Vector3
 	local chapter = Chapters[hall.chapter]
@@ -211,7 +257,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	shell.Name = "WellShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local below = Chapters[math.min(hall.chapter + 1, 4)].colors.main
-	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = below })
+	local kit = Kit.new(shell, frame, { main = hall.lamp or chapter.colors.main, accent = below })
 	-- The pier that meets the first block, at its height
 	local start = -ring - PIER
 	kit:part("Pier", "Floor", Vector3.new(0, door.Y - 2.1, start + 84), Vector3.new(16, 4, 168))
@@ -274,6 +320,13 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	shell.Parent = layer
 	if not Halls.grey then -- dressing for the second pass; the walls it stands on are the gorge's now
 		buildMains(layer, frame, kit.colors, top, floor, hall, { route })
+		if hall.piece then
+			local spine = if hall.core == "column" then 40 else 70
+			local model = Instance.new("Model")
+			model.Name = "SetPiece"
+			buildPiece(Kit.new(model, frame * CFrame.new(0, door.Y + 48, -spine) * CFrame.Angles(0, math.pi, 0), kit.colors), hall)
+			model.Parent = layer
+		end
 		local function at(x: number, y: number, z: number): Vector3
 			return frame * Vector3.new(x, door.Y + y, z)
 		end

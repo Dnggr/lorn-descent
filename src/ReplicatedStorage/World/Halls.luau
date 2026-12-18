@@ -7,6 +7,15 @@
 --   hops   how many hops a made well route has (24 if left out)
 --   runs, reach   how many times a made canyon route goes down the street and back (odd; 5), and how far (620)
 --   tended a column someone looks after: "full" a tender's walkway, hatches and cabin on its blocks, "cabin" one cabin
+-- So that two halls of one kind do not look like one hall twice, each can have its own:
+--   lamp   the colour of its lamps, in place of the chapter's main colour, on its shell, machines and walls (the
+--          route's lit steel keeps the chapter's colour, so what can be hooked reads the same in every hall)
+--   piece  the set piece seen from its first pad: "gauge" or "heart" on a column, "lanterns" or "gantry" across a street
+--   sign   the name the set piece carries
+--   lit    how many of a street's windows are lit (0.7 if left out); the rest are shuttered
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
 local Halls = {
 	{ chapter = 1, name = "FREIGHT LIFT 7", build = "Shaft" },
 	{
@@ -22,6 +31,7 @@ local Halls = {
 	},
 	{
 		chapter = 2, name = "THE COLUMN", build = "Well", seed = 201, route = "Veins", core = "column", pistons = true, mains = true, tended = "cabin",
+		lamp = rgb(255, 172, 92), piece = "gauge", sign = "PUMP ONE · PRESSURE",
 		walls = { "mouth", "pipes", "louvres", "mouth", "stairs", "liftHall", "pipes" },
 		line = "It hangs from nothing, and it is still warm.",
 		scope = "Coolant for a thousand levels went through here. The walls drank and the column never ran dry.",
@@ -33,12 +43,13 @@ local Halls = {
 	},
 	{
 		chapter = 2, name = "THE SECOND HEART", build = "Well", seed = 203, who = "twin", core = "column", pistons = true, mains = true, tended = "full",
+		lamp = rgb(255, 64, 50), piece = "heart", sign = "PUMP TWO · STANDBY",
 		walls = { "louvres", "mouth", "pipes", "arcade", "mouth" },
 		line = "They built a spare. It beats a little out of time.",
 		scope = "When the first one stops, this one listens for it.",
 	},
 	{
-		chapter = 3, name = "LANTERN ROWS", build = "Canyon", seed = 301, route = "Lanterns", walls = "houses",
+		chapter = 3, name = "LANTERN ROWS", build = "Canyon", seed = 301, route = "Lanterns", walls = "houses", piece = "lanterns", sign = "LANTERN ROWS", lit = 0.9,
 		line = "Every door has a lamp beside it. Most of them are lit.",
 		scope = "Nine thousand people lived on this street. Forty-one still do.",
 	},
@@ -50,6 +61,7 @@ local Halls = {
 	},
 	{
 		chapter = 3, name = "LOW STREET", build = "Canyon", seed = 303, who = "neighbour", walls = "houses",
+		lamp = rgb(70, 214, 255), piece = "gantry", sign = "LOW STREET · CURFEW", lit = 0.3,
 		line = "They moved everyone here when the upper street got quiet.",
 		scope = "The doors are all locked from the inside.",
 	},

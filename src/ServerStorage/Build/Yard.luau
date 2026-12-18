@@ -33,14 +33,29 @@ local function pillar(kit, frame: CFrame, size: Vector3, stem: number)
 	piece("PillarStem", 6, stem, 260, stem)
 end
 
+-- A lit rim round the cap's top edge: in the blue fog it is what shows from above where the next landing is. Gold,
+-- the one warm colour down here, since the chapter's pale blue is lost in the fog and red is the Builders'.
+local function rim(kit, frame: CFrame, size: Vector3)
+	for _, edge in {
+		{ Vector3.new(0, -0.6, -size.Z / 2 - 0.12), Vector3.new(size.X, 0.6, 0.3) },
+		{ Vector3.new(0, -0.6, size.Z / 2 + 0.16), Vector3.new(size.X, 0.6, 0.3) },
+		{ Vector3.new(-size.X / 2 - 0.12, -0.6, 0), Vector3.new(0.3, 0.6, size.Z) },
+		{ Vector3.new(size.X / 2 + 0.16, -0.6, 0), Vector3.new(0.3, 0.6, size.Z) },
+	} do
+		kit:glow(Vector3.zero, edge[2], nil, GOLD).CFrame = kit.frame * frame * CFrame.new(edge[1])
+	end
+end
+
 function style.deck(kit, frame: CFrame, size: Vector3)
 	pillar(kit, frame, size, math.min(size.X, size.Z) * 0.4)
 	kit:glow(frame * Vector3.new(0, -1.5, -size.Z / 2 - 0.1), Vector3.new(1.6, 0.8, 0.4), 34, kit.colors.accent)
+	rim(kit, frame, size)
 end
 
 function style.pad(kit, frame: CFrame, size: Vector3)
 	pillar(kit, frame, size, 2.6)
 	kit:glow(frame * Vector3.new(0, -1.5, -size.Z / 2 - 0.1), Vector3.new(1, 0.6, 0.4), 20, kit.colors.accent)
+	rim(kit, frame, size)
 end
 
 -- Walls to run on are the upper ends of slabs that go all the way down.

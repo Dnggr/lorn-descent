@@ -345,6 +345,46 @@ return function(layer: Instance)
 			note(`hall {hop.hall}: {hop.kind} in {hop.place} flies through {table.concat(names, ", ")}`)
 		end
 	end
+	-- 5. Lamps hanging in the fog: a glow (neon) with nothing solid within GLOW_NEAR of it. Builders are left out:
+	-- built, they rest in a heap, and each client poses them on their walls while playing.
+	local GLOW_NEAR = 1.5
+	local solidNear = OverlapParams.new()
+	solidNear.FilterType = Enum.RaycastFilterType.Exclude
+	solidNear.FilterDescendantsInstances = CollectionService:GetTagged("Builder")
+	for i = 2, 12 do
+		local hall = inHall(layer, i)
+		local loose = {}
+		local count = 0
+		for n, part in hall and hall:GetDescendants() or {} do
+			local model = part:FindFirstAncestorWhichIsA("Model")
+			if part:IsA("BasePart") and part.Material == Enum.Material.Neon and part.Transparency < 1
+				and not (model and model:HasTag("Builder")) then
+				local held = false
+				for _, other in workspace:GetPartBoundsInBox(part.CFrame, part.Size + Vector3.one * GLOW_NEAR * 2, solidNear) do
+					if other ~= part and other.Material ~= Enum.Material.Neon and other.Transparency < 0.5 then
+						held = true
+						break
+					end
+				end
+				if not held then
+					count += 1
+					local owner = part.Parent and part.Parent.Name:gsub("%d+$", "") or "?"
+					loose[owner] = (loose[owner] or 0) + 1
+				end
+			end
+			if n % 2000 == 0 then
+				task.wait()
+			end
+		end
+		if count > 0 then
+			local names = {}
+			for owner, k in loose do
+				table.insert(names, `{owner} {k}`)
+			end
+			table.sort(names)
+			note(`hall {i}: {count} glows hang with nothing solid near ({table.concat(names, ", ")})`)
+		end
+	end
 	reveal(false)
 
 	-- The report

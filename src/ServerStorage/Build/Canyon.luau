@@ -30,7 +30,7 @@ end
 local SHOPS = { "NOODLES", "WIRE & ROPE", "BEDS", "WATER 2c", "REPAIRS", "TEA", "LAMP OIL", "NO CREDIT", "TEETH", "LETTERS WRITTEN", "SOUP", "QUIET PLEASE" }
 
 -- Houses on both walls, left out wherever the route needs the space.
-local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number, top: number, floor: number, route: { Instance }, seed: number)
+local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number, top: number, floor: number, route: { Instance }, seed: number, lit: number)
 	local random = Random.new(seed)
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
@@ -56,7 +56,7 @@ local function buildHouses(layer: Instance, frame: CFrame, colors, halfZ: number
 					kit:trim("HouseTrim", "Rust", Vector3.new(face, base + 0.35, centre.Z), Vector3.new(0.6, 1.2, width + 0.4))
 					for i = 1, math.floor(width / 9) do
 						local at = Vector3.new(face - side * 0.1, base + height * 0.55, z + i * 9 - 4)
-						if random:NextNumber() < 0.7 then
+						if random:NextNumber() < lit then
 							kit:glow(at, Vector3.new(0.4, 3, 3.4), if i == 1 and random:NextNumber() < 0.45 then 34 else nil,
 								if random:NextNumber() < 0.5 then colors.main else colors.accent)
 						else
@@ -97,6 +97,8 @@ local function buildMachines(kit, halfZ: number, top: number, floor: number, liv
 	for _, side in { -1, 1 } do
 		crane:trim("CraneGirder", "Rust", Vector3.new(0, top - 9, z + side * 8), Vector3.new(WALL * 2 - 4, 7, 4))
 		crane:trim("CraneTruck", "Panel", Vector3.new(side * (WALL - 5), top - 10, z), Vector3.new(8, 8, 26))
+		-- Each lamp hangs from a bar between the two girders
+		crane:trim("LampBar", "Rust", Vector3.new(side * 30, top - 12, z), Vector3.new(2, 1.6, 18))
 		crane:glow(Vector3.new(side * 30, top - 13, z), Vector3.new(6, 0.6, 3), 60, kit.colors.main)
 		for _, along in { -1, 1 } do
 			crane:trim("CraneRope", "Rust", Vector3.new(side * 10, top - 20, z + along * 9), Vector3.new(0.5, 20, 0.5))
@@ -138,6 +140,58 @@ local function buildMachines(kit, halfZ: number, top: number, floor: number, liv
 			Mover.fan(wall, centre + Vector3.zAxis * 15, 84, 6, if i % 2 == 0 then 0.7 else -0.9, true)
 		end
 	end
+end
+
+-- The set piece across the street, ahead of the first pad and above it: strings of lanterns, or a steel gantry with
+-- the street's name and its floodlights. Both stay above the doorway's height and below where the crane's load passes.
+local function buildPiece(kit, hall, z0: number, doorY: number)
+	local V = Vector3.new
+	local color = kit.colors.main
+	local banner
+	if hall.piece == "lanterns" then
+		local random = Random.new(hall.seed + 41)
+		for k = 1, 4 do
+			local z, y = z0 + 70 + k * 64, doorY + 14 + k * 3
+			local from, to = V(-WALL, y, z), V(WALL, y + random:NextNumber(-3, 3), z + random:NextNumber(-12, 12))
+			kit:sag(from, to, 10, 0.5)
+			for j = 1, 9 do
+				local a = j / 10
+				local at = from:Lerp(to, a) - Vector3.yAxis * (10 * 4 * a * (1 - a) + 3.4)
+				kit:trim("LanternString", "Rust", at + V(0, 2.6, 0), V(0.2, 2.6, 0.2))
+				kit:trim("LanternCap", "Rust", at + V(0, 1.5, 0), V(2.4, 0.6, 2.4))
+				kit:trim("LanternFoot", "Rust", at - V(0, 1.5, 0), V(1.8, 0.4, 1.8))
+				kit:glow(at, V(1.5, 2.4, 1.5), if j % 4 == 2 then 26 else nil, if (j + k) % 3 == 0 then kit.colors.accent else color)
+			end
+			if k == 1 then
+				banner = V(0, y - 13, z)
+				for _, x in { -14, 14 } do
+					kit:trim("BannerRope", "Rust", V(x, y - 6.5, z), V(0.3, 10, 0.3))
+				end
+			end
+		end
+	else
+		local z = z0 + 150
+		kit:trim("Gantry", "Rust", V(0, doorY + 24, z), V(WALL * 2, 6, 6))
+		kit:trim("GantryChord", "Rust", V(0, doorY + 30, z), V(WALL * 2, 2, 2))
+		for x = -WALL + 8, WALL - 8, 12 do
+			kit:trim("GantryStrut", "Rust", V(x, doorY + 28, z), V(1.2, 3, 1.2))
+		end
+		for _, side in { -1, 1 } do
+			kit:trim("GantryLeg", "Rust", V(side * (WALL - 2.5), doorY + 12, z), V(5, 30, 7))
+			kit:glow(V(side * 18, doorY + 20.7, z - 1), V(5, 0.6, 2.4), if side == 1 then 60 else nil, color)
+		end
+		for x = -40, 40, 16 do
+			kit:glow(V(x, doorY + 24, z - 3.2), V(4, 1, 0.4), nil, kit.colors.accent)
+		end
+		banner = V(0, doorY + 15, z)
+		for _, x in { -16, 16 } do
+			kit:trim("BannerRope", "Rust", V(x, doorY + 19, z), V(0.3, 4, 0.3))
+		end
+	end
+	-- The name faces the way the player comes: -Z, so its kit is turned round
+	local face = Kit.new(kit.parent, kit.frame * CFrame.new(banner) * CFrame.Angles(0, math.pi, 0), kit.colors)
+	face:trim("BannerBack", "Rust", Vector3.zero, V(40, 7, 1.2))
+	Detail.sign(face, V(0, 0, 0.8), Vector2.new(37, 5.6), hall.sign, color)
 end
 
 -- door is where the chute from the place above arrives. Returns the same for the place below.
@@ -200,7 +254,9 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	local shell = Instance.new("Model")
 	shell.Name = "CanyonShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[math.min(hall.chapter + 1, 4)].colors.accent })
+	local kit = Kit.new(shell, frame, { main = hall.lamp or chapter.colors.main, accent = Chapters[math.min(hall.chapter + 1, 4)].colors.accent })
+	-- The hall's own lamps on its walls: its lamp colour first, the chapter's in second place
+	local walls = if hall.lamp then { main = hall.lamp, accent = chapter.colors.main } else chapter.colors
 	-- The blades, plain until the haze has them. All of it is always loaded, to be seen from the hall above.
 	local near = Void.NEAR
 	local far = Kit.new(Void.far(layer), frame, kit.colors)
@@ -254,7 +310,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 		return frame * (mouth + Vector3.new(0, -Kit.ChuteDrop, Kit.ChuteRun))
 	end
 	if lived then
-		buildHouses(layer, frame, chapter.colors, halfZ, top, floor, route, hall.seed)
+		buildHouses(layer, frame, walls, halfZ, top, floor, route, hall.seed, hall.lit or 0.7)
 	else
 		-- No room is put where a crossing meets the wall: it would stand through the deck
 		local overlap = OverlapParams.new()
@@ -262,7 +318,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 		overlap.FilterDescendantsInstances = crossings
 		for _, side in { -1, 1 } do
 			local wall = frame * CFrame.new(side * WALL, 0, 0) * CFrame.Angles(0, -side * math.pi / 2, 0)
-			Detail.facade(layer, wall, chapter.colors,
+			Detail.facade(layer, wall, walls,
 				{ x0 = -halfZ + 6, x1 = halfZ - 6, y0 = floor + 4, y1 = top - 24, columns = math.floor(halfZ / 60), rows = math.floor((top - floor) / 130),
 					inset = 10, z = 0, seed = hall.seed % 7 + side }, hall.walls, random, function(x: number, y: number, w: number, h: number): boolean
 					return #workspace:GetPartBoundsInBox(wall * CFrame.new(x, y + h / 2, 7), Vector3.new(w, h + 8, 14), overlap) > 0
@@ -270,6 +326,9 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 					return `{string.char(math.clamp(65 + (x + halfZ) // 100, 65, 90))}{math.floor(-y / 10)}`
 				end)
 		end
+	end
+	if hall.piece then
+		buildPiece(kit, hall, z0, door.Y)
 	end
 	local function at(x: number, up: number, z: number): Vector3
 		return frame * Vector3.new(x, door.Y + up, z)

@@ -117,6 +117,27 @@ function Void.pier(layer: Instance, centre: Vector3, size: Vector3, door: Vector
 		Void.holed(kit, "PierFace", "Mega", Vector3.new(centre.X, (low + high + 300) / 2, face.z), Vector3.new(half * 2 + 40, high + 300 - low, 4),
 			{ face.at.X - 17.5, face.at.X + 17.5, face.at.Y - 6.2, face.at.Y + 34 })
 	end
+	-- The face the hall sees, which a player looking back from the route sees too: a framed and lit doorway, ribs
+	-- and cornices, so it reads as the end of a building and not as a flat wall
+	local color = Chapters[chapter].colors.accent
+	local front = out.Z
+	for _, side in { -1, 1 } do
+		kit:part("DoorJamb", "Rust", Vector3.new(out.X + side * 19.5, out.Y + 14, front + 1), Vector3.new(3, 40.4, 2))
+		for j = 1, 3 do
+			local x = out.X + side * (24 + j * 24)
+			if math.abs(x - centre.X) < half + 14 then
+				kit:trim("Pilaster", "Panel", Vector3.new(x, out.Y + 70, front + 1.5), Vector3.new(6, 280, 3))
+				if j == 1 then
+					kit:glow(Vector3.new(x, out.Y + 22, front + 3.2), Vector3.new(1.6, 3, 0.5), nil, color)
+				end
+			end
+		end
+	end
+	kit:part("Lintel", "Rust", Vector3.new(out.X, out.Y + 36, front + 1.5), Vector3.new(46, 4, 3))
+	kit:glow(Vector3.new(out.X, out.Y + 33.7, front + 2.4), Vector3.new(30, 0.5, 0.6), 44, color)
+	for _, up in { 72, 150 } do
+		kit:trim("Cornice", "Rust", Vector3.new(centre.X, out.Y + up, front + 2), Vector3.new(half * 2 + 38, 4, 4))
+	end
 end
 
 -- The gorge itself: two walls, and caps so far above and below that the haze has them. spans are stretches of it
