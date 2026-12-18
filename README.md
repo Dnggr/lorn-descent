@@ -52,7 +52,7 @@ Moving machinery is made with `Build/Mover.luau` and timed by `World/Movers.luau
 After each build, `Build/Settle.luau` separates overlapping surfaces that would flicker and reports any it can't.
 
 Terminal texts are in `World/Story.luau`, sounds and music in `World/Soundscape.luau`.
-Progress is saved per player in the `Progress_v4` data store under `User_<id>`.
+Progress is saved per player in the `Progress_v5` data store under `User_<id>`.
 Every movement number is in `src/ReplicatedStorage/Movement/Config.luau`.
 `tools/bot.luau` plays every hop and warren of halls 2 to 12 and reports the ones it can't land; its header says how to run it.
 Unit tests: during Play, on the server, run `require(game.ServerStorage.UnitTest.RunUnitTest)()`.

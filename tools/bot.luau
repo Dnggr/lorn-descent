@@ -3,6 +3,7 @@
 -- 2. On the server during Play:  workspace:SetAttribute("Hops", game.ServerStorage.RouteHops.Value)
 -- 3. On the client:  require(game.ReplicatedStorage.DevBot)   Delete DevBot afterwards. Results collect in shared.bot.log; shared.bot.done turns true at the end.
 -- Set shared.only = { [12] = true } first to replay chosen hops.
+-- shared.bot.seconds adds up the time of landed hops per hall, for the length of each chapter.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -171,11 +172,11 @@ local function brainFor(hop)
 end
 
 local hops = HttpService:JSONDecode(workspace:GetAttribute("Hops"))
-local bot = { log = {}, done = false, count = #hops }
+local bot = { log = {}, done = false, count = #hops, seconds = {} }
 shared.bot = bot
 bot.finish = function() connection:Disconnect() end
 
-local function attempt(hop): (boolean, string)
+local function attempt(hop): (boolean, string, number?)
 	local from, to = vec(hop.from), vec(hop.to)
 	local dir = flat(to - from).Unit
 	local start = vec(hop.start) + Vector3.yAxis * 3.1
@@ -202,7 +203,7 @@ local function attempt(hop): (boolean, string)
 		top = math.max(top, flat(root.Position - from):Dot(dir))
 		local past = flat(root.Position - to):Dot(dir)
 		if controller.state == "Ground" and past > -0.5 and math.abs(root.Position.Y - 3 - to.Y) < 2.5 then
-			return true, string.format("%.1fs health %d grip %d", os.clock() - began, health, controller.stamina)
+			return true, string.format("%.1fs health %d grip %d", os.clock() - began, health, controller.stamina), os.clock() - began
 		end
 		if root.Position.Y < to.Y - 14 or controller.state == "Dead" then
 			break
@@ -216,10 +217,13 @@ end
 task.spawn(function()
 	for i, hop in hops do
 		if shared.only and not shared.only[i] then continue end
-		local ok, why
+		local ok, why, seconds
 		for try = 1, 2 do
-			ok, why = attempt(hop)
+			ok, why, seconds = attempt(hop)
 			if ok then break end
+		end
+		if ok and hop.hall then
+			bot.seconds[hop.hall] = (bot.seconds[hop.hall] or 0) + seconds
 		end
 		table.insert(bot.log, string.format("%02d %s %s %s: %s", i, ok and "ok  " or "FAIL", hop.place, hop.kind, why))
 	end

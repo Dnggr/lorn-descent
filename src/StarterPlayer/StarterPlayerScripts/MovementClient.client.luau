@@ -262,3 +262,15 @@ task.spawn(function()
 	end
 	respawn(controller)
 end)
+
+-- In Studio, setting the player's DevWarp attribute (a Vector3) puts them there, as a checkpoint would:
+-- for looking at the map, and for checking falls.
+if RunService:IsStudio() then
+	player:GetAttributeChangedSignal("DevWarp"):Connect(function()
+		local to = player:GetAttribute("DevWarp")
+		if controller and typeof(to) == "Vector3" then
+			checkpoint = to
+			task.spawn(settle, controller, to)
+		end
+	end)
+end
