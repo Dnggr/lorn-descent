@@ -62,17 +62,28 @@ function Hud.create()
 	}, gui))
 
 	-- The corners of the view fall away into dark, as through a lens
+	-- On a long fall they close in and deepen (hud.edges), so the void is felt coming.
 	local edges = make("ScreenGui", { Name = "Vignette", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -1 }, playerGui)
-	for _, edge in {
-		{ UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0), 90, false }, { UDim2.fromScale(1, 0.3), UDim2.fromScale(0, 0.7), 90, true },
-		{ UDim2.fromScale(0.22, 1), UDim2.fromScale(0, 0), 0, false }, { UDim2.fromScale(0.22, 1), UDim2.fromScale(0.78, 0), 0, true },
-	} do
-		local frame = make("Frame", { Size = edge[1], Position = edge[2], BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0 }, edges)
-		make("UIGradient", {
-			Rotation = edge[3],
-			Transparency = if edge[4] then NumberSequence.new(1, 0.72) else NumberSequence.new(0.72, 1),
-		}, frame)
+	local sides = {}
+	for _, edge in { { 90, false, false }, { 90, true, false }, { 0, false, true }, { 0, true, true } } do
+		local frame = make("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0 }, edges)
+		local gradient = make("UIGradient", { Rotation = edge[1] }, frame)
+		table.insert(sides, { frame = frame, gradient = gradient, far = edge[2], across = edge[3] })
 	end
+	local closing = -1
+	local function close(amount: number)
+		closing = amount
+		local dark = 0.72 - 0.6 * amount
+		for _, side in sides do
+			local depth = if side.across then 0.22 + 0.16 * amount else 0.3 + 0.18 * amount
+			side.frame.Size = if side.across then UDim2.fromScale(depth, 1) else UDim2.fromScale(1, depth)
+			side.frame.Position = if not side.far then UDim2.fromScale(0, 0)
+				elseif side.across then UDim2.fromScale(1 - depth, 0)
+				else UDim2.fromScale(0, 1 - depth)
+			side.gradient.Transparency = if side.far then NumberSequence.new(1, dark) else NumberSequence.new(dark, 1)
+		end
+	end
+	close(0)
 
 	local stamina = bar(gui, -46, 220)
 	local health = bar(gui, -38, 220)
@@ -193,6 +204,13 @@ function Hud.create()
 			TweenService:Create(fallen, TweenInfo.new(0.2), { TextTransparency = 0.1 }):Play()
 		else
 			TweenService:Create(fallen, TweenInfo.new(0.8), { TextTransparency = 1 }):Play()
+		end
+	end
+
+	-- How far the edges of the view have closed in, 0 to 1 (Movement/Foley.fall).
+	function hud.edges(amount: number)
+		if math.abs(amount - closing) > 0.005 or (amount == 0 and closing ~= 0) then
+			close(amount)
 		end
 	end
 

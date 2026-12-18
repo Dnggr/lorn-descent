@@ -71,7 +71,7 @@ function Controller.new(character: Model, actions)
 		rope = nil,
 		onDeath = nil,
 		onLand = nil,
-		onEvent = nil, -- called with "Fire", "Hook", "Tear" or "Jump"
+		onEvent = nil, -- called with "Fire", "Hook", "Tear", "Jump", "Mantle", "Slack", or "Taut" and the speed the catch took away
 	}, Controller)
 
 	-- The Humanoid only supplies input direction and health; it must not move the body.
@@ -142,12 +142,12 @@ function Controller:destroy()
 	for _, connection in self.connections do
 		connection:Disconnect()
 	end
-	self:releaseGrapple()
+	self:releaseGrapple(true)
 end
 
-function Controller:emit(name: string)
+function Controller:emit(name: string, amount: number?)
 	if self.onEvent then
-		self.onEvent(name)
+		self.onEvent(name, amount)
 	end
 end
 
@@ -174,7 +174,7 @@ function Controller:canStand(): boolean
 end
 
 function Controller:teleport(position: Vector3)
-	self:releaseGrapple()
+	self:releaseGrapple(true)
 	self:setPosture(false)
 	self.body.CanCollide = true
 	self.character:PivotTo(CFrame.new(position) * self.root.CFrame.Rotation)
@@ -194,7 +194,7 @@ function Controller:hurt(amount: number)
 	self.lastHurtAt = self.time
 	if self.health <= 0 then
 		self.health = 0
-		self:releaseGrapple()
+		self:releaseGrapple(true)
 		self.state = "Dead"
 		if self.onDeath then
 			task.spawn(self.onDeath)
@@ -306,7 +306,8 @@ function Controller:fireGrapple()
 	self:emit("Fire")
 end
 
-function Controller:releaseGrapple()
+-- quiet: let go without the snap of slack (a respawn, a death), not by the player's hand.
+function Controller:releaseGrapple(quiet: boolean?)
 	local rope = self.rope
 	if not rope then
 		return
@@ -315,6 +316,9 @@ function Controller:releaseGrapple()
 	rope.hook:Destroy()
 	if rope.from ~= self.muzzle then
 		rope.from:Destroy()
+	end
+	if rope.length and not quiet then
+		self:emit("Slack")
 	end
 end
 
@@ -369,9 +373,14 @@ function Controller:updateRope(dt: number)
 	elseif self:held("ReelOut") then
 		reel = -C.ReelOutSpeed
 	end
+	rope.reel = reel
+	local before = self.velocity - drift
 	local v, length, correction, taut =
-		Motion.rope(self.root.Position, self.velocity - drift, anchor, rope.length, reel, dt)
+		Motion.rope(self.root.Position, before, anchor, rope.length, reel, dt)
 	rope.length = length
+	if taut and not rope.taut then
+		self:emit("Taut", (before - v).Magnitude) -- how much speed the catch took away
+	end
 	rope.taut = taut
 	if taut and self.state == "Air" and (not rope.zip or reel > 0) then
 		self.stamina = Motion.stamina(self.stamina, if reel > 0 then "Reel" else "Rope", dt)
@@ -447,6 +456,7 @@ function Controller:tryMantle(look: Vector3, forward: number): boolean
 					startedAt = self.time,
 					exit = look * math.max(flat(self.velocity).Magnitude, 12),
 				}
+				self:emit("Mantle")
 				return true
 			end
 		end

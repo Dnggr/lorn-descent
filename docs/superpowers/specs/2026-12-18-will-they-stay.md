@@ -24,7 +24,7 @@ that make hall 1 excellent come first, then the halls are dressed, then the reas
 
 1. A pad that answers and a depth readout (questions 2, 3). Built: a new pad plays a tone and shows "CHECKPOINT n/39 · m"; depth in metres (0.28 m a stud) and a thin roof-to-gate line stay top right; a fall gets a far boom and a word before the fade, counted on the player's "Deaths" attribute (`World/Readout`, `Movement/Hud`).
 2. Lessons at the moment they are needed, phones included (1, 10). Built: nine lessons (hook, red ring, reel, fling, wall-run, slide, wire, crawl, grip), one at a time, learned by doing the move and saved as `learned` in Progress_v5 (`World/Lessons`, `Movement/Tutor`); pads and lessons wait for the save 5 s at most.
-3. Sound and feel for every move, death and the rope (8, 9). Open.
+3. Sound and feel for every move, death and the rope (8, 9). Built: loops for slide, wall-run, reel and wire by speed; a thrum, shake and narrowed view when the rope catches, a snap on letting go, a grab and haul on a ledge; a long fall closes the view's edges and raises a low tone; a hard landing muffles all sound; others are heard where they are, six voices at most; twelve one-shots a second at most (`Movement/Foley`, `World/Soundscape`).
 4. Measure the funnel (11). Open.
 5. Dress halls 2 to 12 (5). Open.
 6. Playing together: find each other, join a friend, shared tasks (7). Open.

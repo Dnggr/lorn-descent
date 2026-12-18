@@ -8,6 +8,7 @@ local Movement = ReplicatedStorage:WaitForChild("Movement")
 local Body = require(Movement:WaitForChild("Body"))
 local C = require(Movement:WaitForChild("Config"))
 local Effects = require(Movement:WaitForChild("Effects"))
+local Foley = require(Movement:WaitForChild("Foley"))
 local Controller = require(Movement:WaitForChild("Controller"))
 local Hud = require(Movement:WaitForChild("Hud"))
 local Inputs = require(Movement:WaitForChild("Inputs"))
@@ -53,6 +54,9 @@ local nextDistantNoise = 12
 local trembling = false
 local holdY = math.huge -- where a fall is counted from; see Motion.voidFall
 local roll, fov, headOffset, dip, bob = 0, BASE_FOV, 0, 0, 0
+local pinch, pinchHold = 0, 0 -- degrees the view narrows when the rope catches
+local caughtAt = 0 -- a rope reeled out catches again and again: one thrum at a time
+local falling = 0 -- how far a long fall has built up, 0 to 1 (Foley.fall)
 
 local function spawnPoint(part: BasePart): Vector3
 	return part.Position + Vector3.yAxis * (part.Size.Y / 2 + 4)
@@ -103,6 +107,7 @@ local function onCharacter(character: Model)
 	end
 	new.onLand = function(impact: number)
 		dip = math.clamp(impact / 60, 0, 1.6)
+		sound.muffle(Foley.muffle(impact)) -- a landing that hurts dulls the ears for a moment
 		if impact > 40 then
 			Shake.add(math.clamp(impact / 160, 0, 0.6))
 		end
@@ -112,7 +117,26 @@ local function onCharacter(character: Model)
 			announce("Land", impact)
 		end
 	end
-	new.onEvent = function(name: string)
+	new.onEvent = function(name: string, amount: number?)
+		-- The rope and the hands: heard and felt here, not told to the others
+		if name == "Taut" then
+			local strength = Foley.catch(amount or 0)
+			if strength > 0 and os.clock() - caughtAt > 0.25 then
+				caughtAt = os.clock()
+				local shake, narrow = Foley.kick(strength)
+				sound.play("Taut", 0.4 + strength)
+				Shake.add(shake)
+				pinchHold = math.max(pinchHold, narrow)
+			end
+			return
+		elseif name == "Slack" then
+			sound.play("Slack")
+			return
+		elseif name == "Mantle" then
+			sound.play("Grab")
+			sound.play("Haul")
+			return
+		end
 		local rope = new.rope
 		effects:event(name, nil, if rope then rope.hook.Position else nil)
 		announce(name)
@@ -157,6 +181,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 		sound.play("Creak", 2)
 	end
 	if controller.root.Anchored then
+		-- Held while a checkpoint loads: the screen is dark, so the moves and the fall go quiet
+		falling = 0
+		hud.edges(0)
+		sound.moves(dt, { state = "Dead", speed = 0 }, 0)
 		return
 	end
 	controller:step(dt)
@@ -229,6 +257,15 @@ RunService.PreSimulation:Connect(function(dt: number)
 		holdY = math.huge
 		controller:hurt(100)
 	end
+	-- The moves' loops, and a long fall closing in; a fall that has ended stays dark until the screen is
+	if controller.state ~= "Dead" then
+		falling = Foley.fall(if holdY == math.huge then 0 else holdY - position.Y, C.VoidFall)
+	end
+	hud.edges(falling)
+	sound.moves(dt, {
+		state = controller.state, speed = moving, hooked = rope ~= nil and rope.length ~= nil,
+		reel = if rope then rope.reel or 0 else 0, zip = rope ~= nil and rope.zip, zipSpeed = if rope then rope.zipSpeed else 0,
+	}, falling)
 end)
 
 -- Checkpoints are remembered when walked on; return pads send the player to their "ReturnTo" point.
@@ -288,8 +325,11 @@ RunService:BindToRenderStep("MovementCamera", Enum.RenderPriority.Camera.Value +
 	fov += (BASE_FOV + math.clamp((speed - 25) / 75, 0, 1) * 20 - fov) * blend * 0.5
 	headOffset += ((if controller.low then -0.9 else 0) - headOffset) * blend
 	dip += (0 - dip) * blend * 0.7
+	-- A rope's catch narrows the view quickly and lets it go a little slower
+	pinchHold *= math.exp(-6 * dt)
+	pinch += (pinchHold - pinch) * (1 - math.exp(-30 * dt))
 
-	camera.FieldOfView = fov
+	camera.FieldOfView = fov - pinch
 	-- The eye sits in front of the face, not inside the neck, or looking down shows only the collar
 	local ahead = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if ahead.Magnitude > 0.05 then

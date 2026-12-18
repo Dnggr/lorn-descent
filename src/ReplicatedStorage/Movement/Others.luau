@@ -59,6 +59,23 @@ function Others.event(key: any, name: string, amount: number?)
 	end
 end
 
+-- Where another player's body is, if it is loaded and drawn.
+function Others.where(key: any): Vector3?
+	local entry = list[key]
+	return if entry and entry.body and entry.root then entry.root.Position else nil
+end
+
+-- Every drawn body, for the sounds they make: { key, position, state, speed }.
+function Others.heard(): { { key: any, position: Vector3, state: string, speed: number } }
+	local out = {}
+	for key, entry in list do
+		if entry.body and entry.root then
+			table.insert(out, { key = key, position = entry.root.Position, state = entry.input.state, speed = entry.input.speed })
+		end
+	end
+	return out
+end
+
 local function rope(entry)
 	local hook, muzzle = entry.hook, entry.body.muzzle
 	if not hook or not muzzle then
