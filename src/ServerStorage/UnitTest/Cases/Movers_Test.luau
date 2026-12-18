@@ -12,6 +12,14 @@ return function(t)
 		expect.near(Movers.at(home, spec, 10).Position.Y, 20, 1e-3)
 	end)
 
+	t.test("a climbing mover rises steadily and starts again from home", function()
+		local spec = { Climb = Vector3.new(0, 60, 0), Cycle = 30 }
+		expect.near(Movers.at(home, spec, 0).Y, 20, 1e-3)
+		expect.near(Movers.at(home, spec, 15).Y, 50, 1e-3)
+		expect.near(Movers.at(home, spec, 29.9).Y, 79.8, 1e-3)
+		expect.near(Movers.at(home, spec, 30).Y, 20, 1e-3)
+	end)
+
 	t.test("a shift happens in one tremor and is undone in the next", function()
 		local spec = { Shift = Vector3.new(50, 0, 0) }
 		expect.near(Movers.at(home, spec, 0).X, 10, 1e-3)

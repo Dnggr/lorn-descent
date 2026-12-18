@@ -548,10 +548,29 @@ return function()
 	model:SetAttribute("Start", W.ORIGIN + START + V(0, 3, 0))
 	model:SetAttribute("Landing", W.ORIGIN + LANDING + V(0, 3, 0))
 	model.Parent = workspace
+	-- the feed: what the Mouth is for, stock still going up out of the haze to the builders (ties found by rays)
+	local moving = works:feed()
+	task.wait()
+	-- no cable strung or hung through the hoist's lines, where the cradles go by
+	local ways = works.keep
+	works.keep = function(cf: CFrame, size: Vector3, margin: number): boolean
+		local F = Works.FEED
+		local half = size / 2
+		local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+		local reach = V(
+			math.abs(r.X) * half.X + math.abs(u.X) * half.Y + math.abs(l.X) * half.Z,
+			math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z,
+			math.abs(r.Z) * half.X + math.abs(u.Z) * half.Y + math.abs(l.Z) * half.Z)
+		local p = cf.Position
+		if p.X + reach.X > F.x0 + 3 and p.X - reach.X < F.x1 - 3 and p.Z + reach.Z > F.z0 + 3 and p.Z - reach.Z < F.z1 - 3 then
+			return true
+		end
+		return ways(cf, size, margin)
+	end
 	local strung, hung = works:wires(walls, 80, 9)
 	local knots = works:knots(12)
 	local draped = works:drapes(8)
 	works.dressing = false
 	local gone = prune(model, works.extras)
-	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings)`
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings; the feed: {moving} parts moving)`
 end

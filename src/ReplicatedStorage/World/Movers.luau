@@ -3,6 +3,8 @@
 --   Drift (Vector3, world): back and forth once per Cycle seconds, starting at Phase (0 to 1)
 --   Spin  (Vector3, own axes): radians per second; Sway: swings this many radians each way per Cycle
 --   Shift (Vector3, world): slides there in one tremor and back in the next; Turn: turns this much in every tremor
+--   Climb (Vector3, world): goes there steadily once per Cycle seconds (from Phase), then starts again from home. An
+--     endless line: things spaced along it so that the step back lands each on where the next one was.
 local Movers = {}
 
 Movers.Period = 42 -- seconds from one tremor to the next
@@ -30,6 +32,9 @@ function Movers.at(home: CFrame, spec, t: number): CFrame
 			local swing = spec.Sway * wave
 			turn *= CFrame.Angles(swing.X, swing.Y, swing.Z)
 		end
+	end
+	if spec.Climb then
+		move += spec.Climb * ((t / (spec.Cycle or 20) + (spec.Phase or 0)) % 1)
 	end
 	if spec.Spin then
 		turn *= CFrame.fromAxisAngle(spec.Spin.Unit, t * spec.Spin.Magnitude % (math.pi * 2))

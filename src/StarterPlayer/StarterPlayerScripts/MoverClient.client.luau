@@ -7,7 +7,7 @@ local Movers = require(ReplicatedStorage:WaitForChild("World"):WaitForChild("Mov
 
 local REACH = 750 -- studs above and below the camera; other places cannot be seen anyway
 local NEAR = 350 -- beyond this, every other frame is enough
-local KEYS = { "Drift", "Cycle", "Phase", "Spin", "Sway", "Shift", "Turn" }
+local KEYS = { "Drift", "Cycle", "Phase", "Spin", "Sway", "Shift", "Turn", "Climb" }
 
 local movers = {}
 
