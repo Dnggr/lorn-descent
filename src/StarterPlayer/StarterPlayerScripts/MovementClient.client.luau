@@ -47,6 +47,7 @@ local function settle(target, position: Vector3)
 	end
 	target.root.Anchored = false
 	target:teleport(position)
+	holdY = math.huge -- a fall is counted from here, not from wherever the player was before
 end
 
 local function respawn(target)
@@ -149,8 +150,8 @@ RunService.PreSimulation:Connect(function(dt: number)
 	character:SetAttribute("Speed", controller.velocity.Magnitude)
 
 	local position = controller.root.Position
-	-- Held: standing, sliding, on a wall or a rope, or kept still while a checkpoint loads
-	local held = controller.state ~= "Air" or controller.rope ~= nil or controller.root.Anchored
+	-- Held: standing, sliding, on a wall or a rope. (Nothing here runs while a checkpoint loads; settle resets holdY.)
+	local held = controller.state ~= "Air" or controller.rope ~= nil
 	local lost
 	holdY, lost = Motion.voidFall(if holdY == math.huge then position.Y else holdY, position.Y, held, C.VoidFall)
 	if lost or position.Y < (workspace:GetAttribute("KillY") or -math.huge) then

@@ -169,7 +169,7 @@ function Void.gorge(layer: Instance, spans, x: number, mouth: Vector3)
 end
 
 -- Shapes in the middle distance, so the size of the place can be read: columns, viaducts, and blocks of windows on
--- the walls. Nothing is placed within 180 studs of anything a hall built. spans are that chapter's stretches.
+-- the walls. Nothing is placed within 180 studs of anything a hall built, in any direction. spans are that chapter's stretches.
 function Void.giants(layer: Instance, chapter: number, spans, x: number, seed: number)
 	local model = Instance.new("Model")
 	model.Name = "Giants" .. chapter
@@ -182,7 +182,7 @@ function Void.giants(layer: Instance, chapter: number, spans, x: number, seed: n
 	overlap.FilterDescendantsInstances = { layer:FindFirstChild("Gorge") }
 	local placed = {} -- { centre, size } of giants so far; they cannot be found by a query
 	local function clear(centre: Vector3, size: Vector3): boolean
-		if #workspace:GetPartBoundsInBox(CFrame.new(centre), size + Vector3.new(360, 0, 360), overlap) > 0 then
+		if #workspace:GetPartBoundsInBox(CFrame.new(centre), size + Vector3.new(360, 360, 360), overlap) > 0 then
 			return false
 		end
 		for _, other in placed do

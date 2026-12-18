@@ -27,19 +27,39 @@ return function(t)
 		expect.truthy(gorge and gorge.ModelStreamingMode == Enum.ModelStreamingMode.Persistent)
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Include
-		params.FilterDescendantsInstances = { gorge }
+		-- The shaft counts too: the gorge's first wall has the mouth of the shaft's tunnel in it
+		params.FilterDescendantsInstances = { gorge, layer.Hall1 }
 		local checked = 0
 		for _, node in layer.RouteNodes:GetChildren() do
 			local at = node.Value
 			if at.Y < -1100 then
 				checked += 1
-				for _, way in { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis } do
-					local hit = workspace:Raycast(at, way * 20000, params)
-					if not hit then
+				-- every tenth node also looks along the gorge and into its corners
+				local ways = { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis }
+				if checked % 10 == 0 then
+					for _, x in { -1, 0, 1 } do
+						for _, y in { -1, 0, 1 } do
+							for _, z in { -1, 1 } do
+								table.insert(ways, Vector3.new(x, y, z).Unit)
+							end
+						end
+					end
+				end
+				for _, way in ways do
+					-- A ray finds nothing past 15 000 studs, and the gorge is longer than that: look in stretches
+					local distance = nil
+					for stretch = 0, 3 do
+						local hit = workspace:Raycast(at + way * stretch * 10000, way * 10001, params)
+						if hit then
+							distance = stretch * 10000 + hit.Distance
+							break
+						end
+					end
+					if not distance then
 						error(`nothing {way} of node {node.Name} at {at}`)
 					end
-					if way.Y < 0 and hit.Distance < Void.reach(Chapters.indexAt(at.Y)) then
-						error(`the bottom is {hit.Distance} below node {node.Name}`)
+					if way == -Vector3.yAxis and distance < Void.reach(Chapters.indexAt(at.Y)) then
+						error(`the bottom is {distance} below node {node.Name}`)
 					end
 				end
 			end
@@ -60,5 +80,27 @@ return function(t)
 			end
 		end
 		expect.truthy(seen > 40)
+	end)
+
+	-- A giant that looks reachable and is not would be a trap: nothing holds a player up out there.
+	t.test("no giant is within 150 studs of the route", function()
+		local boxes = {}
+		for _, model in layer:GetChildren() do
+			if model.Name:match("^Giants") then
+				for _, part in model:GetChildren() do
+					if part.Name:match("^Giant") then
+						table.insert(boxes, part)
+					end
+				end
+			end
+		end
+		for _, node in layer.RouteNodes:GetChildren() do
+			for _, part in boxes do
+				local away = (part.CFrame:PointToObjectSpace(node.Value):Abs() - part.Size / 2):Max(Vector3.zero)
+				if away.Magnitude < 150 then
+					error(`{part:GetFullName()} is {math.floor(away.Magnitude)} from node {node.Name} at {node.Value}`)
+				end
+			end
+		end
 	end)
 end

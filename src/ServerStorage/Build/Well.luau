@@ -139,7 +139,6 @@ end
 
 -- A block of homes instead of a column, with turning collars where the crane tracks were.
 local function buildTower(layer: Instance, kit, frame: CFrame, top: number, floor: number, hall)
-	Void.slab(kit, "TowerCore", "Mega", Vector3.new(0, (top + floor) / 2, 0), Vector3.new(96, top - floor, 96), true)
 	if Halls.grey then
 		return
 	end
@@ -201,14 +200,18 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	end
 	kit:chute(edge)
 	-- The core as far as anyone can make out its detail, and plain beyond that until the haze has it
+	-- Even the near part has to be there from the hall above, a thousand studs before the rest of this one loads:
+	-- so the tower's own block, or a spine inside the column, is always loaded with the far ends.
 	local near = Void.NEAR
+	local far = Kit.new(Void.far(layer), frame, kit.colors)
+	local thick = if hall.core == "column" then 56 else 96
+	local spine = if hall.core == "column" then 28 else 96
+	Void.slab(far, "CoreNear", "Mega", Vector3.new(0, (top + floor) / 2, 0), Vector3.new(spine, top - floor + near * 2, spine), true)
 	if hall.core == "column" then
 		buildColumn(kit, top + near, floor - near, hall.seed)
 	else
 		buildTower(layer, kit, frame, top + near, floor - near, hall)
 	end
-	local far = Kit.new(Void.far(layer), frame, kit.colors)
-	local thick = if hall.core == "column" then 56 else 96
 	local high, low = Void.top(door.Y, hall.chapter), floor - Void.reach(hall.chapter)
 	if high > top + near then
 		Void.slab(far, "CoreFar", "Mega", Vector3.new(0, (high + top + near) / 2, 0), Vector3.new(thick, high - top - near, thick), true)

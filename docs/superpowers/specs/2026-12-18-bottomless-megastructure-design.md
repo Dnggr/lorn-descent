@@ -79,7 +79,20 @@ press. The user walks it and approves the size before it is dressed.
 - **Frame cost** in Studio, capped at 60 fps: GPU 3.7 to 5.4 ms and 12 to 24 draw calls at the roof and in halls 2, 6
   and 11 (the empty map was 4.1 ms). CPU time could not be read apart from the cap; real fps still needs the Roblox app.
 
+## After the review of the whole change (2026-12-18)
+- A warp or respawn more than 200 studs down killed the player once on arrival: the fall was still counted from
+  where they had been. It is now counted from where they are put. Checked in play: three long warps, no deaths,
+  and stepping off a deck still ends the fall.
+- The near part of every core and blade is always loaded too, so the hall below is whole when seen from the hall above.
+- Giants keep 180 studs from anything a hall built in every direction, and a test holds them 150 from the route.
+- The sight-line test now looks along the gorge and into its corners as well as sideways, up and down.
+- One rib in the shaft was left short by mistake and is back.
+
 ## Not checked, and open for the second pass
+- Two of the roof's horizon towers hang down inside the top of the gorge near hall 3.
+- Firing the hook in mid-fall restarts the fall count until it tears out; the older fall timer still ends the fall.
+- Turned back on, hatches would sit over a chute with no floor round them, and panels would stand off the deck.
+- The gorge's end walls meet its side walls edge to edge; a hairline of sky may show at the far end by the Yard.
 - Graphics quality 1: whether sky shows where far parts are not drawn. It could not be set from the tools.
 - A person riding the lift, a chute, a rope and a wire with the fall rule on (the bot plays without it).
 - Looked at from the player's eye: the shaft's bottom, hall 2 and hall 3. From the editor's camera: halls 3, 6

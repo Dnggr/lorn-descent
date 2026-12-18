@@ -105,9 +105,7 @@ local function buildShell(parent: Instance)
 			Void.slab(kit, "WallFar", "Mega", centre, size, true)
 		end
 		for rib = 1, 4 do
-			if not (side == 2 and rib == 4) then -- that one would stand in the tunnel's wall
-				Void.slab(kit, "RibFar", "Mega", Vector3.new(rib * 128, middle - 0.6, -16), Vector3.new(34, tall, 32), true)
-			end
+			Void.slab(kit, "RibFar", "Mega", Vector3.new(rib * 128, middle - 0.6, -16), Vector3.new(34, tall, 32), true)
 		end
 	end
 	local core = Kit.new(far, CFrame.identity)

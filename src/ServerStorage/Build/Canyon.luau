@@ -187,13 +187,13 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	shell.Name = "CanyonShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[math.min(hall.chapter + 1, 4)].colors.accent })
-	-- The blades: solid where the route is, and plain beyond that until the haze has them
+	-- The blades, plain until the haze has them. All of it is always loaded, to be seen from the hall above.
 	local near = Void.NEAR
 	local far = Kit.new(Void.far(layer), frame, kit.colors)
 	local high, low = Void.top(door.Y, hall.chapter), floor - Void.reach(hall.chapter)
 	for _, side in { -1, 1 } do
 		local x, long = side * (WALL + 10), halfZ * 2 + 40
-		Void.slab(kit, "Blade", "Mega", Vector3.new(x, (top + floor) / 2, 0), Vector3.new(20, top - floor + near * 2, long), true)
+		Void.slab(far, "Blade", "Mega", Vector3.new(x, (top + floor) / 2, 0), Vector3.new(20, top - floor + near * 2, long), true)
 		if high > top + near then
 			Void.slab(far, "BladeFar", "Mega", Vector3.new(x, (high + top + near) / 2, 0), Vector3.new(20, high - top - near, long), true)
 		end
