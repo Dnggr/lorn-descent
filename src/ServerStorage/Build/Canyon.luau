@@ -1,8 +1,10 @@
 -- Halls like a street stood on its end: a long narrow canyon, its walls full of houses or of works.
--- The route runs down it and back, crossing over at each end.
+-- The route runs down it and back, crossing over at each end. Its two walls are blades standing in the gorge:
+-- both ends of the street are open, and there is nothing under it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Chapters = require(ReplicatedStorage.World.Chapters)
+local Halls = require(ReplicatedStorage.World.Halls)
 local Detail = require(script.Parent.Detail)
 local Kit = require(script.Parent.Kit)
 local Mover = require(script.Parent.Mover)
@@ -10,6 +12,7 @@ local Quest = require(script.Parent.Quest)
 local RouteBuilder = require(script.Parent.RouteBuilder)
 local Routes = require(script.Parent.Routes)
 local Styles = require(script.Parent.Styles)
+local Void = require(script.Parent.Void)
 
 local WALL = 60
 local LANE = 22
@@ -131,6 +134,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	local lived = hall.walls == "houses"
 	local runs = Routes.of(hall)
 	local style = Styles.new(hall.chapter, brace)
+	assert(#runs % 2 == 1, `{hall.name}: the last run has to head away from the entrance, to the way down`)
 	-- Each run starts where the last one ended, on the other side of a crossing
 	local starts, farthest = { 0 }, 0
 	for i, steps in runs do
@@ -157,7 +161,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 		kit:glow(Vector3.new(0, y - 3.2, z), Vector3.new(60, 0.4, 1), 50)
 		model.Parent = folder
 		-- People on the crossings, who do not want anything
-		for i, x in if lived then { -6, 3, 8 } else {} do
+		for i, x in if lived and not Halls.grey then { -6, 3, 8 } else {} do
 			Quest.remnant(folder, frame * CFrame.new(x, y, z + (i % 2 * 2 - 1) * 8) * CFrame.Angles(0, i * 1.9 + y, 0), "",
 				if i % 2 == 0 then chapter.colors.main else chapter.colors.accent, if i == 2 then 0.66 else 0.95)
 		end
@@ -183,10 +187,21 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 	shell.Name = "CanyonShell"
 	shell.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local kit = Kit.new(shell, frame, { main = chapter.colors.main, accent = Chapters[math.min(hall.chapter + 1, 4)].colors.accent })
-	kit:room(Vector2.new(WALL, halfZ), top, floor - 40, -LANE, door.Y, "Mega")
+	-- The blades: solid where the route is, and plain beyond that until the haze has them
+	local near = Void.NEAR
+	local far = Kit.new(Void.far(layer), frame, kit.colors)
+	local high, low = Void.top(door.Y, hall.chapter), floor - Void.reach(hall.chapter)
+	for _, side in { -1, 1 } do
+		local x, long = side * (WALL + 10), halfZ * 2 + 40
+		Void.slab(kit, "Blade", "Mega", Vector3.new(x, (top + floor) / 2, 0), Vector3.new(20, top - floor + near * 2, long), true)
+		if high > top + near then
+			Void.slab(far, "BladeFar", "Mega", Vector3.new(x, (high + top + near) / 2, 0), Vector3.new(20, high - top - near, long), true)
+		end
+		Void.slab(far, "BladeFar", "Mega", Vector3.new(x, (floor - near + low) / 2, 0), Vector3.new(20, floor - near - low, long), true)
+	end
 	local holeZ = z0 + holeAt
-	kit:holedFloor(floor, 40, Vector2.new(WALL, halfZ), { -LANE - 15, -LANE + 15, holeZ, holeZ + Kit.HoleLength })
 	local mouth = Vector3.new(-LANE, floor, holeZ)
+	kit:part("MouthDeck", "Floor", mouth + Vector3.new(0, -2, -6.5), Vector3.new(30, 4, 13))
 	kit:chute(mouth)
 	for y = floor + 70, top, 90 do
 		for _, side in { -1, 1 } do
@@ -199,7 +214,7 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 		local y = floor + 50 + i * (top - floor - 90) / 16
 		local from, to = Vector3.new(-WALL, y, z), Vector3.new(WALL, y + random:NextNumber(-10, 10), z + random:NextNumber(-40, 40))
 		kit:sag(from, to, 16, if i % 3 == 0 then 2.4 else 1)
-		if lived and i % 3 ~= 0 then -- washing
+		if lived and i % 3 ~= 0 and not Halls.grey then -- washing
 			for j = 1, 6 do
 				local a = 0.2 + j * 0.085
 				local at = from:Lerp(to, a) - Vector3.yAxis * (16 * 4 * a * (1 - a) + 3)
@@ -208,9 +223,16 @@ return function(layer: Instance, context, door: Vector3, hall): Vector3
 			end
 		end
 	end
-	buildMachines(kit, halfZ, top, floor, lived)
+	if not Halls.grey then
+		buildMachines(kit, halfZ, top, floor, lived)
+	end
 	shell.Parent = layer
 	table.insert(route, shell:FindFirstChild("ChuteWall"))
+	if Halls.grey then
+		context.addNode(frame * (mouth + Vector3.new(0, 6, -6)))
+		context.addNode(frame * (mouth + Vector3.new(0, -60, 110)))
+		return frame * (mouth + Vector3.new(0, -Kit.ChuteDrop, Kit.ChuteRun))
+	end
 	if lived then
 		buildHouses(layer, frame, chapter.colors, halfZ, top, floor, route, hall.seed)
 	else
