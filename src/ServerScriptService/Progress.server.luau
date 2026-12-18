@@ -16,7 +16,11 @@ local FallWatch = require(World:WaitForChild("FallWatch"))
 local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local Records = require(script.Parent:WaitForChild("Records"))
 local Together = require(script.Parent:WaitForChild("Together"))
-local SAVE_INTERVAL = 90
+local Saves = require(World:WaitForChild("Saves"))
+local SAVE_INTERVAL = 90 -- seconds between saves while playing
+local LEAVE_TRIES = 5 -- a save on leaving is tried this often, waiting 1, 2, 4, 8 s between
+local CLOSE_TRIES = 4 -- on close, within Roblox's 30 s
+local TELEPORT_TRIES = 3 -- before a solo teleport: the player waits for it
 
 local remotes = Instance.new("Folder")
 remotes.Name = "ProgressRemotes"
@@ -66,7 +70,7 @@ end)
 if not okStore then
 	warn("Progress will not be saved: " .. tostring(store))
 end
-local states = {} -- player -> { checkpoint, heard, tasks, learned, funnel, descent, bests, dirty, loaded, canSave, joinedAt, menu, since, watch }
+local states = {} -- player -> { player, run, checkpoint, heard, tasks, learned, funnel, descent, bests, dirty, loaded, unread, saving, joinedAt, menu, since, watch }
 
 local function key(player: Player): string
 	return "User_" .. player.UserId
@@ -87,9 +91,32 @@ local together = Together.new({
 })
 together:show() -- every exit shut (open on a grey map) before anyone has lit anything
 
+-- A save as read (World/Saves.clean), into a state.
+local function apply(state, data)
+	state.run = data.run or 0
+	state.checkpoint = math.clamp(data.checkpoint, 0, LAST_CHECKPOINT)
+	state.heard, state.tasks, state.learned, state.funnel = data.heard, data.tasks, data.learned, data.funnel
+	-- saves from before times were kept have neither; the seconds are play, not wall time
+	state.descent = Timing.cleanDescent(data.descent)
+	state.bests = Timing.cleanBests(data.bests)
+end
+
+-- What is written: a state as a save. A state whose save could not be read has no run, so it is merged into
+-- whatever descent the store holds (World/Saves).
+local function toData(state)
+	return {
+		run = if state.unread then nil else state.run,
+		checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
+		descent = state.descent, bests = state.bests,
+	}
+end
+
 local function load(player: Player)
 	local state = {
-		checkpoint = 0, heard = {}, tasks = {}, learned = {}, funnel = {}, dirty = false, loaded = false, canSave = false,
+		player = player, run = 0,
+		checkpoint = 0, heard = {}, tasks = {}, learned = {}, funnel = {}, dirty = false, loaded = false,
+		unread = okStore, -- until the stored save is read: what is earned meanwhile is merged into it, never over it
+		saving = false,
 		joinedAt = os.time(), menu = false, -- wall time: a session is minutes long
 		descent = Timing.fresh(), bests = Timing.cleanBests(nil),
 		since = nil, -- os.clock() from when this session's play is counted into descent.elapsed; nil before play starts
@@ -101,25 +128,22 @@ local function load(player: Player)
 		local ok, data = pcall(function()
 			return store:GetAsync(key(player))
 		end)
+		if states[player] ~= state then
+			return -- left while the save was read: nothing more is kept for them
+		end
 		if ok then
-			if type(data) == "table" then
-				state.checkpoint = math.clamp(tonumber(data.checkpoint) or 0, 0, LAST_CHECKPOINT)
-				state.heard = if type(data.heard) == "table" then data.heard else {}
-				state.tasks = if type(data.tasks) == "table" then data.tasks else {}
-				state.learned = if type(data.learned) == "table" then data.learned else {} -- saves from before lessons lack it
-				state.funnel = if type(data.funnel) == "table" then data.funnel else {} -- funnel steps already sent, ever
-				-- saves from before times were kept have neither; the seconds are play, not wall time
-				state.descent = Timing.cleanDescent(data.descent)
-				state.bests = Timing.cleanBests(data.bests)
-			end
-			state.canSave = true -- never overwrite a save that could not be read
+			apply(state, Saves.clean(data))
+			state.unread = false
 			break
 		end
 		if attempt == 3 then
-			warn("Progress will not be saved this session: " .. tostring(data))
+			warn("Progress could not be read; this session is kept and merged into the save when it can be: " .. tostring(data))
 		else
 			task.wait(attempt)
 		end
+	end
+	if states[player] ~= state then
+		return
 	end
 	state.loaded = true
 	together:arrived(state) -- what this save has lit joins the server's set, and what the server has lit joins this save
@@ -149,28 +173,77 @@ local function foldClock(state)
 	end
 end
 
-local function save(player: Player)
-	local state = states[player]
-	if state and state.since then
-		state.dirty = true -- the descent's clock has run since the last save
-	end
-	if not state or not state.canSave or not state.dirty then
-		return
-	end
-	state.dirty = false
+-- Studio refuses data stores for good; nothing is gained by trying again there.
+local storeClosed = false
+local function permanent(err: any): boolean
+	local text = tostring(err)
+	return string.find(text, "StudioAccessToApisNotAllowed", 1, true) ~= nil or string.find(text, "Studio access to APIs", 1, true) ~= nil
+		or string.find(text, "from studio if API access is not enabled", 1, true) ~= nil
+end
+
+-- One write, merged with what is stored (World/Saves), so whichever server writes last nothing goes backwards.
+local function writeOnce(state): (boolean, any)
 	foldClock(state)
+	local data = toData(state)
+	local merged = nil
 	local ok, err = pcall(function()
-		store:UpdateAsync(key(player), function()
-			return {
-				checkpoint = state.checkpoint, heard = state.heard, tasks = state.tasks, learned = state.learned, funnel = state.funnel,
-				descent = state.descent, bests = state.bests,
-			}, { player.UserId }
+		store:UpdateAsync(key(state.player), function(old)
+			merged = Saves.merge(old, data)
+			return merged, { state.player.UserId }
 		end)
 	end)
-	if not ok then
-		state.dirty = true
-		warn("Progress save failed: " .. tostring(err))
+	if ok and state.unread and merged then
+		-- The save could be read at last: what it held joins this session, and this session's what it earned
+		apply(state, Saves.merge(merged, toData(state)))
+		state.unread = false
+		local player = state.player
+		if player.Parent then
+			together:arrived(state)
+			player:SetAttribute("Saved", state.checkpoint)
+			player:SetAttribute("Logs", #state.heard)
+			Records.known(player, state.bests.descent)
+		end
 	end
+	return ok, err
+end
+
+-- Saves a state, trying up to `tries` times with a wait that doubles. Returns whether it is saved (or had nothing
+-- to save). The state is held by the caller until this returns, so a player who has left is not forgotten unsaved.
+local function save(state, tries: number): boolean
+	if not okStore or storeClosed then
+		return false
+	end
+	while state.saving do
+		task.wait()
+	end
+	if state.since then
+		state.dirty = true -- the descent's clock has run since the last save
+	end
+	if not state.loaded or not state.dirty then
+		return true
+	end
+	state.saving = true
+	local saved = false
+	for attempt = 1, tries do
+		state.dirty = false
+		local ok, err = writeOnce(state)
+		if ok then
+			saved = true
+			break
+		end
+		state.dirty = true
+		if permanent(err) then
+			storeClosed = true
+			warn("Progress will not be saved: " .. tostring(err))
+			break
+		end
+		warn(`Progress save failed (try {attempt} of {tries}): {err}`)
+		if attempt < tries then
+			task.wait(2 ^ (attempt - 1))
+		end
+	end
+	state.saving = false
+	return saved
 end
 
 -- A step of the first-session funnel, sent once per player ever: the save remembers it.
@@ -241,6 +314,7 @@ reached.OnServerEvent:Connect(function(player: Player, index: any)
 	end
 	if index == 0 then -- took the gate's way back to the roof: a new descent
 		state.checkpoint = 0
+		state.run += 1 -- so this descent wins over an older save of the last, whichever server writes last
 		state.tasks = {}
 		state.descent, state.finished = Timing.fresh(), nil
 		if state.since then
@@ -387,6 +461,15 @@ for _, player in Players:GetPlayers() do
 		task.spawn(joined, player)
 	end
 end
+
+-- States still being saved after their player has gone: kept until saved or out of tries, and waited for on close.
+local leaving = {}
+local function saveAndLet(state, tries: number)
+	leaving[state] = true
+	save(state, tries)
+	leaving[state] = nil
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	local state = states[player]
 	if state and state.loaded then
@@ -396,24 +479,33 @@ Players.PlayerRemoving:Connect(function(player: Player)
 		Analytics.event(player, "Left", state.checkpoint, fields)
 	end
 	together:forget(player)
-	save(player)
 	states[player] = nil
+	if state then
+		task.spawn(saveAndLet, state, LEAVE_TRIES)
+	end
 end)
 game:BindToClose(function()
-	local waiting = 0
-	for _, player in Players:GetPlayers() do
-		waiting += 1
-		task.spawn(function()
-			save(player)
-			waiting -= 1
-		end)
+	for _, state in states do
+		task.spawn(saveAndLet, state, CLOSE_TRIES)
 	end
-	while waiting > 0 do
+	-- Every pending save, including players who left a moment ago; Roblox gives a closing server 30 s
+	local deadline = os.clock() + 27
+	while next(leaving) and os.clock() < deadline do
 		task.wait()
 	end
 end)
+
+-- Saved now, before a solo teleport (Menu.server): the new server must read this, not an older save.
+local saveNow = Instance.new("BindableFunction")
+saveNow.Name = "SaveNow"
+saveNow.OnInvoke = function(player: Player): boolean
+	local state = states[player]
+	return if state then save(state, TELEPORT_TRIES) else true
+end
+saveNow.Parent = script
+
 while task.wait(SAVE_INTERVAL) do
-	for player in states do
-		task.spawn(save, player)
+	for _, state in states do
+		task.spawn(save, state, 1)
 	end
 end

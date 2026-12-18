@@ -80,7 +80,9 @@ function Records.post(player: Player, seconds: number)
 	if not score then
 		return
 	end
-	bests[player] = Board.keep(bests[player], score)
+	if player.Parent then -- not for one who has gone: nothing would clear it
+		bests[player] = Board.keep(bests[player], score)
+	end
 	if not okStore then
 		return
 	end
@@ -100,6 +102,9 @@ end
 
 -- The player's best from their save, for their own line when they are not in the places read.
 function Records.known(player: Player, seconds: number?)
+	if not player.Parent then
+		return -- left while their save was read: PlayerRemoving has already cleared them, nothing is kept
+	end
 	given[player] = given[player] or {}
 	if seconds then
 		bests[player] = Board.keep(bests[player], Board.score(seconds) or seconds)

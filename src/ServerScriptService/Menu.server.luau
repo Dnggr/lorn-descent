@@ -1,6 +1,7 @@
 -- The main menu's server side. Multiplayer is this server; solo play is a private server of the player's own.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
 local TeleportService = game:GetService("TeleportService")
 
 local folder = Instance.new("Folder")
@@ -25,6 +26,16 @@ solo.OnServerInvoke = function(player: Player): string
 		return "going"
 	end
 	asked[player] = os.clock()
+	-- Saved first, and only then moved: the private server reads the save as it is now, not an older one. The
+	-- save merges either way (World/Saves), so a save that fails its tries still loses nothing already stored.
+	local saveNow = ServerScriptService:FindFirstChild("Progress") and ServerScriptService.Progress:FindFirstChild("SaveNow")
+	if saveNow then
+		pcall(saveNow.Invoke, saveNow, player)
+	end
+	if not player.Parent then
+		asked[player] = nil -- left while it saved
+		return "failed"
+	end
 	local ok, problem = pcall(function()
 		local options = Instance.new("TeleportOptions")
 		options.ReservedServerAccessCode = TeleportService:ReserveServer(game.PlaceId)
@@ -34,6 +45,9 @@ solo.OnServerInvoke = function(player: Player): string
 		warn("Solo play could not start: " .. tostring(problem))
 		asked[player] = nil
 		return "failed"
+	end
+	if not player.Parent then
+		asked[player] = nil
 	end
 	return "going"
 end
