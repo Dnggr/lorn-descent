@@ -637,7 +637,7 @@ return function()
 	local cranes = {}
 	cranes.A = works:bridge(425, -48, pit.x1 - 4, H.HB7.at.X, -206)
 	cranes.B = works:bridge(380, -48, pit.x1 - 4, H.HB6.at.X, -206)
-	cranes.C = works:bridge(255, -48, pit.x1 - 4, H.HB8.at.X, -232)
+	cranes.C = works:bridge(H.HB8.at.Z, -48, pit.x1 - 4, H.HB8.at.X, -232)
 	works:cables(cranes.A, H.HB7.at + V(0, 3, 0), 1.2)
 	works:hold("HB7", H.HB7.at, "hookBlock")
 	works:cables(cranes.B, H.HB6.at + V(0, 3, 0), 1.2)
@@ -651,7 +651,7 @@ return function()
 		works:load("Slung", S.Slung, -219, -204)
 		works:lamp(V(c.X + 3.3, -220.6, c.Z), 34, nil, V(c.X + 2.45, -220.6, c.Z))
 	end
-	for _, at in { V(H.HB7.at.X + 2, cranes.A - 1.1, 425), V(H.HB8.at.X + 2, cranes.C - 1.1, 255) } do
+	for _, at in { V(H.HB7.at.X + 2, cranes.A - 1.1, 425), V(H.HB8.at.X + 2, cranes.C - 1.1, H.HB8.at.Z) } do
 		works:lamp(at, 34)
 	end
 	-- the quay's dock plate, let down over the edge for the crane: a steel plate on its hinge

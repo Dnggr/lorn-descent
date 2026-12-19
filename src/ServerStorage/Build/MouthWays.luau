@@ -125,7 +125,7 @@ S.LiftC = box(82, 120, 20, 110, -470)
 S.Ramp = lean(V(82, -470, 46), V(12, -520, 46), 12)
 S.BusDuct = lean(V(52, -255, 314), V(88, -378, 150), 4) -- the shortcut: down the bus duct's casing to the lift landing
 -- (h) the right wall: a valve gallery, the coolant main down the wall from the stock bridge, its header
-S.Valves = box(196, 219, 404, 470, -236)
+S.Valves = box(196, 219, 396, 470, -236) -- (runs on 8 past the cable gallery: a wall-run jumped a stride early still makes the bridge)
 S.Main = lean(V(207, -255, 314), V(207, -424, 82), 12)
 S.Header = box(186, 219, 40, 90, -424)
 for name, piece in { Cable = "gallery", PipeBridge = "pipebridge", Chute = "chute", Bins = "bins", Conveyor = "conveyor",
@@ -212,13 +212,13 @@ H.DV3 = { at = V(198, -60, 443), kind = "davit" }
 H.EB1 = { at = V(-209, -230, 398), kind = "eye" } -- a hoist beam out of the left wall over the pipe bridge
 H.HB6 = { at = V(-5, -216, 380), kind = "hookBlock" } -- the second low crane's empty hook
 H.HB7 = { at = V(100, -214, 425), kind = "hookBlock" } -- the first low crane's hook
-H.HB8 = { at = V(100, -240, 255), kind = "hookBlock" } -- the third low crane's hook
+H.HB8 = { at = V(100, -240, 262), kind = "hookBlock" } -- the third low crane's hook
 H.SB1 = { at = V(-24, -247, 308), kind = "eye" } -- under the stock bridge's edge, over the loading platform
 H.LP1 = { at = V(-28, -342, 230), kind = "eye" } -- the loading platform's hoist beam
 H.LF1 = { at = V(100, -277, 184), kind = "eye" } -- the crosshead of the first lift's frame
 H.LF2 = { at = V(100, -370, 96), kind = "eye" }
 H.HD1 = { at = V(200, -416, 34), kind = "eye" } -- a hoist beam over the header, for the pumps' gear
-H.RF1 = { at = V(-70, -300, 300), kind = "eye" } -- a lifting eye cast into the underside of the store's raft
+H.RF1 = { at = V(-74, -300, 318), kind = "eye" } -- a lifting eye cast into the underside of the store's raft
 -- stage 3
 H.PH1 = { at = V(-100, -512, 72), kind = "davit" } -- a davit on the pump house floor's edge, over the first stack
 H.SB2 = { at = V(-100, -682, 302), kind = "davit" } -- the second stack's fan deck davit, over the bus bridge's bay
@@ -227,7 +227,7 @@ H.SR1 = { at = V(-130, -728, 448), kind = "eye" } -- a hoist beam out of the swi
 H.HC1 = { at = V(244, -644, 256), kind = "hookBlock" } -- the pump hall crane's hook
 H.CL1 = { at = V(263, -711, 316), kind = "davit" } -- the davit on the machine's top deck
 H.LF3 = { at = V(100, -512, 72), kind = "davit" } -- a davit on the pump house floor's edge, over the lifts' first shaft
-H.FT1 = { at = V(90, -700, 270), kind = "eye" } -- a hoist beam out of the feed tower's east face
+H.FT1 = { at = V(80, -686, 284), kind = "eye" } -- a hoist beam out of the feed tower's east face, over its deck
 H.FB1 = { at = V(100, -762, 290), kind = "eye" } -- a davit on the feed deck's edge, over the loading house
 H.LH1 = { at = V(80, -847, 244), kind = "eye" } -- the loading house's hoist beam, over the drive floor
 
@@ -318,7 +318,7 @@ edge("G", "LiftC", "Ramp", "run")
 edge("G", "Ramp", "Pumps", "run")
 -- (h) the right wall
 edge("H", "Quay", "Valves", "drop", { start = V(207, -220, 480), aim = V(207, -236, 460) })
-edge("H", "Valves", "BridgeEnd", "wallrun", { start = V(218.2, -236, 404.5), wall = box(220, 222, 296, 410, -196, 90), normal = V(-1, 0, 0) })
+edge("H", "Valves", "BridgeEnd", "wallrun", { start = V(218.2, -236, 396.5), wall = box(220, 222, 296, 410, -196, 90), normal = V(-1, 0, 0) })
 edge("H", "BridgeEnd", "Main", "run")
 -- the shortcut: off the bridge and down the bus duct's casing, four wide, past the first lift to the landing
 edge("G", "BridgeMid", "BusDuct", "run", { short = true })

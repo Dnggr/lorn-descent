@@ -443,7 +443,7 @@ return function(works, W, ctx)
 		works:block("DeckGirder", "steel", V(x - 1, -779, F.z1 + 3), V(x + 1, -773, 342))
 		works:bar("DeckKnee", "rust", V(x, -806, F.z1 + 3), V(x, -779, 334), 1.2, 1.2)
 	end
-	works:hoistBeam(H.FT1.at, F.x1 + 3)
+	works:hoistBeam(H.FT1.at, F.x1 + 1) -- (into the girt it is bolted to, between two columns)
 	works:hold("FT1", H.FT1.at, "eye")
 	davit(V(91.2, -770, 300), H.FB1.at)
 	works:hold("FB1", H.FB1.at, "eye")

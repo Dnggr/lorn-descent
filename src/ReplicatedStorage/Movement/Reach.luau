@@ -18,8 +18,16 @@ local BODY = 1.2 -- radius of the body, as far as hitting things goes
 Reach.MARGIN = 1.25 -- reach must be this much more than asked
 Reach.SAFE_DROP = (C.SafeImpact * C.SafeImpact) / (2 * C.Gravity) -- a step off this high lands unhurt
 Reach.MAX_SLOPE = 38 -- degrees a slab may lean and still be run down with room (MaxSlopeY is 45.6)
-Reach.WINDOW = 0.15 -- seconds a swing's let-go must be good for
+-- seconds a swing's let-go must be good for (played: a let-go is timed to within about a third of a second, and a
+-- window shorter than that was missed as often as made)
+Reach.WINDOW = 0.3
 Reach.HOOK = C.GrappleRange * 0.9 -- a hold this far is hooked without needing the snap's edge
+-- A landing from the air must leave room on the place (played: a swing that came down at the near edge met its face
+-- and was saved only by the mantle, or not; one that came down near the far end ran off it before the key was let go)
+Reach.BACK = 2 -- studs past the near edge, going the way the body goes (the body's breadth and a little)
+Reach.CARRY = 0.25 -- seconds the body runs on after landing before the forward key is let go
+-- the moments after the take-off a hook is fired at in a jump (played: at once, or a moment later; never late)
+Reach.EARLY = { 0.05, 0.2, 0.35 }
 
 -- How far a running jump carries before it has dropped drop studs (drop may be negative: landing higher).
 function Reach.jumpRange(drop: number, speed: number?): number
@@ -137,7 +145,10 @@ function Reach.fly(start: Vector3, v: Vector3, opts)
 		local target = opts.target
 		if target and v.Y <= 0 and over(target, p, 0.5) then
 			local floor = surfaceY(target, p)
-			if before.Y - HOVER >= floor - 0.5 and p.Y - HOVER <= floor then
+			-- the controller feels for the floor a frame's fall ahead (Controller:senseGround): a body caught by its rope
+			-- just over a floor has already landed on it at the speed it fell (played: a catch 2 over a deck killed)
+			local ahead = math.max(0, -v.Y) * DT + 0.1
+			if before.Y - HOVER >= floor - 0.5 and p.Y - HOVER - ahead <= floor then
 				return { landed = true, impact = -v.Y, time = t, path = path }
 			end
 		end
@@ -176,6 +187,39 @@ local function judge(result, what: string)
 	end
 	if result.impact > C.SafeImpact then
 		return false, string.format("%s: lands at %.0f, hurts (over %d)", what, result.impact, C.SafeImpact)
+	end
+	return true, nil
+end
+
+-- The room on a box's top round a point p, going d (flat): back to its outline, ahead of it, and the less to a side.
+function Reach.room(box, p: Vector3, d: Vector3): (number, number, number)
+	local function walk(dir: Vector3): number
+		local s = 0
+		while s < 400 and over(box, p + dir * (s + 0.25)) do
+			s += 0.25
+		end
+		return s
+	end
+	local side = d:Cross(Vector3.yAxis)
+	return walk(-d), walk(d), math.min(walk(side), walk(-side))
+end
+
+-- Whether a flight that landed (path) leaves room on the place: past its near edge by BACK, and short of its far edge
+-- by what the body runs on in CARRY.
+local function settles(box, path, what: string): (boolean, string?)
+	local p, q = path[#path], path[math.max(#path - 1, 1)]
+	local v = (p - q) / DT
+	local flat = Vector3.new(v.X, 0, v.Z)
+	if flat.Magnitude < 1 then
+		return true, nil
+	end
+	local back, ahead, across = Reach.room(box, p, flat.Unit)
+	if back < Reach.BACK then
+		return false, string.format("%s: comes down %.1f past the near edge", what, back)
+	elseif ahead < flat.Magnitude * Reach.CARRY then
+		return false, string.format("%s: comes down %.1f short of the far edge, running on %.0f", what, ahead, flat.Magnitude * Reach.CARRY)
+	elseif across < 0.5 then
+		return false, string.format("%s: comes down on the side edge", what)
 	end
 	return true, nil
 end
@@ -227,7 +271,11 @@ function Reach.swing(from, to, anchor: Vector3, jumped: boolean, solids, aim: Ve
 		local bestFacts = nil
 		for release = hookAt + 0.2, hookAt + 5, DT * 2 do
 			local r = Reach.fly(start, v, { target = to, solids = solids, anchor = anchor, hookAt = hookAt, release = release, limit = release + 3 })
-			local ok, why = judge(r, "let go at " .. string.format("%.1f", release))
+			local what = "let go at " .. string.format("%.1f", release)
+			local ok, why = judge(r, what)
+			if ok then
+				ok, why = settles(to, r.path, what)
+			end
 			if ok then
 				run += DT * 2
 				if run > best then
@@ -250,6 +298,17 @@ function Reach.swing(from, to, anchor: Vector3, jumped: boolean, solids, aim: Ve
 	if facts.window < Reach.WINDOW then
 		return false, string.format("let-go window %.2f s (%s)", facts.window, lastWhy), facts
 	end
+	-- A hook fired early and held must catch the body before what is below does (played: with a hold far below the
+	-- take-off, a hook fired at once took so much rope the body met the deck at full fall, and only a hook fired at one
+	-- moment caught it)
+	for _, hookAt in Reach.EARLY do
+		local r = Reach.fly(start, v, { target = to, solids = solids, anchor = anchor, hookAt = hookAt, limit = 6 })
+		local last, before = r.path[#r.path], r.path[math.max(#r.path - 1, 1)]
+		local fall = if r.landed then r.impact else -(last.Y - before.Y) / DT
+		if (r.landed or string.sub(r.why or "", 1, 4) == "hits") and fall > C.SafeImpact then
+			return false, string.format("fired at %.2f and held, the rope is too long: the body comes down at %.0f", hookAt, fall), facts
+		end
+	end
 	return true, nil, facts
 end
 
@@ -260,10 +319,16 @@ function Reach.wallRun(start: Vector3, to, wall, normal: Vector3, solids)
 	local along = Vector3.new(goal.X - start.X, 0, goal.Z - start.Z)
 	along = (along - normal * along:Dot(normal)).Unit
 	local facts = { edge = start, length = Vector3.new(goal.X - start.X, 0, goal.Z - start.Z).Magnitude }
-	for _, late in { 0.02, 0.25 } do
-		local r = Reach.fly(start + Vector3.yAxis * HOVER, along * C.SprintSpeed + Vector3.yAxis * C.JumpSpeed,
+	-- and jumped a stride before the end of the floor, as a player does (played: a jump 8 early came down on the edge)
+	for _, try in { { late = 0.02, back = 0 }, { late = 0.25, back = 0 }, { late = 0.02, back = 4 } } do
+		local late = try.late
+		local r = Reach.fly(start - along * try.back + Vector3.yAxis * HOVER, along * C.SprintSpeed + Vector3.yAxis * C.JumpSpeed,
 			{ target = to, solids = solids, wall = { normal = normal, box = wall }, wallAt = late, limit = 4, wish = along })
-		local ok, why = judge(r, if late > 0.1 then "caught late" else "caught at once")
+		local what = if try.back > 0 then "jumped 4 early" elseif late > 0.1 then "caught late" else "caught at once"
+		local ok, why = judge(r, what)
+		if ok then
+			ok, why = settles(to, r.path, what)
+		end
 		if not ok then
 			return false, why, facts
 		end

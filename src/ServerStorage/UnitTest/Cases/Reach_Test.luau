@@ -48,6 +48,26 @@ return function(t)
 		expect.equal(why, nil)
 	end)
 
+	t.test("a swing onto a place it can only reach the near edge of is no swing (played: met its face)", function()
+		local from = box(-6, 6, -40, 0, 0)
+		-- the same swing, the place below cut back so every landing is within BACK of its near edge or runs off it
+		local ok = Reach.swing(from, box(-8, 8, 82, 86, -4), Vector3.new(0, 20, 35), true, {})
+		expect.falsy(ok)
+		local back, ahead, across = Reach.room(box(-8, 8, 55, 90, -4), Vector3.new(0, -1, 60), Vector3.zAxis)
+		expect.near(back, 5, 0.3)
+		expect.near(ahead, 30, 0.3)
+		expect.near(across, 8, 0.3)
+	end)
+
+	t.test("a hold far below the take-off, hooked at once, lets the body hit the deck: no swing", function()
+		-- the rope a hook fired at once takes is longer than the hold is high over the deck
+		local from = box(-6, 6, -40, 0, 0)
+		local deck = box(-20, 20, 30, 100, -125)
+		local ok, why = Reach.swing(from, deck, Vector3.new(0, -55, 35), true, {})
+		expect.falsy(ok)
+		expect.truthy(string.find(why, "too long", 1, true))
+	end)
+
 	t.test("a hold out of reach is no swing", function()
 		local from = box(-6, 6, -40, 0, 0)
 		local ok, why = Reach.swing(from, box(-8, 8, 55, 90, -4), Vector3.new(0, 30, 90), true, {})
