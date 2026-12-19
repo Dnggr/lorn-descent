@@ -28,6 +28,9 @@ Reach.BACK = 2 -- studs past the near edge, going the way the body goes (the bod
 Reach.CARRY = 0.25 -- seconds the body runs on after landing before the forward key is let go
 -- the moments after the take-off a hook is fired at in a jump (played: at once, or a moment later; never late)
 Reach.EARLY = { 0.05, 0.2, 0.35 }
+-- the moments between one tapped length of rope and the next tap, as played (a tap pays out for 1.36 s; taps came
+-- 1.6 s apart)
+Reach.TAP_GAPS = { 0, 0.15, 0.3 }
 
 -- How far a running jump carries before it has dropped drop studs (drop may be negative: landing higher).
 function Reach.jumpRange(drop: number, speed: number?): number
@@ -84,6 +87,8 @@ Reach.hits = hits
 --   payOut    studs of rope let out after the hook   wall      { normal, box } a wall run along from the start
 --   wallAt    seconds after the start the wall-run begins
 --   wish      the direction held (default: the way v points)
+--   wishUntil seconds after the start the direction is let go of (nil: held throughout)
+--   tapGap    seconds between one tapped length of rope paid out and the next tap (nil: paid out in one run)
 -- Returns { landed, impact, time, path, why }.
 function Reach.fly(start: Vector3, v: Vector3, opts)
 	local p = start
@@ -125,14 +130,19 @@ function Reach.fly(start: Vector3, v: Vector3, opts)
 			if wallUntil and t < wallUntil then
 				wallUntil = -1 -- off the end of the wall
 			end
-			v = Motion.air(v, wish, DT)
+			v = Motion.air(v, if opts.wishUntil and t > opts.wishUntil then Vector3.zero else wish, DT)
 		end
 		local correction = Vector3.zero
 		if rope and rope.length then
 			local reel = 0
-			if opts.payOut and rope.paid < opts.payOut then
+			if opts.payOut and rope.paid < opts.payOut and t >= (rope.pausedUntil or 0) then
 				reel = -C.ReelOutSpeed
+				local before = rope.paid
 				rope.paid += C.ReelOutSpeed * DT
+				-- taps: a length paid out, then a moment before the next tap
+				if opts.tapGap and math.floor(rope.paid / PAY_OUT) > math.floor(before / PAY_OUT) then
+					rope.pausedUntil = t + opts.tapGap
+				end
 			end
 			local length
 			v, length, correction = Motion.rope(p, v, opts.anchor, rope.length, reel, DT)
@@ -492,6 +502,28 @@ function Reach.touching(a, b): (boolean, string?)
 	return false, "the two do not meet"
 end
 
+-- A run from a floor onto a leaning slab (lean) steps onto its head and does not fall onto it: the slab must not
+-- begin under the floor, inside its outline, more than half a safe drop down. Played: a penstock began under the
+-- deck it was run onto from, so its head met the deck's top and Reach.touching passed, but a body running off the
+-- deck's edge fell 20 onto the pipe and was hurt. (A slab running on under a chute's foot is how chutes end: only
+-- a lean run onto is asked.)
+Reach.TUCK = Reach.SAFE_DROP / 2
+function Reach.tucked(from, lean): (boolean, string?)
+	local half = lean.size / 2
+	for fz = -1, 1, 0.05 do
+		for _, fx in { -1, 0, 1 } do
+			local p = lean.cf * Vector3.new(fx * half.X, half.Y, fz * half.Z)
+			if over(from, p, 1) then
+				local below = surfaceY(from, p) - p.Y
+				if below > Reach.TUCK and below < HOVER + 4 + 20 then
+					return false, string.format("it begins %.0f under the floor it is run onto from, at %.0f, %.0f, %.0f: a body runs off the edge and falls onto it", below, p.X, p.Y, p.Z)
+				end
+			end
+		end
+	end
+	return true, nil
+end
+
 -- A slab leaning from one level to the next, run or slid down: not steeper than MAX_SLOPE.
 function Reach.slope(box): (boolean, string?, number)
 	local angle = math.deg(math.acos(math.clamp(box.cf.UpVector.Y, -1, 1)))
@@ -570,6 +602,24 @@ function Reach.lower(from, to, anchor: Vector3, solids)
 		local inside = math.min(half.X - math.abs(at.X), half.Z - math.abs(at.Z))
 		if inside < 8 then -- played, a run-off swung 6 further than this flight: the forward key is held a moment
 			return false, string.format("the swing comes down %.1f from the edge of the place below", inside), facts
+		end
+		-- and flown as played: the forward key let go CARRY after the hook, not at once, and the rope let out tap by
+		-- tap with a moment between taps (played: a lowering onto a house roof 4 inside its eaves swung out past them
+		-- as often as not, and the body hung against the wall under the eaves; this flight had come down 12 inside)
+		for _, gap in Reach.TAP_GAPS do
+			local held = Reach.fly(start, dir * C.SprintSpeed, { target = to, solids = solids, anchor = anchor, hookAt = 0.05,
+				payOut = facts.taps * PAY_OUT, limit = 16, wish = dir, wishUntil = 0.05 + Reach.CARRY, tapGap = gap })
+			local what = string.format("lowered with the forward key held a moment, %.2f s between taps", gap)
+			local heldOk, heldWhy = judge(held, what)
+			if heldOk then
+				local landed = to.cf:PointToObjectSpace(held.path[#held.path])
+				if math.min(half.X - math.abs(landed.X), half.Z - math.abs(landed.Z)) < Reach.BACK then
+					heldOk, heldWhy = false, what .. ": comes down on the very edge"
+				end
+			end
+			if not heldOk then
+				return false, heldWhy, facts
+			end
 		end
 	end
 	return ok, why, facts

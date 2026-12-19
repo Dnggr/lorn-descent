@@ -905,6 +905,9 @@ return function()
 		pad = function(name: string, at: Vector3)
 			return pad(works, name, at)
 		end,
+		number = function(text: string, at: Vector3, size: number)
+			return number(works, text, at, size)
+		end,
 		log = function(name: string, cf: CFrame, size: Vector3, object: string, text: string)
 			log(name, "paint", cf, size, object, text)
 		end,
@@ -1037,6 +1040,27 @@ return function()
 	local windows = deepWindows(works)
 	works.dressing = false
 	works.sight = nil
+	-- stage 4's pale things toned down: under the drive floor the light is turned up to see by, and pale paint,
+	-- porcelain and rubbed steel (lip, worn) burned to white there (played: insulator strings and bus bars glared
+	-- across the dark hall). The holds keep their worn pale, to be found.
+	local lipColour, wornColour, deepPale = Works.LOOKS.lip[3], Works.LOOKS.worn[3], Works.LOOKS.deeppale[3]
+	local function near(a: Color3, b: Color3): boolean
+		return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.01
+	end
+	-- (and the riveted sheet of its chutes and penstocks, which faces the white sky over the well: a shade darker)
+	local sheetColour, sheetDeep = Works.LOOKS.sheet[3], Color3.fromRGB(84, 87, 91)
+	local gratingDeep = Color3.fromRGB(48, 49, 51)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Position.Y < W.DRIVE - 5 and part.Material ~= Enum.Material.Neon then
+			if (near(part.Color, lipColour) or near(part.Color, wornColour)) and string.sub(part.Name, 1, 4) ~= "Hold" then
+				part.Color = deepPale
+			elseif part:GetAttribute("Stand") and near(part.Color, sheetColour) then
+				part.Color = sheetDeep
+			elseif part.MaterialVariant == "BarGrating" then -- (its bars caught the light as white stripes)
+				part.Color = gratingDeep
+			end
+		end
+	end
 	local gone = prune(model, works.extras)
 	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings, {furnished} parts furnishing the floors; the feed: {moving} parts moving; {windows} lit far down)`
 end

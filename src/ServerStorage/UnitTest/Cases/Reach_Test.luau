@@ -116,6 +116,17 @@ return function(t)
 		expect.falsy((Reach.under(0, 2)))
 	end)
 
+	t.test("a slab run onto from a deck begins at the deck's edge, not under it", function()
+		local deck = box(-10, 10, -30, 0, 0)
+		local slab = function(z0)
+			local from, to = Vector3.new(0, 0, z0), Vector3.new(0, -50, z0 + 80)
+			local middle = (from + to) / 2
+			return { cf = CFrame.lookAt(middle, to) * CFrame.new(0, -1, 0), size = Vector3.new(10, 2, (to - from).Magnitude), lean = true }
+		end
+		expect.truthy((Reach.tucked(deck, slab(0))))
+		expect.falsy((Reach.tucked(deck, slab(-30))))
+	end)
+
 	t.test("lowering: a hold at an edge, rope let out by taps onto a floor 90 below", function()
 		local from = box(-10, 10, -30, 0, 0)
 		local to = box(-20, 20, -10, 40, -90)
@@ -125,6 +136,13 @@ return function(t)
 		expect.truthy(facts.taps >= 2 and facts.taps <= 4)
 		local deep = box(-20, 20, -10, 40, -130)
 		expect.falsy((Reach.lower(from, deep, Vector3.new(0, -2, 1.5), {})))
+	end)
+
+	t.test("lowering as played: the key let go a moment late and taps with gaps swing the body past a near edge", function()
+		local from = box(-10, 10, -30, 0, 0)
+		local hold = Vector3.new(0, -2, 8)
+		expect.falsy((Reach.lower(from, box(-20, 20, -40, 16, -90), hold, {})))
+		expect.truthy((Reach.lower(from, box(-20, 20, -40, 30, -90), hold, {})))
 	end)
 
 	t.test("lowering: running off swings the body, so a narrow roof just under the hold is missed", function()

@@ -32,6 +32,13 @@ local LOOKS = {
 	sheet = { Enum.Material.Slate, "RivetSheet", rgb(108, 112, 117) },
 	tread = { Enum.Material.Concrete, "DeckFine", rgb(92, 94, 97) },
 	housewall = { Enum.Material.Concrete, "PanelConcrete", rgb(78, 80, 83) }, -- dark-faced walls (the loading house)
+	-- the turbine hall's floor: oiled, trafficked, darker than a slab out in the well (the hall is dark round it)
+	hallfloor = { Enum.Material.Concrete, "CastSlab", rgb(56, 57, 59) },
+	-- the pale of the deep stage, where the light is turned up to see by: what is pale paint, porcelain or rubbed steel
+	-- up the well (lip, worn) would burn to white down here (Build/Proof tones stage 4's to this)
+	deeppale = { Enum.Material.Concrete, nil, rgb(74, 75, 77) },
+	-- painted pipe, smooth (slate on a big cylinder reads as a log of rock)
+	pipe = { Enum.Material.SmoothPlastic, nil, rgb(46, 46, 48) },
 	lip = { Enum.Material.Concrete, nil, rgb(150, 150, 150) }, -- pale floor paint: lanes, a column's guard band
 	edge = { Enum.Material.Concrete, nil, rgb(52, 52, 52) }, -- a dark painted band
 	soot = { Enum.Material.SmoothPlastic, nil, rgb(34, 34, 35) },

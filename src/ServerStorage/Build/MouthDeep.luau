@@ -462,6 +462,12 @@ return function(works, W, ctx)
 			works:block("HouseBand", "concrete", V(55.4, y - 0.8, 261.4), V(104.6, y + 0.8, 262), false)
 		end
 		works:stand("LoadHouse", "slab", S.LoadHouse)
+		-- the davit's landing: the roof run on past the east wall on brackets, a fascia on its edge (short of the lift
+		-- bank's guide posts at 110.4)
+		for _, z in { 268, 292, 316 } do
+			works:bar("LandingKnee", "rust", V(104, -874, z), V(109, -858.2, z), 1, 1)
+		end
+		works:block("LandingFascia", "rust", V(109.4, -861, 250.4), V(109.9, -857, 319.6), false)
 		works:stand("HouseRoofN", "slab", S.HouseRoofN) -- (where the stock chute goes off it)
 		-- the doorway: dark inside, a steel frame and lintel, the door slid half across on its track
 		works:block("Doorway", "dark", V(66, y0, 263.4), V(94, y0 + 22, 263.6), false).CastShadow = false

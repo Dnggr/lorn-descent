@@ -215,11 +215,15 @@ return function(works, W, ctx)
 	root(works:block("CathBack", "wall", V(pit.x0, -1290, CATH.back), V(260, CATH.roof, CATH.back + 40)))
 	root(works:block("CathWest", "wall", V(pit.x0, -1290, pit.z1), V(-160, CATH.roof, CATH.back)))
 	root(works:block("CathEastWall", "wall", V(pit.x1, -1290, 600), V(260, CATH.roof, CATH.back)))
+	-- the rock between the turbine hall's far end and the cathedral (played: a slit of white sky showed past the
+	-- hall's end from the hall floor, the HX2 walk and the vault gallery)
+	root(works:block("HallEndRock", "wall", V(260, -1290, TH.z1 + 20), V(TH.x1 + 20, -880, 600)))
 	root(works:block("CathSlab", "wall", V(-160, -1290, 470), V(pit.x1, CATH.floor - 6, CATH.back)))
 	root(works:block("SwitchFoot", "wall", V(-160, deep, 470), V(pit.x1, -1290, 560)))
 	-- the Works floor over the well, x up to the throat; the throat's west wall under its edge; the intake pump house
 	-- on the floor at the edge (the throat's near landing is bracketed off its face)
-	root(works:block("WorksFloor", "wall", V(pit.x0, -1290, pit.z0), V(130, CATH.floor, 470)))
+	-- (its top is the floor seen from every ramp down the throat: wall-pale, it read as a white sheet)
+	root(works:block("WorksFloor", "hallfloor", V(pit.x0, -1290, pit.z0), V(130, CATH.floor, 470)))
 	root(works:block("ThroatWest", "wall", V(100, deep, pit.z0), V(130, -1290, 470)))
 	root(works:block("PumpHouse", "wall", V(96, CATH.floor, 40), V(130, -1176, 184)))
 	task.wait()
@@ -326,7 +330,7 @@ return function(works, W, ctx)
 	------------------------------------------------------------------------------------------------------------------
 	-- THE TURBINE HALL: the front columns where the wall was cut, the crane runway on them, the crane over the well end,
 	-- the control gallery behind its long dark glass, the generators, the floor
-	works:stand("TurbineFloor", "cast", S.TurbineFloor)
+	works:stand("TurbineFloor", "hallfloor", S.TurbineFloor)
 	local columns = { -170, -110, -50, 100, 160, 220, 280, 340, 400, 460, 520, 575 }
 	for _, z in columns do
 		works:block("HallColumn", "concrete", V(232, TH.floor, z - 2), V(236, TH.roof, z + 2))
@@ -424,7 +428,22 @@ return function(works, W, ctx)
 			works:stand(name, "chequer", s)
 			works:cylinder("Exciter", "steel", V(c.X + 16, top(s), c.Z - 14), V(c.X + 16, top(s) + 5, c.Z - 14), 5)
 			glow("RunLamp", CFrame.new(c.X - 22.2, under_ - 8, c.Z), V(0.3, 2, 2))
-			works:cylinder("Inlet", "steel", V(c.X - 30, TH.floor + 9, c.Z), V(c.X - 21, TH.floor + 9, c.Z), 10)
+			-- the cooling water's inlet: a stub out of the housing, blanked off where its pipe was cut away; on a
+			-- saddle, its blind flange bolted on, the set's plate on its side (played: a plain cut end, rock-grey,
+			-- filled a third of the view from the generators' stair foot)
+			local y, x0 = top(S.TurbineFloor) + 7.5, c.X - 30
+			works:cylinder("Inlet", "pipe", V(x0 + 1, y, c.Z), V(c.X - 21, y, c.Z), 10)
+			works:cylinder("InletFlange", "pipe", V(x0 + 1.6, y, c.Z), V(x0 + 0.6, y, c.Z), 12.6)
+			works:cylinder("BlindFlange", "soot", V(x0 + 0.6, y, c.Z), V(x0 - 0.4, y, c.Z), 12.6, false)
+			works:cylinder("FlangeBoss", "soot", V(x0 - 0.4, y, c.Z), V(x0 - 0.9, y, c.Z), 3.4, false).CastShadow = false
+			for k = 0, 7 do
+				local a = (k + 0.5) * math.pi / 4
+				local at = V(0, math.sin(a) * 5.4, math.cos(a) * 5.4)
+				works:cylinder("FlangeBolt", "soot", V(x0 + 2, y, c.Z) + at, V(x0 - 0.8, y, c.Z) + at, 0.7, false).CastShadow = false
+			end
+			works:block("InletSaddle", "concrete", V(x0 + 2.5, top(S.TurbineFloor), c.Z - 4), V(x0 + 6.5, y - 3.6, c.Z + 4))
+			works:block("SaddleStrap", "rust", V(x0 + 4.2, y - 5.2, c.Z - 5.15), V(x0 + 4.8, y + 1.5, c.Z + 5.15), false)
+			works:block("SetPlate", "paint", V(x0 + 4.5, y + 0.5, c.Z - 5.2), V(x0 + 8.5, y + 2.5, c.Z - 5), false).Color = Works.LOOKS.deeppale[3]
 		end
 		light(glow("GenGlow", CFrame.new(297.85, -1014, 361), V(0.3, 1, 4)), 60, 2.2, true)
 		-- the dismantled set: its housing open, the cover on the floor, the breaker for it pulled and hung on its cable
@@ -442,6 +461,109 @@ return function(works, W, ctx)
 				leg(p + g.cf.RightVector * (side * 4.6) - V(0, 1.5, 0), TH.floor, 1)
 			end
 		end
+	end
+	do
+		-- the hall's floor, as a machine hall's is: the slab's joints, the rails the crane's loads were trolleyed in on,
+		-- a plinth under each set with its holding-down bolts, a bare plinth where a set was taken out, the drain by the
+		-- columns, the cable trenches to the control room under chequer covers (one lifted), the rotor pulled from the
+		-- dismantled set laid on timbers in its bay, oil where the sets stood, the bays painted in a red worn to the
+		-- concrete, and the sets' local panels still lit. The ways cross it west of the sets (from the penstocks and
+		-- the sets' stair to the throat's ramp): what stands up stays east of x 290 or by the walls.
+		local s = S.TurbineFloor
+		local y = top(s)
+		local x0, x1, z0, z1 = corners(s)
+		local function flat(name: string, look: string, a: Vector3, b: Vector3, h: number?): Part
+			local part = works:block(name, look, V(a.X, y, a.Z), V(b.X, y + (h or 0.04), b.Z), false)
+			part.CastShadow = false
+			return part
+		end
+		local function disc(name: string, look: string, at: Vector3, d: number, h: number): Part
+			local part = works:cylinder(name, look, V(at.X, y, at.Z), V(at.X, y + h, at.Z), d, false)
+			part.CastShadow = false
+			return part
+		end
+		-- the slab's joints, every 48
+		for x = x0 + 48, x1 - 10, 48 do
+			flat("SlabJoint", "dark", V(x - 0.2, 0, z0), V(x + 0.2, 0, z1))
+		end
+		for z = z0 + 48, z1 - 10, 48 do
+			flat("SlabJoint", "dark", V(x0, 0, z - 0.2), V(x1, 0, z + 0.2))
+		end
+		-- the load rails, let into the floor the hall's length
+		for _, x in { 262, 271 } do
+			flat("LoadRail", "edge", V(x - 0.35, 0, z0 + 4), V(x + 0.35, 0, z1 - 4), 0.1) -- (slate or paler: a white line)
+		end
+		-- the drain along the columns' feet, and across the hall's end, under grating
+		flat("Drain", "dark", V(238.5, 0, z0 + 6), V(241.5, 0, z1 - 6), 0.03)
+		flat("DrainGrate", "grating", V(238.8, 0, z0 + 6), V(241.2, 0, z1 - 6), 0.08)
+		flat("Drain", "dark", V(241.5, 0, 505), V(292, 0, 508), 0.03)
+		flat("DrainGrate", "grating", V(241.5, 0, 505.3), V(292, 0, 507.7), 0.08)
+		-- the sets' plinths and their holding-down bolts (the running four, and the dismantled one at 40)
+		local sets = { 40 }
+		for _, name in { "Gen0", "Gen1", "Gen2", "Gen3" } do
+			table.insert(sets, S[name].cf.Z)
+		end
+		for _, z in sets do
+			flat("Plinth", "edge", V(296, 0, z - 25), V(344, 0, z + 25), 0.3)
+			for _, dx in { -21, 21 } do
+				for _, dz in { -21, 21 } do
+					disc("HoldingBolt", "rust", V(320 + dx, 0, z + dz), 1.2, 1.1)
+				end
+			end
+		end
+		-- the bare plinth where a sixth set stood, its studs standing, its bay painted round it with its number
+		local bare = V(322, 0, -54)
+		flat("Plinth", "edge", bare - V(22, 0, 22), bare + V(22, 0, 22), 0.3)
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			disc("Stud", "rust", bare + V(math.cos(a) * 15, 0, math.sin(a) * 15), 0.9, 2.2)
+		end
+		disc("BorePit", "dark", bare, 14, 0.32)
+		for _, b in { { V(296, 0, -82), V(348, 0, -81) }, { V(296, 0, -27), V(348, 0, -26) }, { V(296, 0, -82), V(297, 0, -26) }, { V(347, 0, -82), V(348, 0, -26) } } do
+			flat("BayLine", "red", b[1], b[2], 0.05)
+		end
+		if ctx.number then
+			ctx.number("6", V(352, y, -70), 7)
+		end
+		-- the cable trenches from the running sets to the control room's wall, chequer plate over them; one cover lifted
+		for i, name in { "Gen0", "Gen1", "Gen2", "Gen3" } do
+			local z = S[name].cf.Z
+			if i == 3 then
+				flat("TrenchCover", "chequer", V(344, 0, z - 2.5), V(360, 0, z + 2.5), 0.12)
+				flat("Trench", "dark", V(360, 0, z - 2.5), V(366, 0, z + 2.5), 0.03)
+				flat("TrenchCover", "chequer", V(366, 0, z - 2.5), V(x1 - 1, 0, z + 2.5), 0.12)
+				works:part("LiftedCover", "chequer", CFrame.new(363, y + 2.6, z + 4.4) * CFrame.Angles(math.rad(-62), 0, 0), V(6, 0.3, 5.6), false)
+			else
+				flat("TrenchCover", "chequer", V(344, 0, z - 2.5), V(x1 - 1, 0, z + 2.5), 0.12)
+			end
+			flat("TrenchKerb", "edge", V(344, 0, z - 2.9), V(x1 - 1, 0, z - 2.5), 0.14)
+			flat("TrenchKerb", "edge", V(344, 0, z + 2.5), V(x1 - 1, 0, z + 2.9), 0.14)
+			-- its local panel on the walk side, its lamp still lit
+			works:block("LocalPanel", "steel", V(291, y, z + 10), V(295, y + 7, z + 13))
+			glow("PanelLamp", CFrame.new(290.85, y + 5.6, z + 11.5), V(0.3, 0.8, 0.8))
+			works:block("PanelDial", "dark", V(290.8, y + 3.2, z + 11), V(291, y + 4.4, z + 12.2), false)
+			disc("OilStain", "dark", V(294 - i * 1.5, 0, z - 9 + i * 3), 5 + i, 0.02).Transparency = 0.45
+		end
+		-- the rotor pulled from the dismantled set, on timber cribs in its laydown bay, the bearing shells beside it
+		for _, z in { 82, 100, 118 } do
+			works:block("Crib", "wood", V(354, y, z - 0.8), V(370, y + 1.6, z + 0.8))
+			works:block("Crib", "wood", V(355, y + 1.6, z - 4), V(356.6, y + 3.2, z + 4))
+			works:block("Crib", "wood", V(367.4, y + 1.6, z - 4), V(369, y + 3.2, z + 4))
+		end
+		works:cylinder("PulledRotor", "rust", V(362, y + 9.2, 74), V(362, y + 9.2, 126), 12)
+		works:cylinder("RotorShaft", "worn", V(362, y + 9.2, 64), V(362, y + 9.2, 136), 3.4, false)
+		for _, z in { 74, 126 } do
+			works:cylinder("RotorEnd", "soot", V(362, y + 9.2, z - 0.4), V(362, y + 9.2, z + 0.4), 12.6, false)
+		end
+		works:block("Crib", "wood", V(346, y, 146), V(352, y + 1.2, 160))
+		works:part("BearingShell", "steel", CFrame.new(349, y + 2.2, 150), V(5, 2, 4.4), false)
+		works:part("BearingShell", "steel", CFrame.new(349, y + 2.2, 156), V(5, 2, 4.4), false)
+		for _, b in { { V(343, 0, 64), V(378, 0, 65) }, { V(343, 0, 163), V(378, 0, 164) }, { V(343, 0, 64), V(344, 0, 164) } } do
+			flat("BayLine", "red", b[1], b[2], 0.05)
+		end
+		disc("OilStain", "dark", V(358, 0, 104), 9, 0.02).Transparency = 0.5
+		disc("OilStain", "dark", V(318, 0, 30), 11, 0.02).Transparency = 0.5
+		disc("OilStain", "dark", V(270, 0, -120), 7, 0.02).Transparency = 0.55
 	end
 	do
 		-- the exchanger deck in the hall's near end, on legs; the second penstock off it

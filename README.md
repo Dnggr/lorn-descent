@@ -91,14 +91,26 @@ Speed comes from loading only what is near the player; only the roof's skyline, 
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
 ## The Mouth (the new descent, a proof)
-As of 2026-12-19 the Mouth is chapter I whole, 930 studs deep in three stages with no door or connector between
-them: the apron to the quay (ways A to D), the quay to the pump house at -520 (E to H), the pump house to the feed's
-drive floor at -930 (I to L, `Build/MouthDeep`), 99 proved edges. Dispatch gives way to the Works by degrees. It is
-a roofed hall (`Works:roof`), the freight floors are storeys of a gutted store (`Works:store`, `Works:storey`), a
-hoist tower still sends stock up the middle (`Works:feed`, moved on the client by `Movers.Climb`), the walls carry
-fine bands (`Works:skin`) and cables cross the void (`Works:wires`); `Build/MouthGrain` adds the last grain. The
-light is black and white. `tools/mouth.luau` rebuilds only the Mouth and checks it. The paragraphs below describe
-the first stage as first built; where they differ, this one is right.
+As of 2026-12-19 the Mouth is chapter I whole: about 1450 studs deep in four stages, with no door or connector
+between them, and 156 proved edges.
+- Stage 1, the apron to the freight quay (ways A to D). Stage 2, the quay to the pump house at -520 (E to H).
+  Stage 3, the pump house to the feed's drive floor at -930 (I to L, `Build/MouthDeep`). Stage 4, the drive floor to
+  the intake floor at -1450 through the Works proper: exchangers, the turbine hall, the cathedral of switchgear,
+  the throat (ways M, N, P, Q, R, with short links U to Z between them, `Build/MouthWorks`). Each stage ends at a pad.
+- The light is black and white; red is the one colour, and only on what the Lorn still runs (panel lamps, bus
+  bars, live marks). Stage 4's light is turned up to see by, so `Build/Proof` tones its pale paint, worn steel,
+  riveted sheet and grating darker, or they burn to white.
+- `DepthClient` takes the Mouth's small dressing out of the world by bands of height far above or below the player.
+  It never takes anything stood on, hooked, lit or moving.
+- Rules learned from play, now in `Movement/Reach`: a slab run onto from a deck must begin at the deck's edge, not
+  under it (`Reach.tucked`); a lowering must land even when the key is let go late and the pay-out taps come with
+  gaps (`Reach.lower`, `Reach.TAP_GAPS`), and come down clear of the far edge.
+- Rebuild and check: run `tools/sync.luau`, then `tools/mouth.luau`, in Edit. The report's CHECK and SURVEY lines
+  must have nothing under them. If Studio serves an old `Reach`, clone it and delete the old one first.
+- Played with real keys, one way per stage: about 33 s each for stages 1 to 3 and 60 to 67 s for stage 4, so near 3
+  minutes for a bot and perhaps 7 for a first-time player. Not checked: the ways not timed, phones and pads, and
+  more than one player at once.
+The paragraphs below describe the first stage as first built; where they differ, the ones above are right.
 The top of chapter I built the new way, away from the map at X 8000: a dispatch works cut open around a pit, with
 four ways down (crane line, pipe racks, freight floors, offices) that meet on a freight quay. The menu's third
 entry, THE MOUTH, takes the player there; in Studio, set the place's attribute `StartInMouth` to true to start there.

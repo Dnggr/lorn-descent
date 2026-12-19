@@ -183,7 +183,9 @@ S.LiftE = box(82, 120, 114, 184, -626)
 S.LiftF = box(82, 120, 190, 230, -642)
 S.FeedEast = box(54, 92, 262, 342, -770, 3)
 S.FeedNorth = box(-4, 54, 316, 342, -770, 3)
-S.LoadHouse = box(56, 104, 250, 320, -855, 3)
+-- (played: lowered off the deck on the davit, the body swung out past the roof's east edge at 104 as often as not and
+-- hung against the wall; the roof now runs on 5.5 past the wall as the davit's landing, on brackets)
+S.LoadHouse = box(56, 109.5, 250, 320, -855, 3)
 for name, piece in { Drive = "drive", DriveN = "drive", DriveE = "drive", SuctionMain = "main", VaultRoof = "vaultroof",
 	CableGallery = "gallery", SwitchRoof = "switchroof", SwitchGallery = "gallery", SwitchStair = "stair", StackA = "stack",
 	Flue = "flue", StackB = "stack", BridgeBay = "busbridge", BusBridgeW2 = "busbridge",
@@ -267,7 +269,8 @@ S.HX1 = box(-46, -28, 30, 250, -1014)
 S.HX2a = box(-150, 71.5, 1, 22, -1024)
 S.HX2b = box(104, 221, 1, 14, -1030)
 S.HX2c = box(221, 300, -20, 40, -1030) -- (where the bank goes on into the hall's near end, wider: past the lift posts)
-S.Penstock2 = lean(V(250, -1030, 8), V(250, -1120, 154), 10)
+-- (played: it began at 8, under the deck, so a body run off the deck's edge fell 20 onto it; now its head is the edge)
+S.Penstock2 = lean(V(250, -1030, 40), V(250, -1120, 186), 10)
 -- (r) the vaults: from the stair's landing along the vaults' face into the cathedral, along its far wall, down its
 -- bus chutes to its floor, onto the throat's far landing
 S.VaultGallery = box(-160, -146, 255, 690, -1000)
@@ -653,6 +656,10 @@ function MouthWays.prove(edge, Reach)
 			local steep, angleWhy = Reach.slope(to)
 			if not steep then
 				return steep, angleWhy, {}
+			end
+			local on, tuckWhy = Reach.tucked(from, to)
+			if not on then
+				return on, tuckWhy, {}
 			end
 			local others = {}
 			for _, solid in solids do
