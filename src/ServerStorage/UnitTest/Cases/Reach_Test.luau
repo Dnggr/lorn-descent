@@ -30,6 +30,27 @@ return function(t)
 		expect.falsy((Reach.jump(from, box(-6, 6, 0, 40, -30), false, {})))
 	end)
 
+	t.test("a step off a steep slab's low end lands harder than a level step off of the same height", function()
+		local level = box(-6, 6, -40, 0, 0)
+		-- a slab from 22 up, 40 back, down to the lip at 0
+		local slab = { cf = CFrame.lookAt(Vector3.new(0, 11, -20), Vector3.new(0, 0, 0)) * CFrame.new(0, -1, 0), size = Vector3.new(12, 2, (Vector3.new(0, 22, 40)).Magnitude), lean = true }
+		local to = box(-8, 8, 0, 40, -16)
+		local _, _, flat = Reach.jump(level, to, false, {}, Vector3.new(0, -16, 12), Vector3.new(0, 0, 0))
+		local _, _, steep = Reach.jump(slab, to, false, {}, Vector3.new(0, -16, 12), Vector3.new(0, 0, 0))
+		expect.truthy(flat.impact ~= nil and steep.impact ~= nil)
+		expect.truthy(steep.impact > flat.impact + 1)
+	end)
+
+	t.test("a slab run down with something low over it has no room; with it high, it has", function()
+		local ramp = { cf = CFrame.lookAt(Vector3.new(0, 0, 0), Vector3.new(0, -20, 100)) * CFrame.new(0, -1, 0), size = Vector3.new(10, 2, (Vector3.new(0, 20, 100)).Magnitude), lean = true }
+		local low = { name = "chute", cf = CFrame.new(0, -6, 30), size = Vector3.new(10, 2, 20) }
+		local ok, why = Reach.headroom(ramp, { low })
+		expect.falsy(ok)
+		expect.truthy(string.find(why, "chute", 1, true))
+		local high = { name = "chute", cf = CFrame.new(0, 6, 30), size = Vector3.new(10, 2, 20) }
+		expect.truthy((Reach.headroom(ramp, { high })))
+	end)
+
 	t.test("a jump that would hit a beam on the way is not made", function()
 		local from = box(-6, 6, -40, 0, 0)
 		local beam = { name = "beam", cf = CFrame.new(0, 7.5, 4.5), size = Vector3.new(20, 2, 2) }

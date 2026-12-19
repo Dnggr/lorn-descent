@@ -197,6 +197,55 @@ return function()
 		end
 	end
 
+	-- Every chute, stair and ramp run down its length: a body run down its middle meets nothing that was built (played:
+	-- a hanger stood up through the cable chute's middle and stopped a body run down it; this found two more hangers and
+	-- a leg through the second penstock). A thin ball the body's height down the middle, against the parts' own shapes:
+	-- what is more than half a stud off the middle is brushed past (played: the pump stair's lift post, that far off it,
+	-- nudged a body a stud aside and no more).
+	local leans, clearLeans = 0, 0
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.one * 1
+	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery = true, false, false, false
+	ball.Parent = workspace
+	local overlap = OverlapParams.new()
+	overlap.FilterType = Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances = { proof }
+	overlap.RespectCanCollide = true
+	for name, stand in W.stands do
+		if not stand.lean then
+			continue
+		end
+		leans += 1
+		local half = stand.size / 2
+		local found = nil
+		for fz = -0.9, 0.91, 0.05 do
+			for _, x in { 0 } do
+				local p = origin + stand.cf * Vector3.new(x, half.Y, fz * half.Z)
+				for _, h in { 2, 3, 4.5 } do
+					ball.Position = p + Vector3.new(0, h, 0)
+					for _, part in workspace:GetPartsInPart(ball, overlap) do
+						-- (the table's own places are Reach's to judge, by Reach.headroom: where a lean starts on or
+						-- under the floor it is run onto from, the body is on that floor)
+						if part ~= stands[name] and not part:GetAttribute("Stand") then
+							found = string.format("%s at %.0f, %.0f, %.0f", part.Name, p.X - origin.X, p.Y, p.Z)
+							break
+						end
+					end
+					if found then break end
+				end
+				if found then break end
+			end
+			if found then break end
+		end
+		if found then
+			table.insert(problems, `{name}: run down it, a body meets {found}`)
+		else
+			clearLeans += 1
+		end
+	end
+	ball:Destroy()
+
 	-- What can be seen from the edge: rays to points on each first piece's top
 	local eye = origin + W.EDGE_EYE
 	local seen = {}
@@ -218,8 +267,8 @@ return function()
 			table.insert(problems, `way {way}: its first piece ({name}) cannot be seen from the edge`)
 		end
 	end
-	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; later landings seen from their take-offs: %d of %d; stage 4 slides stopped: %d of %d; stage 4 places with room: %d of %d",
+	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; later landings seen from their take-offs: %d of %d; stage 4 slides stopped: %d of %d; stage 4 places with room: %d of %d; leans run down clear: %d of %d",
 		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0, looked - blind, looked, stopped, slides,
-		roomy, roomy + cramped)
+		roomy, roomy + cramped, clearLeans, leans)
 	return problems, summary
 end

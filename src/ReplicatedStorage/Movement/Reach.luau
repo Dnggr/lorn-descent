@@ -234,11 +234,20 @@ function Reach.jump(from, to, jumped: boolean, solids, aim: Vector3?, start: Vec
 	local gap = Vector3.new(goal.X - edge.X, 0, goal.Z - edge.Z).Magnitude
 	local facts = { edge = edge, dir = dir, drop = edge.Y - surfaceY(to, goal), gap = gap }
 	local up = if jumped then C.JumpSpeed else 0
+	-- off the low end of a leaning slab the body goes on at the slab's own fall, not level (as a step off the
+	-- sluice's end onto the ramp below: read as a level step off, it came down softer than the body lands)
+	local run = dir * C.SprintSpeed
+	if from.lean then
+		local down = if from.cf.LookVector.Y < 0 then from.cf.LookVector else -from.cf.LookVector
+		if Vector3.new(down.X, 0, down.Z).Unit:Dot(dir) > 0.5 then
+			run = down * C.SprintSpeed
+		end
+	end
 	-- full speed from the lip, and from short of it by the margin a player needs
 	local short = if jumped then math.min(4, gap * (1 - 1 / Reach.MARGIN)) else 0
 	for _, back in { 0, short } do
 		local start = edge - dir * back + Vector3.yAxis * HOVER
-		local r = Reach.fly(start, dir * C.SprintSpeed + Vector3.yAxis * up, { target = to, solids = solids, limit = 4 })
+		local r = Reach.fly(start, run + Vector3.yAxis * up, { target = to, solids = solids, limit = 4 })
 		local ok, why = judge(r, if back > 0 then "from " .. math.floor(back) .. " short" else "at full speed")
 		if not ok then
 			return false, why, facts
@@ -490,6 +499,27 @@ function Reach.slope(box): (boolean, string?, number)
 		return false, string.format("leans %.0f degrees, more than %d", angle, Reach.MAX_SLOPE), angle
 	end
 	return true, nil, angle
+end
+
+-- Room over a leaning slab run down its length (its middle, and a body's breadth either side of it): nothing of
+-- others comes within a standing body over it. Played: a chute that came down onto a ramp in line with it made a
+-- wedge under its end that a player running down the ramp stuck in, though every edge proved.
+function Reach.headroom(box, others): (boolean, string?)
+	local half = box.size / 2
+	local stand = HOVER + 2.3 + 0.2
+	for fz = -0.95, 0.95, 0.05 do
+		for _, x in { 0, -(half.X - 2), half.X - 2 } do
+			local p = box.cf * Vector3.new(x, half.Y, fz * half.Z)
+			for _, other in others do
+				for _, h in { HOVER, stand - BODY } do
+					if hits(other, p + Vector3.yAxis * h, BODY) then
+						return false, string.format("no room to run under %s at %.0f, %.0f, %.0f", other.name or "something", p.X, p.Y, p.Z)
+					end
+				end
+			end
+		end
+	end
+	return true, nil
 end
 
 -- A low way under something across a floor: room to slide under, not to stand.

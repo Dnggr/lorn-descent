@@ -282,7 +282,10 @@ S.CathFloor = box(-158, 218, 470, 698, -1260, 6)
 S.CathEast = box(190, 218, 562, 670, -962)
 S.BusIsland = box(42, 90, 624, 670, -990)
 -- (u) the sluice, the harder line: off the basins' front onto the sluice and down it into the throat
-S.Sluice = lean(V(176, -1098, 2), V(173, -1210, 200), 10)
+-- (played: run to the ramp's foot, the sluice came down onto the ramp in line with it, so the ramp ran into a wedge
+-- under the sluice's end and a player on ways M, N and P stuck there. Now it ends 13 over the ramp and spills onto it,
+-- with 9 of room under its stringers for whoever runs down the ramp)
+S.Sluice = lean(V(176, -1098, 2), V(169, -1190, 165), 10)
 for name, piece in { OnwardStair = "stair", OnwardLanding = "landing", SupplyMain = "main", BasinWalk = "basinwalk", BasinWalk2 = "basinwalk",
 	Penstock = "penstock", TurbineFloor = "turbinefloor", RampA = "ramp", LandN = "landing", RampB = "ramp", LandF = "landing", RampC = "ramp",
 	Intake = "intake", CraneWell = "wellcrane", CraneRunway = "runway", ControlBalcony = "balcony", Gen3 = "generator", Gen2 = "generator",
@@ -339,6 +342,9 @@ H.VX1 = { at = V(-88, -946, 232), kind = "eye" } -- under the pipe bridge betwee
 -- What stands in the way that is not a floor (the simulated flights must not pass through it).
 MouthWays.solids = {
 	{ name = "fallen beam", cf = CFrame.new(-115, -66 + 3.8 + 2.5, 258), size = V(120, 5, 2.5) },
+	-- the control room's ceiling over the turbine hall's balcony, a short eave past the glass (played: it reached 10
+	-- out over the balcony, and a let-go at the top of the second swing came down on its roof)
+	{ name = "control room ceiling", cf = CFrame.new(373, -955, 280), size = V(14, 2, 508) },
 }
 
 -- The ways down. kind: drop (step off), jump, wallrun, swing, lower, run (one floor runs into the next), slide (a
@@ -549,7 +555,7 @@ edge("Q", "CathEast", "BusIsland", "chain", { holds = { "HQ1", "HQ2" }, jumped =
 edge("Q", "BusIsland", "CathFar2", "drop", { start = V(70, -990, 670), aim = V(70, -1006, 690) })
 -- (u) the sluice
 edge("U", "BasinWalk2", "Sluice", "drop", { start = V(175, -1092, 0), aim = V(175, -1106, 14) })
-edge("U", "Sluice", "RampB", "run") -- (the spill lands on the ramp below the landing, going on down it)
+edge("U", "Sluice", "RampB", "drop", { start = V(169, -1190, 165), aim = V(169.5, -1206, 182) }) -- (off its end onto the ramp, going on down it)
 -- where the ways cross: off the crane runway's near end down onto the near wall's bank; from the stair's landing
 -- across to the exchanger bank
 edge("W", "CraneRunway", "HX2c", "lower", { hold = "RW1", start = V(230, -946, 26) })
@@ -645,7 +651,17 @@ function MouthWays.prove(edge, Reach)
 		local ok, why = Reach.touching(from, to)
 		if ok and to.lean then
 			local steep, angleWhy = Reach.slope(to)
-			return steep, angleWhy, {}
+			if not steep then
+				return steep, angleWhy, {}
+			end
+			local others = {}
+			for _, solid in solids do
+				if solid.name ~= edge.to then
+					table.insert(others, solid)
+				end
+			end
+			local room, roomWhy = Reach.headroom(to, others)
+			return room, roomWhy, {}
 		end
 		return ok, why, {}
 	elseif kind == "slide" then

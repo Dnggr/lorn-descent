@@ -58,6 +58,18 @@ return function(works, W, ctx)
 		end
 		return part
 	end
+	-- a chute hung at t from what is over it at topY: a yoke under it, a hanger up from each end of the yoke, clear of
+	-- its sides (played: one hanger up through a chute's middle stopped whoever ran down it)
+	local function hang(s, t: number, topY: number)
+		local p = under(s, t)
+		local right = Vector3.new(s.cf.RightVector.X, 0, s.cf.RightVector.Z).Unit
+		local w = s.size.X / 2 + 1.4
+		works:bar("ChuteYoke", "rust", p - right * (w + 0.5) - V(0, 1, 0), p + right * (w + 0.5) - V(0, 1, 0), 2, 1)
+		for _, side in { -1, 1 } do
+			local q = p + right * (side * w)
+			works:block("ChuteHanger", "rust", V(q.X - 0.5, p.Y - 2, q.Z - 0.5), V(q.X + 0.5, topY, q.Z + 0.5))
+		end
+	end
 	-- a flight of stairs: a ramp you walk (hidden), the steps you see, the stringers
 	local function flight(name: string, s)
 		works:stand(name, "grating", s, true)
@@ -149,9 +161,8 @@ return function(works, W, ctx)
 		-- (hung from the bus bridge's cross girder where it passes under it, strutted to the floor's edge girder)
 		local s = S.BankChute
 		chute("BankChute", "sheet", s)
-		local p = under(s, (164 - 146) / 74)
-		works:block("ChuteHanger", "rust", V(145.5, p.Y - 2, p.Z - 0.5), V(146.5, -775.4, p.Z + 0.5))
-		p = under(s, 0.5)
+		hang(s, (164 - 146) / 74, -775.4)
+		local p = under(s, 0.5)
 		works:bar("ChuteStrut", "rust", p - V(0, 2, 0), V(103, -936, p.Z), 1.2, 1.2)
 		p = under(s, 0.92)
 		for _, side in { -1, 1 } do
@@ -376,7 +387,10 @@ return function(works, W, ctx)
 		works:gallery("ControlBalcony", s, TH.x1)
 		local y = top(s)
 		works:block("RoomFloor", "slab", V(368, y - 3, 30), V(TH.x1, y, 530))
-		works:block("RoomCeiling", "slab", V(358, y + 16, 26), V(TH.x1, y + 18, 534))
+		do -- (as the table has it, among what flights must miss)
+			local c = W.solids[2]
+			works:part("RoomCeiling", "slab", c.cf, c.size)
+		end
 		local glass = works:block("GalleryGlass", "glass", V(368, y, 30), V(368.6, y + 16, 530))
 		glass.Transparency = 0.35
 		glass.Reflectance = 0.2
@@ -395,7 +409,7 @@ return function(works, W, ctx)
 			light(glow("GalleryGlow", CFrame.new(379.8, y + 12, z), V(0.4, 1, 6)), 46, 1.8, true)
 		end
 		works:railing(V(342.4, y, 34), V(342.4, y, 40))
-		works:lamp(V(360, y + 14, 480), 40, nil, V(360, y + 16, 480))
+		works:lamp(V(367, y + 14, 480), 40, nil, V(367, y + 16, 480))
 	end
 	do
 		-- the generators: vertical sets in a row, their housings up from the floor, the exciter decks on top (where the
@@ -436,7 +450,10 @@ return function(works, W, ctx)
 		local x0, x1, z0, z1 = corners(s)
 		for x = x0 + 4, x1 - 2, 24 do
 			for _, z in { z0 + 2, z1 - 2 } do
-				leg(V(x, top(s) - s.size.Y, z), TH.floor, 1.6)
+				-- (a leg stood up through the second penstock, which goes on down off this edge, in the way of a body run
+				-- down it (MouthCheck); that one stands clear of it, beside)
+				local lx = if z > 0 and math.abs(x - S.Penstock2.cf.X) < S.Penstock2.size.X / 2 + 2 then S.Penstock2.cf.X - S.Penstock2.size.X / 2 - 3 else x
+				leg(V(lx, top(s) - s.size.Y, z), TH.floor, 1.6)
 			end
 		end
 		works:cylinder("ExchangerShell", "steel", V(x0 + 30, top(s) + 5.9, z0 + 4), V(x1 - 8, top(s) + 5.9, z0 + 4), 12)
@@ -462,8 +479,7 @@ return function(works, W, ctx)
 		local s = S.CableChute
 		chute("CableChute", "sheet", s)
 		for _, t in { 0.3, 0.75 } do
-			local p = under(s, t)
-			works:block("ChuteHanger", "rust", V(p.X - 0.5, p.Y - 2, p.Z - 0.5), V(p.X + 0.5, W.DRIVE - 12, p.Z + 0.5))
+			hang(s, t, W.DRIVE - 12)
 		end
 		for k = 1, 4 do -- the cables it carried, still in it
 			works:bar("Cable", "soot", on(s, 0.02) + s.cf.RightVector * (k * 1.4 - 3.5) + V(0, 0.3, 0), on(s, 0.98) + s.cf.RightVector * (k * 1.4 - 3.5) + V(0, 0.3, 0), 0.6, 0.6, false)
@@ -535,8 +551,7 @@ return function(works, W, ctx)
 		local s = S.BusChute
 		chute("BusChute", "sheet", s)
 		for _, t in { 0.3, 0.7 } do
-			local p = under(s, t)
-			works:block("ChuteHanger", "rust", V(p.X - 0.5, p.Y - 2, p.Z - 0.5), V(p.X + 0.5, if p.Z > 560 then CATH.roof else -946, p.Z + 0.5))
+			hang(s, t, if under(s, t).Z > 560 then CATH.roof else -946)
 		end
 		local d = S.BusDeck
 		works:stand("BusDeck", "chequer", d)
@@ -703,6 +718,30 @@ return function(works, W, ctx)
 		ctx.log("IntakeLog", CFrame.new(176, top(s) + 6, z0 - 2.9) * CFrame.Angles(0, math.rad(180), 0), V(3, 2.2, 0.06), "Tally", W.LOGS[5])
 		ctx.pad("IntakePad", W.INTAKE_PAD)
 		works:lamp(V(150, top(s) + 18, 76), 44, nil, V(150, top(s) + 16, z0 - 4))
+		-- what an intake's deck has on it (played: a plain plate): the seams of its plates, the headstocks of the gates
+		-- behind the screen with their spindles and wheels, the stop logs stacked for the gates, the skip the rakings
+		-- went in. All clear of where the race's slide comes in (x 182 to 200) and of the pad and the stair head.
+		local T = top(s)
+		for z = z0 + 14, z1 - 10, 14 do
+			works:block("PlateSeam", "soot", V(x0, T, z - 0.15), V(x1, T + 0.04, z + 0.15), false).CastShadow = false
+		end
+		for _, x in { 150, 168, 210 } do
+			works:block("GateHeadstock", "steel", V(x - 3, T, z0 + 1), V(x + 3, T + 4, z0 + 6))
+			works:cylinder("GateSpindle", "steel", V(x, T + 4, z0 + 3.5), V(x, T + 9, z0 + 3.5), 0.9)
+			works:cylinder("HandWheel", "rust", V(x, T + 9, z0 + 3.5), V(x, T + 9.4, z0 + 3.5), 5, false)
+		end
+		for i = 1, 4 do -- (the stop logs, each a little shorter, as stacked by hand)
+			works:block("StopLog", "rust", V(x0 + 1, T + 1.2 * (i - 1), z0 + 8 + i), V(x0 + 5, T + 1.2 * i, z0 + 34 - i))
+		end
+		do
+			local a0, a1, b0, b1 = 206, 216, z0 + 12, z0 + 24
+			works:block("SkipFloor", "rust", V(a0, T, b0), V(a1, T + 0.5, b1))
+			works:block("SkipSide", "rust", V(a0, T + 0.5, b0), V(a0 + 0.5, T + 4, b1))
+			works:block("SkipSide", "rust", V(a1 - 0.5, T + 0.5, b0), V(a1, T + 4, b1))
+			works:block("SkipSide", "rust", V(a0 + 0.5, T + 0.5, b0), V(a1 - 0.5, T + 4, b0 + 0.5))
+			works:block("SkipSide", "rust", V(a0 + 0.5, T + 0.5, b1 - 0.5), V(a1 - 0.5, T + 4, b1))
+			works:block("Rakings", "soot", V(a0 + 0.5, T + 0.5, b0 + 0.5), V(a1 - 0.5, T + 2.6, b1 - 0.5), false)
+		end
 		-- the stair on down, off the far edge, to a gallery on the west wall; it goes on down past the light
 		local a = W.ONWARD4
 		local b = a + V(0, -70, 96)
@@ -719,6 +758,14 @@ return function(works, W, ctx)
 			works:block("GalleryBeam", "rust", V(130, b.Y - 3, z - 0.5), V(146, b.Y - 1, z + 0.5))
 		end
 		works:railing(V(145.6, b.Y, b.Z), V(145.6, b.Y, 456))
+		-- the way on, unmistakable from the deck: a frame over the stair head with a beacon still turning on it and a
+		-- red lamp under it down the flight, and red at the gallery it comes down to (what the building runs, going on)
+		works:block("StairPost", "steel", V(a.X - 6.6, T, a.Z - 1.6), V(a.X - 5.2, T + 12, a.Z))
+		works:block("StairPost", "steel", V(a.X + 5.2, T, a.Z - 1.6), V(a.X + 6.6, T + 12, a.Z))
+		works:block("StairLintel", "steel", V(a.X - 6.6, T + 12, a.Z - 1.6), V(a.X + 6.6, T + 13.4, a.Z))
+		works:beacon(V(a.X, T + 14.1, a.Z - 0.8), 1.6)
+		works:lamp(V(a.X, T + 10.6, a.Z - 0.8), 40, Works.RED, V(a.X, T + 12, a.Z - 0.8))
+		works:lamp(V(138, b.Y + 9, b.Z + 6), 44, Works.RED, V(130, b.Y + 9, b.Z + 6))
 		-- the intake: two great mains down out of the deck's underside into the red, their bellmouths lit from below
 		for _, x in { 160, 196 } do
 			works:cylinder("IntakeMain", "steel", V(x, y - 2, 110), V(x, -1900, 110), 20)

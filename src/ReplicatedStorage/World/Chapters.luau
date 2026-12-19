@@ -154,6 +154,10 @@ function Chapters.moodFor(y: number, position: Vector3?)
 	return Chapters.moodAt(y)
 end
 
+-- a plain white texture every client has (8 by 8, white), for the sky over the Mouth's well; and the sky's own faces
+local WHITE_SKY = "rbxasset://textures/SurfacesDefault.png"
+local skyFaces: { string }? = nil
+
 local function ensure(class: string): Instance
 	local found = Lighting:FindFirstChildOfClass(class)
 	if not found then
@@ -188,6 +192,19 @@ function Chapters.apply(y: number, position: Vector3?)
 	grade.TintColor = mood.Tint
 	grade.Saturation = mood.Saturation
 	grade.Contrast = mood.Contrast + 0.07 * buried
+	-- Under the Mouth's apron the sky is seen only through the roof's slots, far up: there it is plain white, as the
+	-- light through them, since a blue sky let through by the grade was the one colour there but red
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if sky then
+		local white = proof and position ~= nil and position.Y < Chapters.proof.max.Y - 400 - Chapters.proof.dusk / 2
+		if not skyFaces then
+			skyFaces = { sky.SkyboxBk, sky.SkyboxDn, sky.SkyboxFt, sky.SkyboxLf, sky.SkyboxRt, sky.SkyboxUp }
+		end
+		local faces = if white then table.create(6, WHITE_SKY) else skyFaces
+		if sky.SkyboxBk ~= faces[1] then
+			sky.SkyboxBk, sky.SkyboxDn, sky.SkyboxFt, sky.SkyboxLf, sky.SkyboxRt, sky.SkyboxUp = table.unpack(faces)
+		end
+	end
 	local bloom = ensure("BloomEffect") :: BloomEffect
 	bloom.Intensity = if proof then 0.35 else 0.9
 	bloom.Size = 30
