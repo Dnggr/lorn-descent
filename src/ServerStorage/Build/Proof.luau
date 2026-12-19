@@ -8,6 +8,7 @@ local Kit = require(script.Parent.Kit)
 local W = require(script.Parent.MouthWays)
 local Works = require(script.Parent.Works)
 local MouthDeep = require(script.Parent.MouthDeep)
+local MouthGrain = require(script.Parent.MouthGrain)
 
 local V = Vector3.new
 local S, H = W.stands, W.holds
@@ -954,6 +955,8 @@ return function()
 	local strung, hung = works:wires(walls, 50, 6)
 	local knots = works:knots(5)
 	local draped = works:drapes(7)
+	-- the fine grain of stages 2 and 3 (Build/MouthGrain): last, so nothing above moves for it
+	MouthGrain(works, W, paths)
 	works.dressing = false
 	works.sight = nil
 	local gone = prune(model, works.extras)

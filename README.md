@@ -91,6 +91,14 @@ Speed comes from loading only what is near the player; only the roof's skyline, 
 Titles, colours and moods are in `src/ReplicatedStorage/World/Chapters.luau`.
 
 ## The Mouth (the new descent, a proof)
+As of 2026-12-19 the Mouth is chapter I whole, 930 studs deep in three stages with no door or connector between
+them: the apron to the quay (ways A to D), the quay to the pump house at -520 (E to H), the pump house to the feed's
+drive floor at -930 (I to L, `Build/MouthDeep`), 99 proved edges. Dispatch gives way to the Works by degrees. It is
+a roofed hall (`Works:roof`), the freight floors are storeys of a gutted store (`Works:store`, `Works:storey`), a
+hoist tower still sends stock up the middle (`Works:feed`, moved on the client by `Movers.Climb`), the walls carry
+fine bands (`Works:skin`) and cables cross the void (`Works:wires`); `Build/MouthGrain` adds the last grain. The
+light is black and white. `tools/mouth.luau` rebuilds only the Mouth and checks it. The paragraphs below describe
+the first stage as first built; where they differ, this one is right.
 The top of chapter I built the new way, away from the map at X 8000: a dispatch works cut open around a pit, with
 four ways down (crane line, pipe racks, freight floors, offices) that meet on a freight quay. The menu's third
 entry, THE MOUTH, takes the player there; in Studio, set the place's attribute `StartInMouth` to true to start there.
