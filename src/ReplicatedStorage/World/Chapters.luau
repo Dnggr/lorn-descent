@@ -94,12 +94,12 @@ Chapters.proof = {
 		-- Black and white, as the owner's reference pictures are: a high sun straight down the pit, hard contrast,
 		-- no colour, and pale air, so that what is far goes light and what is near stands dark against it.
 		ClockTime = 12.6, Brightness = 4, Ambient = rgb(190, 190, 190), OutdoorAmbient = rgb(200, 200, 200), Exposure = 0.6,
-		AirColor = rgb(212, 212, 208), AirDecay = rgb(200, 200, 196), Density = 0.082, Haze = 1, Glare = 0,
+		AirColor = rgb(210, 210, 210), AirDecay = rgb(198, 198, 198), Density = 0.082, Haze = 1, Glare = 0,
 		Tint = rgb(255, 255, 255), Saturation = -0.95, Contrast = 0.22,
 	},
 	deep = {
 		Brightness = 4, Ambient = rgb(255, 255, 255), OutdoorAmbient = rgb(255, 255, 255), Exposure = 1.45,
-		AirColor = rgb(200, 200, 196), AirDecay = rgb(186, 186, 182),
+		AirColor = rgb(199, 199, 199), AirDecay = rgb(184, 184, 184), Saturation = -0.6,
 	},
 	dusk = 14, -- studs under the apron by which the eye has got used to the dark under the pit's roof
 	-- Under the pump house (stage 3) the well is deeper than it is wide, and at deep's exposure and air the whole of
@@ -107,7 +107,7 @@ Chapters.proof = {
 	-- read as lined faces, only paler. Faded in over the pump house's last storey (from to to).
 	deeper = {
 		from = -470, to = -560,
-		Exposure = 1.05, Density = 0.058, Haze = 0.7, Contrast = 0.28,
+		Exposure = 1.05, Density = 0.058, Haze = 0.7, Contrast = 0.28, Saturation = -0.55,
 		Ambient = rgb(225, 225, 225), OutdoorAmbient = rgb(225, 225, 225),
 	},
 }
@@ -167,7 +167,8 @@ function Chapters.apply(y: number, position: Vector3?)
 	local black = Color3.new()
 	Lighting.Ambient = black:Lerp(mood.Ambient:Lerp(Lamps.dark(mood.Ambient), buried), Chapters.shade)
 	Lighting.OutdoorAmbient = black:Lerp(mood.OutdoorAmbient:Lerp(Lamps.dark(mood.OutdoorAmbient), buried), Chapters.shade)
-	Lighting.EnvironmentSpecularScale = 0.35 -- a sheen on steel
+	-- a sheen on steel; none in the Mouth, where it is the blue of the sky and the grade lets colour through
+	Lighting.EnvironmentSpecularScale = if proof then 0 else 0.35
 	local air = ensure("Atmosphere") :: Atmosphere
 	air.Color = mood.AirColor
 	air.Decay = mood.AirDecay

@@ -21,7 +21,7 @@ local RUN_RIGHT = { 296, 410 } -- the right wall, kept bare where the valve gall
 
 local function pad(works, name: string, at: Vector3)
 	local part = works:part(name, "paint", CFrame.new(at + V(0, 0.08, 0)), V(12, 0.16, 12), false)
-	part.Color = Color3.fromRGB(64, 60, 54) -- worn floor paint: in the Mouth's high exposure the kit's paint glared white
+	part.Color = Color3.fromRGB(60, 60, 60) -- worn floor paint: in the Mouth's high exposure the kit's paint glared white
 	part.CanTouch = true
 	part.CanQuery = false
 	CollectionService:AddTag(part, "Checkpoint")
@@ -40,7 +40,7 @@ local function number(works, text: string, at: Vector3, size: number)
 		local x = at.X + (i - 1) * (w + size * 0.3)
 		local segs = SEGMENTS[text:sub(i, i)] or ""
 		local function stroke(cx, cz, sx, sz)
-			works:part("BayNumber", "paint", CFrame.new(x + cx, at.Y + 0.06, at.Z + cz), V(sx, 0.12, sz), false)
+			works:part("BayNumber", "red", CFrame.new(x + cx, at.Y + 0.06, at.Z + cz), V(sx, 0.12, sz), false)
 		end
 		for k = 1, #segs do
 			local s = segs:sub(k, k)
@@ -238,6 +238,22 @@ end
 
 -- The building's own marks on a place a way goes off from: the worn steel nosing along the edge it is left by, and
 -- the pale paint of a loading edge inside it, round where it is left. No arrows: an edge you would load from.
+-- A band of red hazard paint from a to b (a box, long along axis), worn through in places: a few lengths of it with
+-- the concrete showing between. Its own random stream, so nothing else moves for it.
+local chips = Random.new(4471)
+local function chipped(works, a: Vector3, b: Vector3, axis: string)
+	local lo, hi = a:Min(b), a:Max(b)
+	local from, to = lo[axis], hi[axis]
+	local t = from
+	while t < to - 0.5 do
+		local len = math.min(chips:NextNumber(2.5, 7), to - t)
+		local p0 = if axis == "X" then V(t, lo.Y, lo.Z) else V(lo.X, lo.Y, t)
+		local p1 = if axis == "X" then V(t + len, hi.Y, hi.Z) else V(hi.X, hi.Y, t + len)
+		works:block("LipPaint", "red", p0, p1, false).CastShadow = false
+		t += len + chips:NextNumber(0.8, 3)
+	end
+end
+
 local function lips(works)
 	local done = {}
 	for _, edge in W.edges do
@@ -264,16 +280,57 @@ local function lips(works)
 			works:block("LipNosing", "worn", V(x - 0.32, top - 0.5, c.Z - half.Z), V(x + 0.32, top + 0.05, c.Z + half.Z), false).CastShadow = false
 			local zc = if half.Z > 9 then math.clamp(p.Z, c.Z - half.Z + 9, c.Z + half.Z - 9) else c.Z
 			local len = math.min(from.size.Z - 2, 24)
-			works:block("LipPaint", "edge", V(x - s * 1.9, top, zc - len / 2), V(x - s * 0.9, top + 0.04, zc + len / 2), false).CastShadow = false
+			chipped(works, V(x - s * 1.9, top, zc - len / 2), V(x - s * 0.9, top + 0.04, zc + len / 2), "Z")
 		else
 			local s = math.sign(l.Z)
 			local z = c.Z + s * (half.Z - 0.3)
 			works:block("LipNosing", "worn", V(c.X - half.X, top - 0.5, z - 0.32), V(c.X + half.X, top + 0.05, z + 0.32), false).CastShadow = false
 			local xc = if half.X > 9 then math.clamp(p.X, c.X - half.X + 9, c.X + half.X - 9) else c.X
 			local len = math.min(from.size.X - 2, 24)
-			works:block("LipPaint", "edge", V(xc - len / 2, top, z - s * 1.9), V(xc + len / 2, top + 0.04, z - s * 0.9), false).CastShadow = false
+			chipped(works, V(xc - len / 2, top, z - s * 1.9), V(xc + len / 2, top + 0.04, z - s * 0.9), "X")
 		end
 	end
+end
+
+-- Far down the well, from the pump hall's depth on down, the Lorn's own rooms are still lit: red slits in the faces of the walls
+-- and the masses, found by rays (the works must be placed). Neon, which the haze does not take: from the apron they
+-- are specks, from the pump house a scatter in the fog, from the drive floor plainly below. Its own random stream.
+local function deepWindows(works): number
+	local r = Random.new(9187)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { works.parent }
+	local rays = {}
+	for _, z in { 100, 200, 420, 520 } do
+		table.insert(rays, { V(150, 0, z), -Vector3.xAxis })
+		table.insert(rays, { V(-100, 0, z), Vector3.xAxis })
+	end
+	for _, x in { -120, 100, 180 } do
+		table.insert(rays, { V(x, 0, 150), Vector3.zAxis })
+		table.insert(rays, { V(x, 0, 400), -Vector3.zAxis })
+	end
+	local made = 0
+	for y = -700, -1500, -50 do -- (from under the pump house's storey down)
+		for _, ray in rays do
+			if r:NextNumber() >= 0.35 then
+				continue
+			end
+			local o = ray[1] + V(0, y + r:NextNumber(-12, 12), 0)
+			local w, h = r:NextNumber(10, 52), r:NextNumber(7, 15) -- (large: at that distance a room is a slit)
+			local hit = workspace:Raycast(W.ORIGIN + o, ray[2] * 320, params)
+			local face = hit and hit.Instance:IsA("Part") and hit.Instance.Shape == Enum.PartType.Block and hit.Instance
+			if face and math.abs(hit.Normal.Y) < 0.1 and face.Size.Y > 20 then
+				local wide = if math.abs(hit.Normal.X) > 0.5 then face.Size.Z else face.Size.X
+				w = math.min(w, wide - 4)
+				if w >= 4 then
+					local at = hit.Position - W.ORIGIN + hit.Normal * 0.06
+					works:red(works:part("DeepWindow", "glass", CFrame.lookAlong(at, -hit.Normal), V(w, h, 0.12), false))
+					made += 1
+				end
+			end
+		end
+	end
+	return made
 end
 
 -- Railings on the open edges of the floors and landings: wherever no flight leaves or lands, no other place to stand
@@ -484,7 +541,7 @@ return function()
 	works:downcomer("D1", S.D1, pit.x0, 1)
 	works:gallery("V1", S.V1, pit.x0)
 	for z = 438, 456, 9 do -- the valves the gallery is there for
-		works:cylinder("ValveWheel", "rust", V(-220, -139, z), V(-218.4, -139, z), 4, false)
+		works:cylinder("ValveWheel", "redsteel", V(-220, -139, z), V(-218.4, -139, z), 4, false)
 	end
 	works:tray("T1", S.T1, pit.x0, 1)
 	works:gallery("G1", S.G1, pit.x0, pit.z1)
@@ -586,7 +643,7 @@ return function()
 	-- The quay: freight landing where the ways meet. Bollards, the watchman's lamp, bay 4 painted on the floor.
 	works:block("Quay", "slab", S.Quay.cf.Position - S.Quay.size / 2, S.Quay.cf.Position + S.Quay.size / 2):SetAttribute("Stand", "Quay")
 	for x = -190, 190, 38 do
-		works:cylinder("Bollard", "rust", V(x, W.QUAY, 484), V(x, W.QUAY + 2.6, 484), 2.2)
+		works:cylinder("Bollard", "redsteel", V(x, W.QUAY, 484), V(x, W.QUAY + 2.6, 484), 2.2)
 	end
 	works:block("QuayEdge", "paint", V(-215, W.QUAY, 480.5), V(215, W.QUAY + 0.05, 481.5), false)
 	number(works, "04", V(-6, W.QUAY, 536), 10)
@@ -722,7 +779,7 @@ return function()
 	works:block("FloorSeat", "concrete", V(-46, -455, pit.z0), V(4, -449, 9.4))
 	for z = 40, 200, 32 do -- the valves on the coolant mains under the floor, their spindles up through it
 		works:cylinder("ValveStem", "rust", V(-40, -446, z), V(-40, -441, z), 0.5, false)
-		works:cylinder("ValveWheel", "rust", V(-40, -441.2, z), V(-40, -440.8, z), 3.6, false)
+		works:cylinder("ValveWheel", "redsteel", V(-40, -441.2, z), V(-40, -440.8, z), 3.6, false)
 	end
 	for _, x in { -40.5, -31 } do
 		works:cylinder("CoolantMain", "steel", V(x, -455, pit.z0), V(x, -455, 236), 6)
@@ -793,7 +850,7 @@ return function()
 	-- beam over the pump house
 	works:gallery("Valves", S.Valves, pit.x1)
 	for z = 412, 466, 9 do
-		works:cylinder("ValveWheel", "rust", V(pit.x1, -229, z), V(pit.x1 - 1.6, -229, z), 4, false)
+		works:cylinder("ValveWheel", "redsteel", V(pit.x1, -229, z), V(pit.x1 - 1.6, -229, z), 4, false)
 	end
 	works:cylinder("CoolantMain", "steel", V(pit.x1 - 4, -243, 400), V(pit.x1 - 4, -243, 474), 6.4)
 	works:lamp(V(218, -228, 440), 34, nil, V(pit.x1, -228, 440))
@@ -861,7 +918,7 @@ return function()
 		local c, half = S.K5.cf.Position, S.K5.size / 2
 		local top = c.Y + half.Y
 		for _, s in { -1, 1 } do
-			works:block("LipPaint", "edge", V(c.X + s * (half.X - 0.9) - 0.6, top, c.Z - half.Z + 0.6), V(c.X + s * (half.X - 0.9) + 0.6, top + 0.04, c.Z + half.Z - 0.6), false).CastShadow = false
+			works:block("LipPaint", "red", V(c.X + s * (half.X - 0.9) - 0.6, top, c.Z - half.Z + 0.6), V(c.X + s * (half.X - 0.9) + 0.6, top + 0.04, c.Z + half.Z - 0.6), false).CastShadow = false
 		end
 	end
 	task.wait()
@@ -958,8 +1015,10 @@ return function()
 	local draped = works:drapes(7)
 	-- the fine grain of stages 2 and 3 (Build/MouthGrain): last, so nothing above moves for it
 	MouthGrain(works, W, paths)
+	-- and last of all the red far down the well, found by rays
+	local windows = deepWindows(works)
 	works.dressing = false
 	works.sight = nil
 	local gone = prune(model, works.extras)
-	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings, {furnished} parts furnishing the floors; the feed: {moving} parts moving)`
+	return `proof built: {works.parts - gone} parts ({#works.extras - gone} of them the second pass; {gone} held by nothing, taken away; {strung} cables strung, {hung} bundles hung, {knots} knots, {draped} drapes, {railed} railings, {furnished} parts furnishing the floors; the feed: {moving} parts moving; {windows} lit far down)`
 end

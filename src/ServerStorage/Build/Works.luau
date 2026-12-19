@@ -13,40 +13,50 @@ local Works = {}
 Works.__index = Works
 
 local rgb = Color3.fromRGB
--- A dead place: concrete, rust, soot, dust, paint gone grey. Low in colour; the lamps are the only warmth.
+-- A dead place: concrete, rust, soot, dust, paint gone grey. No colour at all: the grade lets pure red through
+-- (Chapters.proof), so everything dead is a true grey, or a cold one where its texture is brown (the rust steel's),
+-- and the only colour is the red of what the Lorn still keeps alive (Works.RED) and its worn red paint.
 local LOOKS = {
-	concrete = { Enum.Material.Concrete, "PanelConcrete", rgb(118, 112, 104) },
-	slab = { Enum.Material.Concrete, "FloorSlab", rgb(112, 108, 102) },
-	broken = { Enum.Material.Concrete, "BrokenConcrete", rgb(104, 100, 94) },
-	wall = { Enum.Material.Concrete, "MegaSlab", rgb(96, 92, 88) },
-	rust = { Enum.Material.Slate, "RustSteel", rgb(112, 86, 70) },
-	steel = { Enum.Material.Slate, "RustSteel", rgb(124, 118, 110) }, -- painted once; the paint is dust now
+	concrete = { Enum.Material.Concrete, "PanelConcrete", rgb(110, 112, 115) },
+	slab = { Enum.Material.Concrete, "FloorSlab", rgb(105, 107, 110) },
+	broken = { Enum.Material.Concrete, "BrokenConcrete", rgb(98, 100, 102) },
+	wall = { Enum.Material.Concrete, "MegaSlab", rgb(90, 92, 95) },
+	-- (steel is plain slate, dark: the rust steel's texture is orange, and would read as a second colour)
+	rust = { Enum.Material.Slate, nil, rgb(40, 40, 41) },
+	steel = { Enum.Material.Slate, nil, rgb(52, 52, 53) }, -- painted once; the paint is dust now
 	-- Each deck by what it is (see VARIANTS): open grating, bearing bars over the dark under them; chequer plate; a
 	-- cast slab with its joints; riveted sheet. (tread: the old deck plate's tread, where a walkway's still has it)
-	grating = { Enum.Material.Concrete, "BarGrating", rgb(72, 70, 68) },
-	chequer = { Enum.Material.Slate, "ChequerPlate", rgb(108, 104, 98) },
-	cast = { Enum.Material.Concrete, "CastSlab", rgb(110, 106, 100) },
-	sheet = { Enum.Material.Slate, "RivetSheet", rgb(118, 112, 104) },
-	tread = { Enum.Material.Concrete, "DeckFine", rgb(98, 94, 90) },
-	housewall = { Enum.Material.Concrete, "PanelConcrete", rgb(84, 80, 76) }, -- dark-faced walls (the loading house)
-	lip = { Enum.Material.Concrete, nil, rgb(172, 168, 160) }, -- pale floor paint: lanes, a column's guard band
-	edge = { Enum.Material.Concrete, nil, rgb(54, 52, 49) }, -- the dark band painted along a loading edge
-	soot = { Enum.Material.SmoothPlastic, nil, rgb(36, 34, 33) },
-	dark = { Enum.Material.SmoothPlastic, nil, rgb(22, 21, 21) },
-	worn = { Enum.Material.Slate, nil, rgb(150, 146, 140) }, -- steel rubbed bright by rope
-	paint = { Enum.Material.Concrete, nil, rgb(132, 120, 92) }, -- old floor paint, worn to the concrete
-	glass = { Enum.Material.SmoothPlastic, nil, rgb(30, 32, 34) },
-	wood = { Enum.Material.Wood, nil, rgb(84, 72, 60) },
+	grating = { Enum.Material.Concrete, "BarGrating", rgb(68, 70, 72) },
+	chequer = { Enum.Material.Slate, "ChequerPlate", rgb(100, 103, 108) },
+	cast = { Enum.Material.Concrete, "CastSlab", rgb(103, 105, 108) },
+	sheet = { Enum.Material.Slate, "RivetSheet", rgb(108, 112, 117) },
+	tread = { Enum.Material.Concrete, "DeckFine", rgb(92, 94, 97) },
+	housewall = { Enum.Material.Concrete, "PanelConcrete", rgb(78, 80, 83) }, -- dark-faced walls (the loading house)
+	lip = { Enum.Material.Concrete, nil, rgb(150, 150, 150) }, -- pale floor paint: lanes, a column's guard band
+	edge = { Enum.Material.Concrete, nil, rgb(52, 52, 52) }, -- a dark painted band
+	soot = { Enum.Material.SmoothPlastic, nil, rgb(34, 34, 35) },
+	dark = { Enum.Material.SmoothPlastic, nil, rgb(21, 21, 22) },
+	worn = { Enum.Material.Slate, nil, rgb(144, 145, 147) }, -- steel rubbed bright by rope
+	paint = { Enum.Material.Concrete, nil, rgb(118, 118, 118) }, -- old floor paint, worn to the concrete
+	glass = { Enum.Material.SmoothPlastic, nil, rgb(31, 32, 33) },
+	wood = { Enum.Material.Wood, nil, rgb(72, 72, 73) },
+	-- the red of the works' warnings, worn: hazard paint on a loading edge or a guard, a bay's number, a valve's wheel
+	red = { Enum.Material.Concrete, nil, rgb(74, 9, 7) },
+	redsteel = { Enum.Material.Slate, nil, rgb(66, 8, 6) },
 }
 Works.LOOKS = LOOKS
-Works.LAMP = rgb(255, 176, 96) -- sodium work lamps
+Works.LAMP = rgb(186, 186, 188) -- work lamps, gone to plain white light (as bright as the sodium was)
+-- What the Lorn still keeps alive shows red: the feed's lamps and drives, its gauges, its beacons. RED is the glowing
+-- face (dark and saturated, so the exposure does not burn it white), RED_LIGHT the light it throws.
+Works.RED = rgb(200, 20, 16)
+Works.RED_LIGHT = rgb(255, 24, 16)
 Works.FLOOR = -2100 -- the pit's floor, far down in the haze, where the columns stand (under the third stage, still haze)
 -- The store the freight floors are storeys of: two lines of piers along the pit (xs), a bay apart from z0 to z1,
 -- storeys from top down, on a mass that goes on down into the haze from under the last storey.
 Works.STORE = { xs = { -174, -56 }, z0 = 24, bay = 48, z1 = 456, top = 44, storey = 54, levels = 5, pier = 7 }
 -- The roof over the pit: plate girders across it on these lines, their underside at y 44, plates on them at 66.
 Works.ROOF = { zs = { -76, -20, 36, 92, 148, 204, 260, 316, 372, 428, 484, 540, 596 }, under = 44, top = 66 }
-Works.WARN = rgb(255, 150, 70) -- the one warning light
+Works.WARN = Works.RED -- a warning light still turning over
 
 -- The surfaces only the works wears, made here if the place does not have them yet (Kit.prepareMaterials makes the
 -- map's): name -> base, colour map, studs a tile
@@ -188,7 +198,7 @@ function Works:sheaves(at: Vector3, block: boolean)
 		self:part("HookBlock", "steel", CFrame.new(at), V(3.4, 6, 3.4))
 	end
 	for _, s in { -1, 1 } do
-		self:part("Cheek", "steel", CFrame.new(at + V(s * 1.95, 0.4, 0)), V(0.5, 6.4, 4.2), false)
+		self:part("Cheek", "redsteel", CFrame.new(at + V(s * 1.95, 0.4, 0)), V(0.5, 6.4, 4.2), false) -- its old red
 		self:part("CheekBoss", "soot", CFrame.new(at + V(s * 2.3, 0.6, 0)) , V(0.3, 1.4, 1.4), false)
 	end
 	local sheave = self:part("Sheave", "soot", CFrame.new(at + V(0, 2.9, 0)), V(4.4, 3.6, 3.6), false)
@@ -215,17 +225,41 @@ function Works:lamp(at: Vector3, range: number?, color: Color3?, mount: Vector3?
 	bulb.Shape = Enum.PartType.Ball
 	bulb.Material = Enum.Material.Neon
 	bulb.CastShadow = false
-	bulb.Color = (color or Works.LAMP):Lerp(Color3.new(0, 0, 0), 0.3)
+	local red = color == Works.RED
+	bulb.Color = if red then Works.RED else (color or Works.LAMP):Lerp(Color3.new(0, 0, 0), 0.3)
 	if lit == false then
 		return bulb
 	end
 	local light = Instance.new("PointLight")
 	light.Range = math.max(range or 40, 40) -- 40 and over: the nearest show as cones in the haze (LightClient)
 	light.Brightness = 2.3
-	light.Color = color or Works.LAMP
+	light.Color = if red then Works.RED_LIGHT else color or Works.LAMP
 	light.Shadows = false
 	light.Parent = bulb
 	return bulb
+end
+
+-- A red face of something live (a gauge, a pilot lamp, a lit pane): neon, no light of its own
+function Works:red(part: Part?): Part?
+	if part then
+		part.Material = Enum.Material.Neon
+		part.MaterialVariant = ""
+		part.Color = Works.RED
+		part.CastShadow = false
+	end
+	return part
+end
+
+-- A warning beacon: a small red lens in a dark cage on what carries it, turning over (LightClient blinks a part with
+-- the attribute Blink, with or without a light in it). at: 0.7 over what it sits on.
+function Works:beacon(at: Vector3, every: number): Part
+	local cage = self:part("BeaconCage", "soot", CFrame.new(at - Vector3.new(0, 0.55, 0)), Vector3.new(1.3, 0.3, 1.3), false)
+	cage.CastShadow = false
+	local lens = self:part("Beacon", "glass", CFrame.new(at), Vector3.new(0.9, 0.9, 0.9), false)
+	lens.Shape = Enum.PartType.Ball
+	self:red(lens)
+	lens:SetAttribute("Blink", every)
+	return lens
 end
 
 -- Torn concrete: a ragged lip of broken pieces and rebar ends along one edge of a slab. a and b are the two ends
@@ -587,6 +621,8 @@ function Works:bridge(z: number, x0: number, x1: number, trolleyX: number, base:
 	end
 	self:block("Trolley", "steel", Vector3.new(trolleyX - 5, top, z - 7), Vector3.new(trolleyX + 5, top + 5, z + 7))
 	self:block("TrolleyDrum", "soot", Vector3.new(trolleyX - 3, under - 2, z - 3), Vector3.new(trolleyX + 3, under, z + 3))
+	-- its travel beacon, on the far carriage, still turning over
+	self:beacon(Vector3.new(x1, top + 1.7, z), 0.9 + (z % 7) * 0.07)
 	return under - 2
 end
 
@@ -1378,9 +1414,11 @@ function Works:cells(face: Vector3, normal: Vector3, width: number, top: number,
 				-- the room behind: dark, or its light still on (a lamp near the top of the pit, only the glow lower down)
 				local on = y > lit - 200 and r:NextNumber() < 0.24
 				local back = self:part(if on then "CellLit" else "CellDark", "dark", CFrame.lookAlong(at(c, y + 7.2, 0.12), -normal), Vector3.new(w - 1, 12, 0.2), false)
+				-- (lower than the daylight reaches, a room still lit is one the Lorn keeps: red)
+				local kept = on and y < -150
 				if on then
 					back.Material = Enum.Material.Neon
-					back.Color = Works.LAMP:Lerp(Color3.new(0, 0, 0), 0.62)
+					back.Color = if kept then Works.RED:Lerp(Color3.new(0, 0, 0), 0.3) else Works.LAMP:Lerp(Color3.new(0, 0, 0), 0.62)
 				end
 				for _, s in { -1, 1 } do
 					local reach = d * r:NextNumber(0.45, 1)
@@ -1392,13 +1430,13 @@ function Works:cells(face: Vector3, normal: Vector3, width: number, top: number,
 				end
 				if on and y > lit then
 					-- deep in the well the fitting glows but casts nothing worth a light
-					self:lamp(at(c + r:NextNumber(-0.3, 0.3) * w, y + 11, 1.6), 28, nil, at(c, y + 11, 0), y > -300)
+					self:lamp(at(c + r:NextNumber(-0.3, 0.3) * w, y + 11, 1.6), 28, if kept then Works.RED else nil, at(c, y + 11, 0), y > -300)
 				end
 			elseif r:NextNumber() < 0.1 then
-				-- a window still lit, deep in the wall: no light to cast, only the pane
+				-- a window still lit, deep in the wall: no light to cast, only the pane, red, the Lorn's own (a room
+				-- it still keeps) where every other window is dark
 				local pane = self:part("LitWindow", "glass", CFrame.lookAlong(at(k + r:NextNumber(-20, 20), y + 6, 0.1), -normal), Vector3.new(r:NextNumber(3, 7), 4, 0.2), false)
-				pane.Material = Enum.Material.Neon
-				pane.Color = Works.LAMP:Lerp(Color3.new(0, 0, 0), 0.45)
+				self:red(pane)
 			end
 		end
 	end
@@ -1573,7 +1611,7 @@ function Works:feed(): number
 	sift.CastShadow = false
 	local grit = Instance.new("ParticleEmitter")
 	grit.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	grit.Color = ColorSequence.new(Color3.fromRGB(150, 144, 136))
+	grit.Color = ColorSequence.new(Color3.fromRGB(146, 146, 146))
 	grit.LightInfluence = 1
 	grit.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 3.5) })
 	grit.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.82), NumberSequenceKeypoint.new(1, 1) })
@@ -1636,18 +1674,16 @@ function Works:feed(): number
 			cube("DriveLouvre", "concrete", at3(-w * 0.12, h / 2 - 2.5 - k * 1.6, d + 0.4), V(w * 0.6, 0.5, 0.8))
 		end
 		cube("DriveSeam", "soot", at3(w * 0.3, 0, d + 0.06), V(0.2, h - 1, 0.12))
-		local gauge = cube("GaugeWindow", "glass", at3(w * 0.36, h * 0.15, d + 0.08), V(2.6, 1.6, 0.16))
-		if gauge then
-			gauge.Material = Enum.Material.Neon
-			gauge.Color = Works.LAMP:Lerp(Color3.new(0, 0, 0), 0.5)
-		end
+		-- the gauge window, and the pilot lamp over it: the drive is live
+		self:red(cube("GaugeWindow", "glass", at3(w * 0.36, h * 0.15, d + 0.08), V(2.6, 1.6, 0.16)))
+		self:red(cube("PilotLamp", "glass", at3(w * 0.36, h * 0.15 + 1.6, d + 0.12), V(0.7, 0.7, 0.24)))
 		tube("DriveConduit", "rust", at3(w / 2 - 1.5, h / 2, d * 0.3), at3(w / 2 - 1.5, h / 2 + 22, 0.6), 1)
 		if vent then
 			local stack = cube("VentStack", "rust", at3(-w / 2 + 2, h / 2 + 3, d * 0.6), V(2, 6, 2))
 			if stack then
 				local smoke = Instance.new("ParticleEmitter")
 				smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
-				smoke.Color = ColorSequence.new(Color3.fromRGB(196, 190, 182))
+				smoke.Color = ColorSequence.new(Color3.fromRGB(190, 190, 190))
 				smoke.LightInfluence = 1
 				smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 9) })
 				smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) })
@@ -1695,7 +1731,11 @@ function Works:feed(): number
 		rod("LandingRail", "rust", V(lx - 4.4, ly + 3.2, lz - 5.2), V(lx + 2.4, ly + 3.2, lz - 5.2), 0.22)
 		rod("LandingRail", "rust", V(lx - 4.4, ly, lz - 5.2), V(lx - 4.4, ly + 3.2, lz - 5.2), 0.22)
 		if ly > -400 and (ly // 60) % 2 == 0 then
-			self:lamp(V(lx - 3, ly + 5, lz - 0.6), 40, nil, V(lx - 1.4, ly + 5, lz))
+			-- the tower's landing beacons, red and turning over, all the way down
+			-- (in the daylight near the top only the lens: red light on sunlit steel goes pink)
+			local beacon = self:lamp(V(lx - 3, ly + 5, lz - 0.6), 40, Works.RED, V(lx - 1.4, ly + 5, lz), ly < -250)
+			beacon.Name = "WarningLamp"
+			beacon:SetAttribute("Blink", 1.3 + (ly % 120) / 400)
 		end
 	end
 
@@ -1756,7 +1796,7 @@ function Works:feed(): number
 	for _, p in { { V(x0 - 2.4, level(-110) - 2.8, zc + 9), V(x0 - 1, level(-110) - 1, zc + 9) },
 		{ V(x1 + 2.4, level(-260) - 2.8, zc - 9), V(x1 + 1, level(-260) - 1, zc - 9) },
 		{ V(xm - 8, level(-470) - 2.8, z0 - 2.4), V(xm - 8, level(-470) - 1, z0 - 1) } } do
-		self:lamp(p[1], 44, nil, p[2])
+		self:lamp(p[1], 44, Works.RED, p[2], p[1].Y < -300) -- (red: the tower is the Lorn's, and live; up in the daylight only the lamp)
 	end
 
 	-- the lines: cradles of stock going up on one chain, the empty hooks coming down on the other. Each line is
@@ -1790,10 +1830,10 @@ function Works:feed(): number
 		if k % 3 == 1 then -- a lamp on every third cradle, going up with it
 			local lamp = self:part("CradleLamp", "soot", CFrame.new(F.up - 2, cy + 1.6, zc - 8), V(1, 1.2, 1), false)
 			lamp.Material = Enum.Material.Neon
-			lamp.Color = Works.LAMP
+			lamp.Color = Works.RED
 			lamp.CanQuery = false
 			local light = Instance.new("PointLight")
-			light.Range, light.Brightness, light.Color, light.Shadows = 22, 2.4, Works.LAMP, false
+			light.Range, light.Brightness, light.Color, light.Shadows = 22, 2.4, Works.RED_LIGHT, false
 			light.Parent = lamp
 			moving += 1
 		end
@@ -1824,7 +1864,8 @@ function Works:feed(): number
 		local hub = self:part("WheelHub", "steel", CFrame.new(wx, wy, zc), V(3.6, 5, 5), false)
 		hub.Shape = Enum.PartType.Cylinder
 		for _, a in { 0, math.pi / 3, math.pi * 2 / 3 } do
-			self:part("WheelSpoke", "steel", CFrame.new(wx + 1.3, wy, zc) * CFrame.Angles(a, 0, 0), V(0.8, 1.2, 25), false)
+			-- (one painted, to see it turn)
+			self:part("WheelSpoke", if a == 0 then "redsteel" else "steel", CFrame.new(wx + 1.3, wy, zc) * CFrame.Angles(a, 0, 0), V(0.8, 1.2, 25), false)
 		end
 		for _, p in wheel:GetChildren() do
 			p.CanQuery = false
@@ -2648,6 +2689,11 @@ function Works:liftCar(name: string, stand, deep: number, head: number)
 	for _, x in { x0 + 0.3, x1 - 0.3 } do
 		self:block("CarSide", "rust", V(x - 0.3, under - deep, z0), V(x + 0.3, under, z1))
 	end
+	-- the car's indicator on each side, still lit: it is waiting to be called
+	for _, s in { -1, 1 } do
+		local x = if s < 0 then x0 else x1
+		self:red(self:block("CarIndicator", "glass", V(x, under - 3, c.Z - 0.8), V(x + s * 0.2, under - 2.2, c.Z + 0.8), false))
+	end
 	for _, z in { z0 + 0.3, z1 - 0.3 } do
 		self:block("CarSide", "rust", V(x0, under - deep, z - 0.3), V(x1, under - deep * 0.4, z + 0.3))
 		self:block("CarGate", "soot", V(x0 + 1, under - deep * 0.4, z - 0.2), V(x1 - 1, under - 1, z + 0.2), false)
@@ -2714,7 +2760,7 @@ function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number }, 
 		self:block("MotorCap", "soot", V(x - 2, top + 17, wallZ + 8), V(x + 2, top + 18, wallZ + 12), false)
 		self:cylinder("Discharge", "rust", V(x, top + 6, wallZ + 5), V(x, top + 6, wallZ), 3.6)
 		self:cylinder("Suction", "rust", V(x + 5, top + 4, wallZ + 10), V(x + 9, top + 4, wallZ + 10), 3)
-		self:cylinder("ValveWheel", "rust", V(x - 5.6, top + 8, wallZ + 14), V(x - 5.6, top + 8, wallZ + 14.6), 3.4, false)
+		self:cylinder("ValveWheel", "redsteel", V(x - 5.6, top + 8, wallZ + 14), V(x - 5.6, top + 8, wallZ + 14.6), 3.4, false)
 	end
 	-- the mains along the wall over the pumps, and the lintel
 	for _, p in { { top + 26, 5, 3.4 }, { top + 33, 3.6, 2.4 } } do

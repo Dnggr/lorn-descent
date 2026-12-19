@@ -65,7 +65,7 @@ dust.Lifetime = NumberRange.new(2.5, 4)
 dust.Acceleration = Vector3.new(0, -14, 0)
 dust.Rate = 0
 
-local showing = 0
+local showing = -1 -- the chapter whose air is showing (0: the Mouth's)
 RunService.PreRender:Connect(function()
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -81,15 +81,19 @@ RunService.PreRender:Connect(function()
 	bank.Position = if onRoof then Vector3.new(eye.X, 10, eye.Z) else eye - Vector3.yAxis * FOG_BELOW
 	cloud.Position = eye
 	ceiling.Position = eye + Vector3.yAxis * 38
-	if chapter ~= showing then
-		showing = chapter
+	-- (the Mouth is the first chapter's, but its air has no colour: its dust is grey, so its red is the only colour)
+	local mouth = Chapters.inProof(root.Position)
+	local which = if mouth then 0 else chapter
+	if which ~= showing then
+		showing = which
 		local air = DRIFTING[chapter]
-		motes.Color = ColorSequence.new(air.color)
+		local color = if mouth then Chapters.proof.mood.AirColor else Chapters[chapter].mood.AirColor
+		motes.Color = ColorSequence.new(if mouth then Color3.fromRGB(214, 214, 214) else air.color)
 		motes.Size = NumberSequence.new(air.size)
 		motes.Rate = air.rate
 		motes.Acceleration = air.wind * 0.3 + Vector3.yAxis * air.rise * 0.4
-		fog.Color = ColorSequence.new(Chapters[chapter].mood.AirColor)
-		dust.Color = ColorSequence.new(Chapters[chapter].mood.AirColor:Lerp(Color3.new(1, 1, 1), 0.25))
+		fog.Color = ColorSequence.new(color)
+		dust.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.25))
 	end
 	local tight = workspace:GetAttribute("Tight") == true
 	-- it would fill a corridor; and in the Mouth (Chapters.proof) the well's own air is the haze: a bank of sprites

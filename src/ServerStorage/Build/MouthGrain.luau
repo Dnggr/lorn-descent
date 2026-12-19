@@ -83,7 +83,7 @@ return function(works, W, floorKeep)
 		end
 		put("JunctionBox", "steel", V(-63, DRIVE + 4, face), V(-49, DRIVE + 13, face + 3.2))
 		put("BoxLid", "soot", V(-62.4, DRIVE + 4.6, face + 3.2), V(-49.6, DRIVE + 12.4, face + 3.4))
-		put("GuardBand", "lip", V(-64.3, DRIVE, 399.7), V(-47.7, DRIVE + 4, 416.3))
+		put("GuardBand", "red", V(-64.3, DRIVE, 399.7), V(-47.7, DRIVE + 4, 416.3))
 		works:lamp(V(-56, -898, 423), 40, nil, V(-56, -898, 416))
 	end
 
@@ -97,7 +97,7 @@ return function(works, W, floorKeep)
 			works:block("Cubicle", "steel", V(-159.6, DRIVE, z), V(-153, DRIVE + 10, z + 10.6))
 			put("CubicleFace", "soot", V(-153, DRIVE + 1, z + 0.8), V(-152.8, DRIVE + 9, z + 9.8))
 			put("Louvre", "dark", V(-152.8, DRIVE + 6.5, z + 2), V(-152.6, DRIVE + 8.4, z + 8.6))
-			glow("CubicleLamp", V(-152.8, DRIVE + 4.4, z + 3), V(-152.6, DRIVE + 5.2, z + 3.8), 0.4 + r:NextNumber() * 0.3)
+			works:red(glow("CubicleLamp", V(-152.8, DRIVE + 4.4, z + 3), V(-152.6, DRIVE + 5.2, z + 3.8), 0.4 + r:NextNumber() * 0.3)) -- (live)
 		end
 	end
 	-- the bed a machine was taken out of: its plinth, the holding-down bolts, the oil where it stood

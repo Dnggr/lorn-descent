@@ -11,18 +11,24 @@ local BRASS = Color3.fromRGB(168, 138, 84)
 -- In the Mouth (Chapters.proof) the light is made for its dark works: a white ambient and a high exposure. Whatever a
 -- body is wearing there would burn white in it, so there everyone goes in the works' own dark: a canvas jacket and
 -- trousers, gloves, boots, their clothes' prints dulled the same way. Out of it the body is as the avatar made it.
+-- All of it plain grey: the Mouth's grade lets red through, and nothing but the Lorn's red may show colour there.
 local WORK = {
-	UpperTorso = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric }, LowerTorso = { Color3.fromRGB(44, 42, 40), Enum.Material.Fabric },
-	Torso = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric },
-	UpperArm = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric }, LowerArm = { Color3.fromRGB(46, 44, 42), Enum.Material.Fabric },
-	Arm = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric },
-	Hand = { Color3.fromRGB(58, 50, 42), Enum.Material.Leather },
-	UpperLeg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric }, LowerLeg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric },
-	Leg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric },
-	Foot = { Color3.fromRGB(30, 28, 27), Enum.Material.Leather },
-	Head = { Color3.fromRGB(92, 84, 78), Enum.Material.SmoothPlastic },
+	UpperTorso = { Color3.fromRGB(48, 48, 48), Enum.Material.Fabric }, LowerTorso = { Color3.fromRGB(42, 42, 42), Enum.Material.Fabric },
+	Torso = { Color3.fromRGB(48, 48, 48), Enum.Material.Fabric },
+	UpperArm = { Color3.fromRGB(48, 48, 48), Enum.Material.Fabric }, LowerArm = { Color3.fromRGB(44, 44, 44), Enum.Material.Fabric },
+	Arm = { Color3.fromRGB(48, 48, 48), Enum.Material.Fabric },
+	Hand = { Color3.fromRGB(50, 50, 50), Enum.Material.Leather },
+	UpperLeg = { Color3.fromRGB(39, 39, 39), Enum.Material.Fabric }, LowerLeg = { Color3.fromRGB(39, 39, 39), Enum.Material.Fabric },
+	Leg = { Color3.fromRGB(39, 39, 39), Enum.Material.Fabric },
+	Foot = { Color3.fromRGB(28, 28, 28), Enum.Material.Leather },
+	Head = { Color3.fromRGB(84, 84, 84), Enum.Material.SmoothPlastic },
 }
-local CLOTH = Color3.fromRGB(70, 68, 66) -- what a shirt's or trousers' print is multiplied by there
+local CLOTH = Color3.fromRGB(68, 68, 68)
+local function grey(color: Color3): Color3
+	local l = color.R * 0.2126 + color.G * 0.7152 + color.B * 0.0722
+	return Color3.new(l, l, l)
+end -- what a shirt's or trousers' print is multiplied by there
+local LAMP_COLOR = Color3.fromRGB(255, 196, 120)
 local LAMP_OUT = { range = 18, brightness = 0.45 }
 local LAMP_IN = { range = 9, brightness = 0.06 } -- a faint pool on the hands; the exposure there does the rest
 local function work(name: string)
@@ -69,7 +75,7 @@ local function gear(character: Model): (Attachment?, Part?, PointLight?)
 		piece(model, arm, "Buckle", Vector3.new(0.14, 0.11, 0.05), CFrame.new(size.X * 0.3, y, out + 0.08), BRASS, Enum.Material.Metal)
 	end
 	piece(model, hand, "HandStrap", Vector3.new(hand.Size.X + 0.06, 0.13, hand.Size.Z + 0.06), CFrame.new(0, hand.Size.Y * 0.12, 0), LEATHER, Enum.Material.Leather)
-	local lamp = piece(model, arm, "Lamp", Vector3.new(0.07, 0.07, 0.05), CFrame.new(-0.13, size.Y * 0.05, out - 0.13), Color3.fromRGB(255, 196, 120), Enum.Material.Neon)
+	local lamp = piece(model, arm, "Lamp", Vector3.new(0.07, 0.07, 0.05), CFrame.new(-0.13, size.Y * 0.05, out - 0.13), LAMP_COLOR, Enum.Material.Neon)
 	lamp.CastShadow = false
 	-- A small lamp of the player's own: it lights the hands, and the wall being climbed
 	local glow = Instance.new("PointLight")
@@ -171,7 +177,7 @@ function Body:dress(inside: boolean)
 			-- the launcher's bright steel and brass go to dull, dirty metal there
 			if inside then
 				self.worn[thing] = self.worn[thing] or { thing.Color, thing.Material }
-				thing.Color = Color3.new():Lerp(self.worn[thing][1], 0.45 * dye)
+				thing.Color = Color3.new():Lerp(grey(self.worn[thing][1]), 0.45 * dye)
 			elseif self.worn[thing] then
 				thing.Color = self.worn[thing][1]
 			end
@@ -200,7 +206,8 @@ function Body:dress(inside: boolean)
 	if self.glow then
 		local lamp = if inside then LAMP_IN else LAMP_OUT
 		self.glow.Range, self.glow.Brightness = lamp.range, lamp.brightness
-		self.lamp.Color = if inside then Color3.fromRGB(120, 92, 60) else self.glow.Color
+		self.glow.Color = if inside then Color3.fromRGB(236, 236, 236) else LAMP_COLOR
+		self.lamp.Color = if inside then Color3.fromRGB(100, 100, 100) else LAMP_COLOR
 	end
 end
 

@@ -55,6 +55,9 @@ local function watch(model: Instance)
 		add(light)
 		if light:IsA("PointLight") and light.Parent and light.Parent:GetAttribute("Blink") then
 			table.insert(blinkers, { light = light, bulb = light.Parent, every = light.Parent:GetAttribute("Blink"), color = light.Parent.Color })
+		elseif light:IsA("BasePart") and light:GetAttribute("Blink") and not light:FindFirstChildOfClass("PointLight") then
+			-- a beacon with no light of its own: only its lens turns over
+			table.insert(blinkers, { bulb = light, every = light:GetAttribute("Blink"), color = light.Color })
 		end
 	end
 end
@@ -234,8 +237,10 @@ RunService.Heartbeat:Connect(function(dt: number)
 	end
 	for _, blinker in blinkers do
 		local on = (os.clock() % (blinker.every * 2)) < blinker.every
-		blinker.light.Brightness = if on then 3.2 else 0
-		blinker.bulb.Color = if on then blinker.color else Color3.new(0.1, 0.09, 0.08)
+		if blinker.light then
+			blinker.light.Brightness = if on then 3.2 else 0
+		end
+		blinker.bulb.Color = if on then blinker.color else blinker.color:Lerp(Color3.new(), 0.85)
 	end
 	sinceChoice += dt
 	if sinceChoice >= CHOOSE_EVERY then

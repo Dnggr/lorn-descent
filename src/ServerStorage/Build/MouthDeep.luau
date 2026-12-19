@@ -52,7 +52,7 @@ return function(works, W, ctx)
 			local lit = r:NextNumber() < 0.12
 			local cf = CFrame.lookAlong(mid + u * k + V(0, y, 0) + normal * 0.1, -normal)
 			if lit then
-				glow("LitWindow", cf, V(w, 4, 0.2), 0.5)
+				works:red(works:part("LitWindow", "glass", cf, V(w, 4, 0.2), false)) -- (a room the Lorn still keeps lit)
 			else
 				works:part("Opening", "dark", cf, V(w, if r:NextNumber() < 0.5 then 5 else 8, 0.2), false)
 			end
@@ -312,7 +312,7 @@ return function(works, W, ctx)
 		if x0 >= 300 then -- the back row: into the headers on the back wall
 			works:cylinder("Discharge", "steel", V(xc + 12, -742, zc), V(HALL.x1 - 8, -742, zc), 7)
 			works:cylinder("DischargeValve", "rust", V(x1 + 2, -742, zc), V(x1 + 5, -742, zc), 11)
-			works:cylinder("ValveWheel", "rust", V(x1 + 3.5, -734, zc), V(x1 + 3.5, -734, zc + 0.6), 5, false)
+			works:cylinder("ValveWheel", "redsteel", V(x1 + 3.5, -734, zc), V(x1 + 3.5, -734, zc + 0.6), 5, false)
 			works:bar("ValveSpindle", "rust", V(x1 + 3.5, -742, zc), V(x1 + 3.5, -734, zc), 0.5, 0.5, false)
 		else -- the front row: down into the culvert under the floor
 			works:cylinder("Discharge", "steel", V(xc + 12, -760, zc), V(x1 + 6, -760, zc), 7)
@@ -320,7 +320,7 @@ return function(works, W, ctx)
 			works:cylinder("Discharge", "steel", V(x1 + 6, -756.5, zc), V(x1 + 6, HALL.floor, zc), 7)
 		end
 		works:block("GaugePost", "rust", V(x0 - 1, base, zc + 9), V(x0, top - 22, zc + 10), false)
-		glow("Gauge", CFrame.new(x0 - 1.15, top - 23, zc + 9.5), V(0.2, 2.4, 2.4), 0.45)
+		works:red(glow("Gauge", CFrame.new(x0 - 1.15, top - 23, zc + 9.5), V(0.2, 2.4, 2.4), 0.45))
 		if deck then
 			works:stand("Casing", "chequer", S.Casing)
 			works:block("DeckFrame", "steel", V(x0, top - 4, z0), V(x1, top - 2, z1))
@@ -563,18 +563,28 @@ return function(works, W, ctx)
 			works:cylinder("MotorRib", "rust", V(x, DRIVE + 12, 339 + k * 6), V(x, DRIVE + 12, 340 + k * 6), 19.4, false)
 		end
 		works:cylinder("DriveShaft", "worn", V(x, DRIVE + 12, F.z1 - 6), V(x, DRIVE + 12, 336), 3)
-		glow("MotorLamp", CFrame.new(x + 9.2, DRIVE + 16, 350), V(0.2, 1.4, 1.4), 0.35)
+		local pilot = works:red(glow("MotorLamp", CFrame.new(x + 9.2, DRIVE + 16, 350), V(0.2, 1.4, 1.4), 0.35))
+			-- the motor's running lamp: red on its own casing and the floor round it
+			local light = Instance.new("PointLight")
+			light.Range, light.Brightness, light.Color, light.Shadows = 30, 2.2, Works.RED_LIGHT, false
+			light.Parent = pilot
 	end
 	works:block("Gearcase", "rust", V(-1, DRIVE + 3, F.z1 - 8), V(49, DRIVE + 21, F.z1 + 3))
 	local boot = works:part("BootWheel", "rust", CFrame.new(24, DRIVE + 22, (F.z0 + F.z1) / 2) * CFrame.Angles(0, math.rad(90), 0), V(4, 26, 26), false)
 	boot.Shape = Enum.PartType.Cylinder
+	works:red(works:block("GearPilot", "glass", V(22.6, DRIVE + 16, F.z1 + 3), V(25.4, DRIVE + 17.4, F.z1 + 3.2), false)) -- (the drive's running lamp)
 	works:block("BootAxle", "steel", V(22, DRIVE + 20, F.z0), V(26, DRIVE + 24, F.z1), false)
 	-- the switchboards along the switch house, their gauges still lit
 	for x = -150, -40, 11 do
 		works:block("Switchboard", "steel", V(x, DRIVE, 462), V(x + 10, DRIVE + 9, 470))
 		works:block("BoardFace", "soot", V(x + 0.5, DRIVE + 1, 461.8), V(x + 9.5, DRIVE + 8.4, 462), false)
 		for k = 0, 1 do
-			glow("Gauge", CFrame.new(x + 3 + k * 4, DRIVE + 6.6, 461.7), V(1.4, 1.4, 0.2), 0.35 + r:NextNumber() * 0.3)
+			local dim = r:NextNumber() -- (drawn as before, so what follows is placed as it was)
+			if k == 0 or dim < 0.5 then
+				works:red(glow("Gauge", CFrame.new(x + 3 + k * 4, DRIVE + 6.6, 461.7), V(1.4, 1.4, 0.2), 0.35))
+			else
+				glow("Gauge", CFrame.new(x + 3 + k * 4, DRIVE + 6.6, 461.7), V(1.4, 1.4, 0.2), 0.75 + dim * 0.15) -- (dead, its glass grey)
+			end
 		end
 	end
 	works:block("BoardHood", "steel", V(-152, DRIVE + 9, 460), V(-28, DRIVE + 10, 470), false)
@@ -635,12 +645,12 @@ return function(works, W, ctx)
 		{ V(H.HC1.at.X + 2, drum - 1.1, H.HC1.at.Z), nil }, -- the hall crane's trolley
 		{ V(-158.6, -705, 410), V(-160, -705, 410) }, -- the cable gallery
 		{ V(-158.6, -818, 452), V(-160, -818, 452) }, -- the switch gallery
-		{ V(58, -764, F.z1), V(F.x1 + 3, -764, F.z1) }, -- the feed deck
+		{ V(58, -764, F.z1), V(F.x1 + 3, -764, F.z1), Works.RED }, -- the feed deck (the tower's: red)
 		{ V(66, -862.6, 256), V(66, -861, 256) }, -- under the canopy
 		{ V(-60, DRIVE + 14, 460), V(-60, DRIVE + 14, 470) }, -- over the switchboards
 		{ V(24, -873.6, 350), V(24, -872, 350) }, -- under the parked crane, over the motors
 	} do
-		works:lamp(p[1], 40, nil, p[2])
+		works:lamp(p[1], 40, p[3], p[2])
 	end
 	-- lamps on posts: on the stacks' decks, the switch house's roof, along the bridge, over the stair down (the last
 	-- few only their fittings lit)
@@ -664,7 +674,7 @@ return function(works, W, ctx)
 		local x = span[1]
 		while x < span[2] do
 			local w = math.min(r:NextNumber(2.5, 6), span[2] - x)
-			works:block("WornLip", "lip", V(x, PUMPS_TOP, edgeZ - 2.2), V(x + w, PUMPS_TOP + 0.05, edgeZ - 0.4), false).CastShadow = false
+			works:block("WornLip", "red", V(x, PUMPS_TOP, edgeZ - 2.2), V(x + w, PUMPS_TOP + 0.05, edgeZ - 0.4), false).CastShadow = false
 			x += w + r:NextNumber(0.6, 2.2)
 		end
 	end
@@ -677,7 +687,7 @@ return function(works, W, ctx)
 		works:block("GaugeBoard", "steel", V(x0, PUMPS_TOP + 3, z - 0.5), V(x1, PUMPS_TOP + 8.4, z - 0.3), false)
 		for k = 0, 2 do
 			local gauge = works:cylinder("BoardGauge", "glass", V(x0 + 1.6 + k * 2.4, PUMPS_TOP + 6.6, z - 0.5), V(x0 + 1.6 + k * 2.4, PUMPS_TOP + 6.6, z - 0.7), 1.7, false)
-			gauge.Material, gauge.Color, gauge.CastShadow = Enum.Material.Neon, Works.LAMP:Lerp(Color3.new(), 0.6 + k * 0.08), false
+			works:red(gauge)
 		end
 		works:block("BoardLabel", "lip", V(x0 + 1, PUMPS_TOP + 4, z - 0.55), V(x1 - 1, PUMPS_TOP + 4.8, z - 0.5), false).CastShadow = false
 		works:lamp(V((x0 + x1) / 2, PUMPS_TOP + 9.6, z - 1.8), 40, nil, V((x0 + x1) / 2, PUMPS_TOP + 8.2, z - 0.4))
@@ -686,7 +696,21 @@ return function(works, W, ctx)
 	do
 		local roof = S.LiftD.cf.Y + S.LiftD.size.Y / 2
 		works:block("CarLampPost", "rust", V(117.6, roof, 41.6), V(118.4, roof + 4, 42.4), false)
-		works:lamp(V(118, roof + 4.6, 42), 40)
+		works:lamp(V(118, roof + 4.6, 42), 40, Works.RED)
+	end
+
+	--------------------------------------------------------------------------------------------------------------
+	-- What is under it all: far down in the haze the Lorn's own works still run, and their light comes up the well,
+	-- red, on what goes on down past the drive floor: the tower's columns, the pier, a caisson. (Seen from near the
+	-- drive floor; further off, the red slits far down the walls carry it: Build/Proof's deepWindows.)
+	for _, p in { V(F.x0 - 3.2, -1010, F.z0), V(87.8, -1020, 213), V(-56, -990, 207.8) } do
+		local ember = works:block("DeepEmber", "glass", p - V(0.3, 0.3, 0.3), p + V(0.3, 0.3, 0.3), false)
+		ember.Transparency = 1
+		ember.CastShadow = false
+		ember:SetAttribute("Root", true) -- (held by what is down there, past what the Mouth builds)
+		local light = Instance.new("PointLight")
+		light.Range, light.Brightness, light.Color, light.Shadows = 60, 4, Works.RED_LIGHT, false
+		light.Parent = ember
 	end
 
 	works.random = saved

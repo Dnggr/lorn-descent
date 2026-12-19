@@ -33,8 +33,11 @@ return function(t)
 		expect.truthy(Chapters.inProof(inside))
 		expect.falsy(Chapters.inProof(Vector3.new(0, -100, 300)))
 		expect.falsy(Chapters.inProof(Vector3.new(8000, -3000, 300)))
+		-- on the roof the full grey; under it the grey lets go a little so that the Lorn's red reads, never to colour
+		local roof = Vector3.new(8000, 10, 300)
+		expect.near(Chapters.moodFor(roof.Y, roof).Saturation, Chapters.proof.mood.Saturation, 1e-6)
 		local mood = Chapters.moodFor(inside.Y, inside)
-		expect.near(mood.Saturation, Chapters.proof.mood.Saturation, 1e-6)
+		expect.near(mood.Saturation, Chapters.proof.deep.Saturation, 1e-6)
 		expect.truthy(mood.Saturation <= -0.2) -- greyer than any chapter
 		expect.near(Chapters.moodFor(0, Vector3.new(0, 0, 0)).Brightness, Chapters[1].mood.Brightness, 1e-6)
 		expect.near(Chapters.moodFor(0).Brightness, Chapters[1].mood.Brightness, 1e-6)
