@@ -7,6 +7,7 @@ local Reach = require(game:GetService("ReplicatedStorage").Movement.Reach)
 local Kit = require(script.Parent.Kit)
 local W = require(script.Parent.MouthWays)
 local Works = require(script.Parent.Works)
+local MouthDeep = require(script.Parent.MouthDeep)
 
 local V = Vector3.new
 local S, H = W.stands, W.holds
@@ -139,6 +140,9 @@ local function landing(edge): Vector3
 	return onTop(to, toward, 1)
 end
 local function takeoff(edge): Vector3
+	if edge.start and S[edge.to].stage == 3 then
+		return edge.start -- (from a big floor, a stage 3 rope is taken from a chosen place on its edge)
+	end
 	return onTop(S[edge.from], landing(edge), 1)
 end
 
@@ -275,10 +279,14 @@ end
 local EDGES = { "x0", "x1", "z0", "z1" }
 local function railings(works, paths, torn: { [string]: { string } })
 	local made = 0
-	local only = { Quay = "z0", Pumps = "z1" } -- (the quay and the pump house: only their open fronts)
+	-- (the quay and the pump house: only their open fronts; in stage 3, the sides not against a wall or a mass)
+	local only = { Quay = { z0 = true }, Pumps = { z1 = true }, BusGallery = { x0 = true }, CableGallery = { x1 = true, z0 = true, z1 = true },
+		SwitchGallery = { z0 = true, x1 = true }, VaultRoof = { x1 = true }, SwitchRoof = { z0 = true }, FeedEast = { x1 = true, z0 = true, z1 = true },
+		FeedNorth = { z1 = true, x0 = true }, HallFloor = { x0 = true }, Drive = { z0 = true }, DriveE = { x1 = true, z0 = true }, DriveN = { z0 = true } }
 	for _, name in { "F1", "F1b", "F2", "F2b", "F3", "F4", "V1", "G1", "ML", "ML2", "Quay",
 		"Cable", "PipeBridge", "Bins", "Hopper", "StockBridge", "BridgeMid", "BridgeEnd", "LoadPlatform", "ValveFloor", "LiftB",
-		"Valves", "Header", "Pumps" } do
+		"Valves", "Header", "Pumps", "BusGallery", "CableGallery", "SwitchGallery", "VaultRoof", "SwitchRoof", "StackA", "StackB",
+		"BridgeBay", "BusBridgeE", "BusBridgeW1", "BusBridgeW2", "FeedEast", "FeedNorth", "HallFloor", "Drive", "DriveE", "DriveN" } do
 		local stand = S[name]
 		local c, half = stand.cf.Position, stand.size / 2
 		local top = c.Y + half.Y
@@ -287,7 +295,7 @@ local function railings(works, paths, torn: { [string]: { string } })
 			skip[side] = true
 		end
 		for _, side in EDGES do
-			if skip[side] or (only[name] and side ~= only[name]) then
+			if skip[side] or (only[name] and not only[name][side]) then
 				continue
 			end
 			local a, b, out
@@ -307,6 +315,9 @@ local function railings(works, paths, torn: { [string]: { string } })
 			local n = math.max(1, math.floor(length / 4))
 			local function clear(t0: number, t1: number): boolean
 				local p, q = a:Lerp(b, t0), a:Lerp(b, t1)
+				if ((p + q) / 2 - W.ONWARD).Magnitude < 9 then
+					return false -- (the head of the stair on down)
+				end
 				local cf = CFrame.lookAt((p + q) / 2 + V(0, 1.8, 0), q + V(0, 1.8, 0))
 				if paths(cf, V(0.6, 3.6, (q - p).Magnitude), 2.5) then
 					return false
@@ -419,7 +430,12 @@ return function()
 	works:rim(V(pit.x1, -6, -100), V(330, 0, 680))
 	works:rim(V(pit.x0, -6, pit.z1), V(pit.x1, 0, 680))
 	works:pitWall(V(pit.x0, 0, 280), Vector3.xAxis, 760, 0, deep, { { 150, 230 } })
-	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0, deep, { RUN_RIGHT })
+	-- (the right wall stands open from -776 to -560 between z 236 and 540, where the pump hall is cut into it: Build/
+	-- MouthDeep builds the hall; the wall is built over it, under it, and either side of it)
+	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0, -560, { RUN_RIGHT })
+	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, -776, deep, {})
+	works:rim(V(pit.x1, -776, -100), V(pit.x1 + 40, -560, 236))
+	works:rim(V(pit.x1, -776, 540), V(pit.x1 + 40, -560, 660))
 	works:pitWall(V(0, 0, pit.z1), -Vector3.zAxis, 440, 0, deep, {})
 	works:pitWall(V(0, -6, pit.z0), Vector3.zAxis, 440, -6, deep, {})
 	works:rim(V(pit.x0, deep - 20, pit.z0), V(pit.x1, deep, pit.z1)) -- the floor of the pit, never seen
@@ -658,9 +674,24 @@ return function()
 	works:pipeBridge("PipeBridge", S.PipeBridge, raftUnder, pit.x0, -180)
 	works:lamp(V(-150, -292, 410), 36, nil, V(-150, raftUnder, 410))
 	works:chute("Chute", S.Chute, raftUnder)
-	works:bins("Bins", S.Bins, 2, V(-166, 0, 216))
+	works:bins("Bins", S.Bins, 2, V(-166, 0, 216), true)
+	-- the bins hang from the raft (paired hangers off its rib at each corner and between), tied to the caisson
+	for _, x in { -160, -112 } do
+		for _, z in { 177, 203.5, 230 } do
+			for _, dx in { -1.2, 1.2 } do
+				works:block("BinHanger", "rust", V(x + dx - 0.5, -402, z - 0.5), V(x + dx + 0.5, raftUnder, z + 0.5))
+			end
+			works:block("HangerShoe", "rust", V(x - 2.2, -403, z - 1.2), V(x + 2.2, -401.6, z + 1.2), false)
+		end
+	end
 	works:lamp(V(-112, -390, 233), 34, nil, V(-112, -398, 231.8))
-	works:conveyor("Conveyor", S.Conveyor, { { 60, deep + 100 }, { 130, deep + 100 }, { 192, W.PUMPS } })
+	works:conveyor("Conveyor", S.Conveyor, { { 192, W.PUMPS } })
+	do -- the conveyor's middle carried on a bracket out of the caisson it passes, its top end by the bins' frame
+		local cf, size = S.Conveyor.cf, S.Conveyor.size
+		local at = cf.Position + cf.LookVector * (128 - size.Z / 2) - cf.UpVector * (size.Y / 2 + 1)
+		works:block("ConveyorBracket", "rust", V(-166, at.Y - 3, at.Z - 1.2), V(at.X + 6.5, at.Y, at.Z + 1.2))
+		works:bar("BracketStrut", "rust", V(-166, at.Y - 18, at.Z), V(at.X + 4, at.Y - 3, at.Z), 1.4, 2)
+	end
 	task.wait()
 
 	-- (f) the feed: the hopper rims under the quay's front, the stock bridge, its davit over the loading platform,
@@ -673,14 +704,19 @@ return function()
 	end
 	works:edgeDavit(H.SB1.at, -255, 314, -1)
 	works:hold("SB1", H.SB1.at, "eye")
-	works:platform("LoadPlatform", S.LoadPlatform, "slab", 40)
+	works:platform("LoadPlatform", S.LoadPlatform, "slab", 40, "brackets")
 	for _, z in { 272, 310 } do
 		works:block("PlatformTie", "steel", V(-10.4, -356, z - 1), V(-5, -353, z + 1))
+		-- (built out from the feed's tower: knee braces down to its columns carry it)
+		works:bar("PlatformKnee", "steel", V(-5, -386, z), V(-36, -354, z), 1.6, 1.6)
+	end
+	for z = 244, 320, 38 do
+		works:block("PlatformCantilever", "steel", V(-46, -356, z - 1), V(-5, -353, z + 1))
 	end
 	works:edgeDavit(H.LP1.at, -350, 236, -1, -36)
 	works:hold("LP1", H.LP1.at, "eye")
 	works:lamp(V(-8.6, -340, 274), 34, nil, V(-5, -340, 274))
-	works:platform("ValveFloor", S.ValveFloor, "slab", 48)
+	works:platform("ValveFloor", S.ValveFloor, "slab", 48, "piers", { 120, 205 })
 	works:block("FloorSeat", "concrete", V(-46, -455, pit.z0), V(4, -449, 9.4))
 	for z = 40, 200, 32 do -- the valves on the coolant mains under the floor, their spindles up through it
 		works:cylinder("ValveStem", "rust", V(-40, -446, z), V(-40, -441, z), 0.5, false)
@@ -778,13 +814,24 @@ return function()
 	task.wait()
 
 	-- the pump house, where the four ways meet: its pumps, the pad, the log sheet on the pump desk
-	works:pumpHouse("Pumps", S.Pumps, pit.z0, { -190, -116, -30, 50, 150 })
+	works:pumpHouse("Pumps", S.Pumps, pit.z0, { -190, -116, -30, 50, 150 }, { [-107] = -607 }) -- (one front column on the stack's deck)
 	works:block("PumpDesk", "steel", V(-94, W.PUMPS, 6), V(-86, W.PUMPS + 3, 10))
 	log("PumpLog", "paint", CFrame.new(-90, W.PUMPS + 3.1, 8) * CFrame.Angles(0, math.rad(-8), 0), V(1.6, 0.06, 2), "Log sheet", W.LOGS[3])
 	pad(works, "PumpPad", PUMPS)
 	for _, x in { -170, -20, 100, 190 } do
 		works:lamp(V(x, W.PUMPS + 30, 6.6), 40, nil, V(x, W.PUMPS + 30, 0))
 	end
+	task.wait()
+
+	-- STAGE 3: from the pump house down to the drive floor at the feed's foot (Build/MouthDeep)
+	MouthDeep(works, W, {
+		pad = function(name: string, at: Vector3)
+			return pad(works, name, at)
+		end,
+		log = function(name: string, cf: CFrame, size: Vector3, object: string, text: string)
+			log(name, "paint", cf, size, object, text)
+		end,
+	})
 	task.wait()
 
 	-- More lamps still on along the ways: on the wall by the racks, on posts at the floors' edges, under the crane
@@ -863,9 +910,10 @@ return function()
 		{ V(0, 0, pit.z1), -Vector3.zAxis, 440, 0 },
 		{ V(0, -6, pit.z0), Vector3.zAxis, 440, -6 },
 	}
-	for _, wall in walls do
+	for i, wall in walls do
 		works:cells(wall[1], wall[2], wall[3], wall[4], -620, -420)
-		works:services(wall[1], wall[2], wall[3], wall[4], -900)
+		-- (down to the hall's top on the right, the vaults' roof on the left, the switch house's on the far wall)
+		works:services(wall[1], wall[2], wall[3], wall[4], ({ -644, -560, -740, -900 })[i])
 		task.wait()
 	end
 	-- the fine grain of the cut faces, each wall its own: the walls run along are kept bare

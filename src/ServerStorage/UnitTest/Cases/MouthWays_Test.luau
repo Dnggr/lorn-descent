@@ -40,6 +40,87 @@ return function(t)
 	t.test("the pump house is well below the quay, and the stages follow on", function()
 		expect.truthy(W.QUAY - W.PUMPS >= 280)
 		expect.equal(W.STAGES[1].to, W.STAGES[2].from)
+		expect.equal(W.STAGES[2].to, W.STAGES[3].from)
+		-- stage 3 is the longest yet
+		expect.truthy(W.PUMPS - W.DRIVE >= 380)
+	end)
+
+	t.test("from the pump house four more ways, each down to the drive floor, mostly running and the rope", function()
+		local stage = W.STAGES[3]
+		expect.equal(stage.from, "Pumps")
+		expect.equal(stage.to, "Drive")
+		for _, way in stage.ways do
+			expect.truthy(W.connected(way, "Pumps", "Drive"))
+			expect.truthy(W.moving(way) >= 0.7)
+			expect.falsy(W.connected(way, "Pumps", "Quay"))
+		end
+		-- the ways branch and merge: some edges are shared by two or more ways, and no way is all shared
+		local shared = 0
+		for _, edge in W.edges do
+			if edge.also then
+				shared += 1
+			end
+		end
+		expect.truthy(shared >= 2)
+		for _, way in stage.ways do
+			local own = 0
+			for _, edge in W.edges do
+				if edge.way == way and W.stands[edge.to].stage == 3 then
+					own += 1
+				end
+			end
+			expect.truthy(own >= 4)
+		end
+	end)
+
+	t.test("stage 3 has a long run, a big swing and a long span", function()
+		local longest, deepest, span = 0, 0, 0
+		for _, edge in W.edges do
+			local to = W.stands[edge.to]
+			if to.stage == 3 then
+				if edge.kind == "run" and to.lean then
+					longest = math.max(longest, to.size.Z)
+				end
+				if edge.kind == "swing" then
+					local from = W.stands[edge.from]
+					deepest = math.max(deepest, (from.cf.Y + from.size.Y / 2) - (to.cf.Y + to.size.Y / 2))
+				end
+			end
+		end
+		for _, name in { "BusBridgeE", "BusBridgeW1", "BridgeBay", "BusBridgeW2", "FeedEast", "FeedNorth" } do
+			span += W.stands[name].size.X
+		end
+		expect.truthy(longest >= 250)
+		expect.truthy(deepest >= 100)
+		expect.truthy(span >= 370)
+	end)
+
+	t.test("in stage 3 the Works takes over by degrees, and the last of dispatch leads only into it", function()
+		local function share(lo: number, hi: number): (number, number)
+			local all, works = 0, 0
+			for _, stand in W.stands do
+				local y = stand.cf.Y
+				if stand.stage == 3 and y <= hi and y > lo then
+					all += 1
+					works += if stand.works then 1 else 0
+				end
+			end
+			return works, all
+		end
+		local topWorks, top = share(-680, -500)
+		local lowWorks, low = share(-1000, -800)
+		expect.truthy(top >= 6 and low >= 4)
+		expect.truthy(topWorks / top < 3 / 4)
+		expect.truthy(topWorks / top >= 1 / 3)
+		-- at the bottom all of it is the Works but one place, the last of dispatch, chosen
+		expect.equal(low - lowWorks, 1)
+		expect.falsy(W.stands.LoadHouse.works)
+		for _, edge in W.edges do
+			if edge.from == "LoadHouse" then
+				expect.truthy(W.stands[edge.to].works)
+			end
+		end
+		expect.truthy(W.stands.Drive.works and W.stands.DriveN.works and W.stands.DriveE.works)
 	end)
 
 	t.test("the ways cross over midway, in both stages", function()

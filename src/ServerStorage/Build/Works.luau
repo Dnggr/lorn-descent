@@ -424,7 +424,7 @@ function Works:gallery(name: string, stand, wallX: number?, wallZ: number?)
 end
 
 -- A flight of stairs: steps you see, a ramp you walk (hidden, so running down is smooth), stringers to the wall.
-function Works:stair(name: string, stand, wallZ: number)
+function Works:stair(name: string, stand, wallZ: number?, wallX: number?)
 	local ramp = self:stand(name, "grating", stand, true)
 	local cf, size = stand.cf, stand.size
 	local look, up = cf.LookVector, cf.UpVector
@@ -441,7 +441,11 @@ function Works:stair(name: string, stand, wallZ: number)
 	-- the side away from the wall has a rail; under each end a bracket back to the wall
 	for _, k in { -half + 2, half - 2 } do
 		local at = cf.Position + look * k - up * 1.5
-		self:block("StairBracket", "rust", Vector3.new(at.X - 0.5, at.Y - 1, at.Z), Vector3.new(at.X + 0.5, at.Y + 0.5, wallZ))
+		if wallX then -- (a stair down a side wall: its brackets go into that wall)
+			self:block("StairBracket", "rust", Vector3.new(at.X, at.Y - 1, at.Z - 0.5), Vector3.new(wallX, at.Y + 0.5, at.Z + 0.5))
+		else
+			self:block("StairBracket", "rust", Vector3.new(at.X - 0.5, at.Y - 1, at.Z), Vector3.new(at.X + 0.5, at.Y + 0.5, wallZ :: number))
+		end
 	end
 	return ramp
 end
@@ -1440,7 +1444,7 @@ end
 -- pair and a cable tray down it, ties to the store, to the right wall and to the transfer bridge, the deck it rises
 -- through under the roof and the head house over it. The ties look for what they meet (rays): the works must be
 -- in the workspace. Returns the parts that move.
-Works.FEED = { x0 = -2, x1 = 50, z0 = 272, z1 = 310, top = 44, up = 12, down = 36, spacing = 48, cycle = 36, low = -800 }
+Works.FEED = { x0 = -2, x1 = 50, z0 = 272, z1 = 310, top = 44, up = 12, down = 36, spacing = 48, cycle = 36, low = -890 }
 function Works:feed(): number
 	local V = Vector3.new
 	local F = Works.FEED
@@ -2368,7 +2372,7 @@ end
 
 -- A row of bins: their grating deck (the stand) over the hoppers' mouths, the hoppers in stepped courses under it,
 -- an outlet under each, the frame on columns down into the haze, and a tie across to a caisson.
-function Works:bins(name: string, stand, count: number, tieTo: Vector3?)
+function Works:bins(name: string, stand, count: number, tieTo: Vector3?, hung: boolean?)
 	local V = Vector3.new
 	local floor = self:stand(name, "grating", stand)
 	local c, half = stand.cf.Position, stand.size / 2
@@ -2387,8 +2391,10 @@ function Works:bins(name: string, stand, count: number, tieTo: Vector3?)
 		self:block("HopperRim", "rust", V(bx - w / 2 + 0.4, under - 1.4, z0), V(bx + w / 2 - 0.4, under, z1), false)
 	end
 	for _, x in { x0, x1 } do
-		for _, z in { z0, z1 } do
-			self:block("BinColumn", "steel", V(x - 1.5, Works.FLOOR, z - 1.5), V(x + 1.5, under, z + 1.5))
+		if not hung then
+			for _, z in { z0, z1 } do
+				self:block("BinColumn", "steel", V(x - 1.5, Works.FLOOR, z - 1.5), V(x + 1.5, under, z + 1.5))
+			end
 		end
 		self:block("BinGirder", "steel", V(x - 1.2, under - 4, z0), V(x + 1.2, under, z1))
 	end
@@ -2437,7 +2443,7 @@ end
 -- brackets back to the quay's front face at wallZ and its underside at quayUnder.
 function Works:hopperRims(name: string, stand, wallZ: number, quayUnder: number, count: number)
 	local V = Vector3.new
-	local floor = self:bins(name, stand, count, nil)
+	local floor = self:bins(name, stand, count, nil, true) -- (hung from the quay's front, not stood on the pit's floor)
 	local c, half = stand.cf.Position, stand.size / 2
 	local top = c.Y + half.Y
 	local under = top - stand.size.Y
@@ -2489,7 +2495,9 @@ end
 
 -- A floor between columns that go down into the haze (a platform, a valve floor): the slab (the stand), an edge
 -- beam all round, columns every step at its corners and along its long sides.
-function Works:platform(name: string, stand, look: string, step: number)
+-- seat: "columns" (the default), or "piers": a few bearing walls of real thickness across the floor, down into the haze
+-- (at the distances along given in piers), or "brackets": nothing under it, held by what it is built against.
+function Works:platform(name: string, stand, look: string, step: number, seat: string?, piers: { number }?)
 	local V = Vector3.new
 	local floor = self:stand(name, look, stand)
 	local c, half = stand.cf.Position, stand.size / 2
@@ -2502,6 +2510,27 @@ function Works:platform(name: string, stand, look: string, step: number)
 	self:block("EdgeBeam", "steel", V(x0, under - 3, z1 - 1.4), V(x1, under, z1))
 	local along = if half.X > half.Z then "x" else "z"
 	local a, b = if along == "x" then x0 else z0, if along == "x" then x1 else z1
+	if seat == "piers" then
+		-- piers of real thickness under the middle of the floor, as the store's caissons are: a shaft into the haze, a
+		-- splayed head under a cross girder the length of the floor's width, banded where each lift of it was poured
+		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+		for _, s in piers or {} do
+			local px, pz = if along == "x" then s else cx, if along == "x" then cz else s
+			self:block("Pier", "wall", V(px - 6, Works.FLOOR, pz - 6), V(px + 6, under - 11, pz + 6))
+			self:block("PierHead", "concrete", V(px - 9, under - 11, pz - 9), V(px + 9, under - 5, pz + 9))
+			if along == "x" then
+				self:block("CrossGirder", "steel", V(s - 1.5, under - 5, z0), V(s + 1.5, under - 3, z1))
+			else
+				self:block("CrossGirder", "steel", V(x0, under - 5, s - 1.5), V(x1, under - 3, s + 1.5))
+			end
+			for y = under - 60, -1300, -54 do
+				self:block("PierBand", "concrete", V(px - 6.6, y - 1, pz - 6.6), V(px + 6.6, y + 1, pz + 6.6), false)
+			end
+		end
+		return floor
+	elseif seat == "brackets" then
+		return floor
+	end
 	local n = math.max(1, math.floor((b - a) / step + 0.5))
 	for i = 0, n do
 		local s = a + (b - a) * i / n
@@ -2592,7 +2621,7 @@ end
 -- The pump house: built into the near wall at wallZ, its floor (the stand) on corbels into the wall and columns at
 -- its open front, the pumps along the back on their plinths, each piped into the wall, the mains along the wall over
 -- them, and the lintel of the house's front cut along the wall face.
-function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number })
+function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number }, feet: { [number]: number }?)
 	local V = Vector3.new
 	local floor = self:stand(name, "slab", stand)
 	local c, half = stand.cf.Position, stand.size / 2
@@ -2601,7 +2630,8 @@ function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number })
 	local x0, x1, z1 = c.X - half.X, c.X + half.X, c.Z + half.Z
 	for x = x0 + 12, x1 - 6, 48 do
 		self:block("Corbel", "concrete", V(x - 3, under - 10, wallZ), V(x + 3, under, wallZ + 24))
-		self:block("FrontColumn", "concrete", V(x - 2.5, Works.FLOOR, z1 - 6), V(x + 2.5, under, z1 - 1))
+		-- (a column that comes down on something on its way, a stack's deck, stands on it)
+		self:block("FrontColumn", "concrete", V(x - 2.5, feet and feet[x] or Works.FLOOR, z1 - 6), V(x + 2.5, under, z1 - 1))
 	end
 	self:block("FloorEdge", "concrete", V(x0, under - 4, z1 - 3), V(x1, under, z1))
 	self:block("Kerb", "concrete", V(x0, top, z1 - 0.8), V(x1, top + 0.4, z1), false)

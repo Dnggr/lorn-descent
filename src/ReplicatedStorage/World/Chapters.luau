@@ -140,7 +140,8 @@ end
 function Chapters.apply(y: number, position: Vector3?)
 	local proof = Chapters.inProof(position)
 	local mood = Chapters.moodFor(y, position)
-	local buried = math.clamp((Chapters.lid - y) / 100, 0, 1)
+	-- (inside the Mouth its own light holds at every depth: the lid is the old map's, not the Mouth's)
+	local buried = if proof then 0 else math.clamp((Chapters.lid - y) / 100, 0, 1)
 	Lighting.ClockTime = mood.ClockTime + (math.max(mood.ClockTime, 18.05) - mood.ClockTime) * buried
 	Lighting.Brightness = mood.Brightness + (math.min(mood.Brightness, 0.6) - mood.Brightness) * buried
 	Lighting.ExposureCompensation = mood.Exposure

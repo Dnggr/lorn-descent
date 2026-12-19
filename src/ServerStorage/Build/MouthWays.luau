@@ -142,6 +142,60 @@ for _, name in { "PipeBridge", "Valves", "Main", "Header", "ValveFloor", "PumpSt
 	S[name].works = true
 end
 
+-- Stage 3: under the pump house the well changes. The cable vaults step in from the left wall, the switch house from
+-- the far wall, a pump hall opens out of the right wall, and the feed's tower comes up out of a floor of the Works at
+-- the bottom. The four ways go back out along the pit and down through what keeps the building powered and cooled,
+-- the stock lifts and the feed's own landings the last of dispatch, to the drive floor round the feed's foot.
+MouthWays.DRIVE = -930 -- the drive floor, where the four ways of stage 3 meet
+MouthWays.DRIVE_PAD = V(-70, MouthWays.DRIVE, 420) -- its checkpoint, by the control desk
+MouthWays.ONWARD = V(-140, MouthWays.DRIVE, 350) -- the head of the stair off its edge, on down (not a way yet)
+S.Drive = box(-160, -4, 350, 470, MouthWays.DRIVE, 6)
+S.DriveN = box(-4, 54, 316, 470, MouthWays.DRIVE, 6)
+S.DriveE = box(54, 104, 200, 470, MouthWays.DRIVE, 6)
+-- (i) the mains: the pumps' suction mains out from under the pump house floor and down along the caissons, the roof
+-- of the cable vaults, a cable gallery on the vaults' face, the switch house's roof
+S.SuctionMain = lean(V(-153, -520, 64), V(-153, -640, 300), 12)
+S.VaultRoof = box(-219, -140, 300, 420, -640, 4) -- (its edge a cornice out over the vaults' face)
+S.CableGallery = box(-160, -110, 350, 470, -720)
+S.SwitchRoof = box(-158, 100, 456, 558, -736, 4) -- (its edge out over the switch house's face)
+S.SwitchGallery = box(-160, -100, 420, 470, -826)
+S.SwitchStair = lean(V(-100, -826, 453), V(40, -930, 453), 12)
+-- (l) the stacks: two cooling stacks up out of the haze, their fan decks wider than the stacks, the flue between them,
+-- and the bus bridge's bay under the second
+S.StackA = box(-132, -68, 40, 104, -605)
+S.Flue = lean(V(-100, -605, 104), V(-100, -690, 230), 10)
+S.StackB = box(-132, -68, 230, 294, -690)
+S.BridgeBay = box(-122, -80, 284, 346, -770, 3)
+S.BusBridgeW2 = box(-158, -122, 324, 340, -770, 3)
+S.BusBridgeW1 = box(-80, -4, 324, 340, -770, 3)
+S.VaultStair = lean(V(-150, -770, 340), V(-150, -826, 436), 12)
+-- (j) the pump hall: a stair down the right wall, the bus bar gallery over the hall's mouth, the machines in the hall,
+-- the hall's floor, and the bus bridge across the well to the feed
+S.BusStair = lean(V(207, -520, 64), V(207, -590, 180), 12)
+S.BusGallery = box(196, 219, 180, 236, -590)
+S.Casing = box(240, 286, 264, 310, -718)
+S.HallFloor = box(222, 358, 238, 538, -770, 6)
+S.BusBridgeE = box(92, 222, 324, 340, -770, 3)
+-- (k) the lifts and the feed: the lifts' landing at the pump house, two cars stopped lower in the bank, the feed's
+-- deck where the bus bridge meets it, the loading house at the feed's foot
+S.LiftD = box(82, 120, 40, 108, -610)
+S.LiftE = box(82, 120, 114, 184, -626)
+S.LiftF = box(82, 120, 190, 230, -642)
+S.FeedEast = box(54, 92, 262, 342, -770, 3)
+S.FeedNorth = box(-4, 54, 316, 342, -770, 3)
+S.LoadHouse = box(56, 104, 250, 320, -855, 3)
+for name, piece in { Drive = "drive", DriveN = "drive", DriveE = "drive", SuctionMain = "main", VaultRoof = "vaultroof",
+	CableGallery = "gallery", SwitchRoof = "switchroof", SwitchGallery = "gallery", SwitchStair = "stair", StackA = "stack",
+	Flue = "flue", StackB = "stack", BridgeBay = "busbridge", BusBridgeW2 = "busbridge",
+	BusBridgeW1 = "busbridge", VaultStair = "stair", BusStair = "stair", BusGallery = "gallery", Casing = "casing",
+	HallFloor = "hall", BusBridgeE = "busbridge", LiftD = "lift", LiftE = "lift", LiftF = "lift", FeedEast = "feeddeck",
+	FeedNorth = "feeddeck", LoadHouse = "loadhouse" } do
+	S[name].piece = piece
+	S[name].stage = 3
+	-- dispatch, by degrees fewer: the stock lifts, the feed's deck and its loading house (the last of it touched)
+	S[name].works = not (name == "LiftD" or name == "LiftE" or name == "LiftF" or name == "FeedEast" or name == "FeedNorth" or name == "LoadHouse")
+end
+
 -- Holds: what would take a hook. kind is what Build/Proof makes there.
 local H = {}
 MouthWays.holds = H
@@ -165,6 +219,17 @@ H.LF1 = { at = V(100, -277, 184), kind = "eye" } -- the crosshead of the first l
 H.LF2 = { at = V(100, -370, 96), kind = "eye" }
 H.HD1 = { at = V(200, -416, 34), kind = "eye" } -- a hoist beam over the header, for the pumps' gear
 H.RF1 = { at = V(-70, -300, 300), kind = "eye" } -- a lifting eye cast into the underside of the store's raft
+-- stage 3
+H.PH1 = { at = V(-100, -512, 72), kind = "davit" } -- a davit on the pump house floor's edge, over the first stack
+H.SB2 = { at = V(-100, -682, 302), kind = "davit" } -- the second stack's fan deck davit, over the bus bridge's bay
+H.VB1 = { at = V(-132, -632, 400), kind = "eye" } -- a hoist beam out of the vaults' cornice, over the cable gallery
+H.SR1 = { at = V(-130, -728, 448), kind = "eye" } -- a hoist beam out of the switch house's roof, over its gallery
+H.HC1 = { at = V(244, -644, 256), kind = "hookBlock" } -- the pump hall crane's hook
+H.CL1 = { at = V(263, -711, 316), kind = "davit" } -- the davit on the machine's top deck
+H.LF3 = { at = V(100, -512, 72), kind = "davit" } -- a davit on the pump house floor's edge, over the lifts' first shaft
+H.FT1 = { at = V(90, -700, 270), kind = "eye" } -- a hoist beam out of the feed tower's east face
+H.FB1 = { at = V(100, -762, 290), kind = "eye" } -- a davit on the feed deck's edge, over the loading house
+H.LH1 = { at = V(80, -847, 244), kind = "eye" } -- the loading house's hoist beam, over the drive floor
 
 -- What stands in the way that is not a floor (the simulated flights must not pass through it).
 MouthWays.solids = {
@@ -268,14 +333,56 @@ edge("Y", "BridgeEnd", "BridgeMid", "run")
 edge("H", "Main", "Header", "run")
 edge("H", "Header", "Pumps", "lower", { hold = "HD1" })
 
+-- Stage 3, from the pump house to the drive floor. also: the other ways that share an edge where two ways have met.
+-- (i) the mains: the longest run, down the suction mains; the vaults; the switch house
+edge("I", "Pumps", "SuctionMain", "run")
+edge("I", "SuctionMain", "VaultRoof", "run")
+edge("I", "VaultRoof", "CableGallery", "lower", { hold = "VB1", start = V(-140, -640, 400) })
+edge("I", "CableGallery", "SwitchRoof", "drop", { start = V(-145, -720, 470), aim = V(-145, -736, 488) })
+edge("I", "SwitchRoof", "SwitchGallery", "lower", { hold = "SR1", start = V(-130, -736, 456) })
+edge("I", "SwitchGallery", "SwitchStair", "run", { also = { "L" } })
+edge("I", "SwitchStair", "DriveN", "run", { also = { "L" } })
+edge("I", "DriveN", "Drive", "run", { also = { "J", "K", "L" } })
+-- (l) the stacks: down onto the first stack's fan deck, down the flue to the second, onto the bus bridge, down the
+-- vaults' stair
+edge("L", "Pumps", "StackA", "lower", { hold = "PH1", start = V(-100, -520, 64) })
+edge("L", "StackA", "Flue", "run")
+edge("L", "Flue", "StackB", "run")
+edge("L", "StackB", "BridgeBay", "lower", { hold = "SB2" })
+edge("L", "BridgeBay", "BusBridgeW2", "run")
+edge("L", "BusBridgeW2", "VaultStair", "run")
+edge("L", "VaultStair", "SwitchGallery", "run")
+-- (j) the pump hall: the bus stair, the swing on the hall crane, down off a machine, across the great span
+edge("J", "Pumps", "BusStair", "run")
+edge("J", "BusStair", "BusGallery", "run")
+edge("J", "BusGallery", "Casing", "swing", { hold = "HC1", jumped = true, start = V(207, -590, 236) })
+edge("J", "Casing", "HallFloor", "lower", { hold = "CL1" })
+edge("J", "HallFloor", "BusBridgeE", "run")
+edge("J", "BusBridgeE", "FeedEast", "run")
+-- (k) the lifts and the feed: down onto a car stopped in the bank, down the cars stopped each a little lower, across to
+-- the feed, down its loading house
+edge("K", "Pumps", "LiftD", "lower", { hold = "LF3", start = V(100, -520, 64) })
+edge("K", "LiftD", "LiftE", "drop", { start = V(100, -610, 108), aim = V(100, -626, 124) })
+edge("K", "LiftE", "LiftF", "drop", { start = V(100, -626, 184), aim = V(100, -642, 200) })
+edge("K", "LiftF", "FeedEast", "swing", { hold = "FT1", jumped = true })
+edge("K", "FeedEast", "LoadHouse", "lower", { hold = "FB1", also = { "J" } })
+edge("K", "LoadHouse", "DriveE", "lower", { hold = "LH1", also = { "J" } })
+edge("K", "DriveE", "DriveN", "run", { also = { "J" } })
+-- the crossing: from the feed's deck round onto its north face, where the bus bridge goes on west to the stacks' way
+edge("Z", "FeedEast", "FeedNorth", "run")
+edge("L", "FeedNorth", "BusBridgeW1", "run")
+edge("L", "BusBridgeW1", "BridgeBay", "run")
+
 MouthWays.WAYS = {
 	A = "the crane line", B = "the racks", C = "the freight floors", D = "the offices",
 	E = "the basement", F = "the feed", G = "the lifts", H = "the main",
+	I = "the mains", J = "the pump hall", K = "the feed's foot", L = "the stacks",
 }
 -- Each stage's ways: where they start, where they meet
 MouthWays.STAGES = {
 	{ from = "Apron", to = "Quay", ways = { "A", "B", "C", "D" }, cross = "X" },
 	{ from = "Quay", to = "Pumps", ways = { "E", "F", "G", "H" }, cross = "Y" },
+	{ from = "Pumps", to = "Drive", ways = { "I", "J", "K", "L" }, cross = "Z" },
 }
 -- The eye of someone standing at the apron's edge, and each way's first piece (seen from there)
 MouthWays.EDGE_EYE = V(0, 5.5, -1.5)
@@ -295,6 +402,11 @@ MouthWays.LOGS = {
 		.. "Two and five running. Three seized again; freed it with the bar.\n"
 		.. "The water comes back up warmer every shift.\n"
 		.. "Whatever it cools down there, nobody asked us either. We keep them turning.",
+	"DRIVE FLOOR · SHIFT BOOK\n"
+		.. "Both motors on the feed. Boot wheel greased, chain tension good.\n"
+		.. "Mara's crew pulled the feed's breakers at the switch house again. It kept turning.\n"
+		.. "Breakers back in before day shift. Don't write that down.\n"
+		.. "They say it goes on down a long way under us. Nobody on this floor has seen the bottom.",
 }
 
 -- Every place to stand and every solid, as boxes the flights must not pass through (the two ends of an edge are
@@ -321,6 +433,11 @@ function MouthWays.prove(edge, Reach)
 	local hold = edge.hold and H[edge.hold]
 	local solids = solidsFor(edge)
 	local kind = edge.kind
+	-- a rope taken from a chosen place on a big floor (start): the step off is made there, not from the floor's middle
+	if edge.start and (kind == "lower" or kind == "swing") then
+		local p = edge.start
+		from = box(p.X - 0.5, p.X + 0.5, p.Z - 0.5, p.Z + 0.5, p.Y)
+	end
 	if kind == "drop" or kind == "jump" then
 		return Reach.jump(from, to, kind == "jump", solids, edge.aim, edge.start)
 	elseif kind == "wallrun" then
@@ -348,14 +465,19 @@ function MouthWays.prove(edge, Reach)
 	return false, "unknown kind " .. kind, {}
 end
 
--- The ways that reach the quay from the apron (or to from from) by their own edges alone.
+-- Whether an edge is one of a way's: its own, or shared with it where two ways have met (also).
+function MouthWays.on(e, way: string): boolean
+	return e.way == way or (e.also ~= nil and table.find(e.also, way) ~= nil)
+end
+
+-- The ways that reach the quay from the apron (or to from from) by their own edges alone (and those shared with them).
 function MouthWays.connected(way: string, from: string?, to: string?): boolean
 	local start = from or "Apron"
 	local seen, list = { [start] = true }, { start }
 	while #list > 0 do
 		local at = table.remove(list)
 		for _, e in E do
-			if e.way == way and e.from == at and not seen[e.to] then
+			if MouthWays.on(e, way) and e.from == at and not seen[e.to] then
 				seen[e.to] = true
 				table.insert(list, e.to)
 			end

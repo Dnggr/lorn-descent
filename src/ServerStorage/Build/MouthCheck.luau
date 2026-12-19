@@ -96,12 +96,12 @@ return function()
 		end
 	end
 
-	-- Stage 2: from the eye of someone at each take-off, the place the way comes down on can be seen (rays to points
+	-- Stages 2 and 3: from the eye of someone at each take-off, the place the way comes down on can be seen (rays to points
 	-- round where it comes down; the stand itself, or the hold it is reached by, must be hit by some of them)
 	local looked, blind = 0, 0
 	for _, edge in W.edges do
 		local from, to = W.stands[edge.from], W.stands[edge.to]
-		if not (to.stage == 2 and edge.kind ~= "run" and edge.kind ~= "slide") then
+		if not ((to.stage or 1) >= 2 and edge.kind ~= "run" and edge.kind ~= "slide") then
 			continue
 		end
 		local goal = edge.aim or (edge.hold and W.holds[edge.hold].at) or to.cf.Position
@@ -149,7 +149,7 @@ return function()
 			table.insert(problems, `way {way}: its first piece ({name}) cannot be seen from the edge`)
 		end
 	end
-	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; stage 2 landings seen from their take-offs: %d of %d",
+	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; later landings seen from their take-offs: %d of %d",
 		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0, looked - blind, looked)
 	return problems, summary
 end
