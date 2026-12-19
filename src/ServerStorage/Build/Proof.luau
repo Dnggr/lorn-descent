@@ -9,6 +9,7 @@ local W = require(script.Parent.MouthWays)
 local Works = require(script.Parent.Works)
 local MouthDeep = require(script.Parent.MouthDeep)
 local MouthGrain = require(script.Parent.MouthGrain)
+local MouthWorks = require(script.Parent.MouthWorks)
 
 local V = Vector3.new
 local S, H = W.stands, W.holds
@@ -142,8 +143,8 @@ local function landing(edge): Vector3
 	return onTop(to, toward, 1)
 end
 local function takeoff(edge): Vector3
-	if edge.start and S[edge.to].stage == 3 then
-		return edge.start -- (from a big floor, a stage 3 rope is taken from a chosen place on its edge)
+	if edge.start and (S[edge.to].stage or 0) >= 3 then
+		return edge.start -- (from a big floor, a rope in stage 3 or 4 is taken from a chosen place on its edge)
 	end
 	return onTop(S[edge.from], landing(edge), 1)
 end
@@ -492,11 +493,17 @@ return function()
 	-- (the right wall stands open from -776 to -560 between z 236 and 540, where the pump hall is cut into it: Build/
 	-- MouthDeep builds the hall; the wall is built over it, under it, and either side of it)
 	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, 0, -560, { RUN_RIGHT })
-	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, -776, deep, {})
+	-- (and from -900 to -1146 it stands open again, where the turbine hall is cut back into it: Build/MouthWorks)
+	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, -776, -900, {})
+	works:pitWall(V(pit.x1, 0, 280), -Vector3.xAxis, 760, -1146, deep, {})
 	works:rim(V(pit.x1, -776, -100), V(pit.x1 + 40, -560, 236))
 	works:rim(V(pit.x1, -776, 540), V(pit.x1 + 40, -560, 660))
-	works:pitWall(V(0, 0, pit.z1), -Vector3.zAxis, 440, 0, deep, {})
-	works:pitWall(V(0, -6, pit.z0), Vector3.zAxis, 440, -6, deep, {})
+	-- (the far wall stands open from -936 to -1290, the bus bar cathedral; the near wall from -1060 to -1290, the
+	-- settling basins: Build/MouthWorks)
+	works:pitWall(V(0, 0, pit.z1), -Vector3.zAxis, 440, 0, -936, {})
+	works:pitWall(V(0, -1290, pit.z1), -Vector3.zAxis, 440, -1290, deep, {})
+	works:pitWall(V(0, -6, pit.z0), Vector3.zAxis, 440, -6, -1060, {})
+	works:pitWall(V(0, -1290, pit.z0), Vector3.zAxis, 440, -1290, deep, {})
 	works:rim(V(pit.x0, deep - 20, pit.z0), V(pit.x1, deep, pit.z1)) -- the floor of the pit, never seen
 	task.wait()
 
@@ -634,9 +641,9 @@ return function()
 
 	-- The lift guide rails in the far right corner, running down into the haze
 	for _, x in { 196, 206 } do
-		works:block("GuideRail", "steel", V(x - 0.6, -2040, 553), V(x + 0.6, 0, 556))
+		works:block("GuideRail", "steel", V(x - 0.6, -936, 553), V(x + 0.6, 0, 556)) -- (down to the cathedral's roof)
 	end
-	for y = -20, -1500, -36 do
+	for y = -20, -920, -36 do
 		works:block("RailBracket", "rust", V(194, y - 1, 555), V(208, y + 1, pit.z1), false)
 	end
 
@@ -884,6 +891,17 @@ return function()
 
 	-- STAGE 3: from the pump house down to the drive floor at the feed's foot (Build/MouthDeep)
 	MouthDeep(works, W, {
+		pad = function(name: string, at: Vector3)
+			return pad(works, name, at)
+		end,
+		log = function(name: string, cf: CFrame, size: Vector3, object: string, text: string)
+			log(name, "paint", cf, size, object, text)
+		end,
+	})
+	task.wait()
+
+	-- STAGE 4: from the drive floor down to the intake floor, the Works proper (Build/MouthWorks)
+	MouthWorks(works, W, {
 		pad = function(name: string, at: Vector3)
 			return pad(works, name, at)
 		end,

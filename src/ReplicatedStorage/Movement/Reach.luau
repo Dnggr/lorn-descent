@@ -312,6 +312,121 @@ function Reach.swing(from, to, anchor: Vector3, jumped: boolean, solids, aim: Ve
 	return true, nil, facts
 end
 
+-- Swings in sequence, hook to hook without landing: run off the lip of from toward aim (or the first hold), hook
+-- the first hold, let go, hook the second a moment after (FIRE_NEXT), let go of it onto to. Fair when the let-go
+-- of the first has a window of WINDOW within which the second still has a window of WINDOW (played the same way as
+-- a single swing). solids are cut down to those near the flight first: this flies many times.
+Reach.FIRE_NEXT = 0.12 -- seconds after letting go of one hold the next is fired at (a key pressed again at once)
+local function near(solids, points: { Vector3 }, pad: number)
+	local lo, hi = points[1], points[1]
+	for _, p in points do
+		lo, hi = lo:Min(p), hi:Max(p)
+	end
+	lo -= Vector3.one * pad
+	hi += Vector3.one * pad
+	local list = {}
+	for _, solid in solids do
+		local r = solid.size.Magnitude / 2
+		local c = solid.cf.Position
+		if c.X + r >= lo.X and c.X - r <= hi.X and c.Y + r >= lo.Y and c.Y - r <= hi.Y and c.Z + r >= lo.Z and c.Z - r <= hi.Z then
+			table.insert(list, solid)
+		end
+	end
+	return list
+end
+function Reach.chain(from, to, anchors: { Vector3 }, jumped: boolean, solids, aim: Vector3?)
+	local first, second = anchors[1], anchors[2]
+	local goal = aim or first
+	local edge = lip(from, goal)
+	local dir = Vector3.new(goal.X - edge.X, 0, goal.Z - edge.Z).Unit
+	local start = edge + Vector3.yAxis * HOVER
+	local facts = { edge = edge, reach = (first - start).Magnitude, window = 0 }
+	if facts.reach > Reach.HOOK then
+		return false, string.format("the first hold is %.0f away, more than %.0f", facts.reach, Reach.HOOK), facts
+	end
+	local _, toTop = top(to)
+	solids = near(solids, { start, first, second, toTop.Position }, 60)
+	local v = dir * C.SprintSpeed + Vector3.yAxis * (if jumped then C.JumpSpeed else 0)
+	local lastWhy = "never lands"
+	local STEP = DT * 3
+	for _, hookAt in { 0.05, 0.2, 0.35 } do
+		local best, run, bestFacts = 0, 0, nil
+		for release = hookAt + 0.2, hookAt + 2.6, STEP do
+			local r1 = Reach.fly(start, v, { solids = solids, anchor = first, hookAt = hookAt, release = release, limit = release + DT })
+			local good = false
+			if r1.why == "falls short" and #r1.path >= 2 then
+				local p = r1.path[#r1.path]
+				local vel = (p - r1.path[#r1.path - 1]) / DT
+				if (second - p).Magnitude <= Reach.HOOK then
+					-- the second swing: its let-go must have a window of its own
+					local best2, run2, facts2 = 0, 0, nil
+					for release2 = Reach.FIRE_NEXT + 0.2, Reach.FIRE_NEXT + 2.6, STEP do
+						local r2 = Reach.fly(p, vel, { target = to, solids = solids, anchor = second, hookAt = Reach.FIRE_NEXT, release = release2, limit = release2 + 3 })
+						local what = string.format("let go of the first at %.2f, the second at %.2f", release, release2)
+						local ok, why = judge(r2, what)
+						if ok then
+							ok, why = settles(to, r2.path, what)
+						end
+						if ok then
+							run2 += STEP
+							if run2 > best2 then
+								best2 = run2
+								facts2 = r2
+							end
+						else
+							run2 = 0
+							lastWhy = why
+							if r2.why == "hold out of reach" or r2.why == "hook tears" then
+								break
+							end
+						end
+					end
+					if best2 >= Reach.WINDOW then
+						good = true
+						if not bestFacts or best2 > (bestFacts.window2 or 0) then
+							local path = table.clone(r1.path)
+							for _, q in facts2.path do
+								table.insert(path, q)
+							end
+							bestFacts = { path = path, impact = facts2.impact, release = release, window2 = best2 }
+						end
+					end
+				else
+					lastWhy = string.format("let go of the first at %.2f: the second hold is out of reach", release)
+				end
+			elseif r1.why then
+				lastWhy = "the first swing: " .. r1.why
+				if r1.why == "hold out of reach" or r1.why == "hook tears" then
+					break
+				end
+			end
+			if good then
+				run += STEP
+				best = math.max(best, run)
+			else
+				run = 0
+			end
+		end
+		if best > facts.window and bestFacts then
+			facts.window, facts.hookAt = best, hookAt
+			facts.path, facts.release, facts.impact, facts.window2 = bestFacts.path, bestFacts.release, bestFacts.impact, bestFacts.window2
+		end
+	end
+	if facts.window < Reach.WINDOW then
+		return false, string.format("let-go window of the first hold %.2f s (%s)", facts.window, lastWhy), facts
+	end
+	-- the first hook fired early and held must not swing the body into what is below
+	for _, hookAt in Reach.EARLY do
+		local r = Reach.fly(start, v, { target = to, solids = solids, anchor = first, hookAt = hookAt, limit = 6 })
+		local last, before = r.path[#r.path], r.path[math.max(#r.path - 1, 1)]
+		local fall = if r.landed then r.impact else -(last.Y - before.Y) / DT
+		if (r.landed or string.sub(r.why or "", 1, 4) == "hits") and fall > C.SafeImpact then
+			return false, string.format("fired at %.2f and held, the rope is too long: the body comes down at %.0f", hookAt, fall), facts
+		end
+	end
+	return true, nil, facts
+end
+
 -- A wall-run: jump at start (a point on the floor at the lip, hard by the wall) along the wall (normal points out
 -- of it), run it, and land on to. Fair when it is made whether the run catches at once or a quarter second late.
 function Reach.wallRun(start: Vector3, to, wall, normal: Vector3, solids)

@@ -201,14 +201,14 @@ return function(works, W, ctx)
 	works:block("DrumStand", "rust", V(-204, -640, 345), V(-196, -638, 355))
 	face(V(-160, 0, pit.z0), V(-160, 0, pit.z1), Vector3.xAxis, -644, -1300, 22)
 	-- the switch house, stepping in from the far wall: its roof the switchyard, its face the switch rooms' windows
-	root(works:block("SwitchMass", "wall", V(-160, deep, 470), V(pit.x1, -740, pit.z1)))
+	root(works:block("SwitchMass", "wall", V(-160, -946, 470), V(pit.x1, -740, pit.z1))) -- (the cathedral under it: Build/MouthWorks)
 	works:stand("SwitchRoof", "slab", S.SwitchRoof)
 	works:block("SwitchRoofSlab", "slab", V(100, -740, 470), V(pit.x1, -736, pit.z1))
 	for x = -150, 96, 22 do
 		works:block("RoofBracket", "concrete", V(x - 1.2, -748, 457), V(x + 1.2, -740, 470))
 	end
 	works:block("RoofFascia", "concrete", V(-158, -742, 455.6), V(100, -740, 457), false)
-	face(V(-160, 0, 470), V(pit.x1, 0, 470), -Vector3.zAxis, -740, -1300, 24)
+	face(V(-160, 0, 470), V(pit.x1, 0, 470), -Vector3.zAxis, -740, -946, 24) -- (the cathedral under it)
 	-- the switch room windows, lit: a strip under the roof and one over the drive floor
 	for _, y in { -770, -870 } do
 		for x = -120, 190, 34 do
@@ -462,7 +462,7 @@ return function(works, W, ctx)
 			works:block("HouseBand", "concrete", V(55.4, y - 0.8, 261.4), V(104.6, y + 0.8, 262), false)
 		end
 		works:stand("LoadHouse", "slab", S.LoadHouse)
-		works:block("HouseRoof", "slab", V(56, -858, 320), V(104, -855, 330))
+		works:stand("HouseRoofN", "slab", S.HouseRoofN) -- (where the stock chute goes off it)
 		-- the doorway: dark inside, a steel frame and lintel, the door slid half across on its track
 		works:block("Doorway", "dark", V(66, y0, 263.4), V(94, y0 + 22, 263.6), false).CastShadow = false
 		for _, x in { 65, 94 } do
@@ -608,7 +608,7 @@ return function(works, W, ctx)
 	do
 		local a, b = W.ONWARD, W.ONWARD + V(0, -70, -96)
 		local s = W.lean(a, b, 10)
-		works:part("OnwardStair", "grating", s.cf, s.size).Transparency = 1
+		works:stand("OnwardStair", "grating", S.OnwardStair, true)
 		local n = math.floor(s.size.Z / 1.6)
 		local look, up = s.cf.LookVector, s.cf.UpVector
 		for i = 0, n - 1 do
@@ -621,19 +621,12 @@ return function(works, W, ctx)
 			works:railing(a + off * 0.95, b + off * 0.95)
 		end
 		local landing = b + V(0, 0, -14)
-		works:block("OnwardLanding", "grating", V(-160, b.Y - 1, landing.Z - 14), V(landing.X + 6, b.Y, b.Z + 1))
+		works:stand("OnwardLanding", "grating", S.OnwardLanding)
 		for z = landing.Z - 12, b.Z, 10 do
 			works:block("LandingBeam", "rust", V(-160, b.Y - 3, z - 0.5), V(landing.X + 6, b.Y - 1, z + 0.5))
 		end
 		works:block("StairHanger", "rust", V(a.X - 0.5, a.Y - 8, a.Z - 2), V(a.X + 0.5, a.Y, a.Z))
-		-- the main the landing serves, on down the vaults' face into the haze
-		for _, dz in { -3.6, 3.6 } do
-			works:cylinder("OnwardMain", "steel", V(-153, b.Y - 6, landing.Z + dz), V(-153, b.Y - 300, landing.Z - 200 + dz), 6)
-		end
-		for t = 0.15, 0.95, 0.2 do
-			local p = V(-153, b.Y - 6 - 294 * t, landing.Z - 200 * t)
-			works:block("MainClamp", "rust", V(-160, p.Y - 1, p.Z - 6), V(-149, p.Y + 1, p.Z + 6))
-		end
+		-- (the main the landing serves, on down the vaults' face: Build/MouthWorks, the supply main)
 	end
 
 	--------------------------------------------------------------------------------------------------------------

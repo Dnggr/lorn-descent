@@ -110,6 +110,14 @@ Chapters.proof = {
 		Exposure = 1.05, Density = 0.058, Haze = 0.7, Contrast = 0.28, Saturation = -0.55,
 		Ambient = rgb(225, 225, 225), OutdoorAmbient = rgb(225, 225, 225),
 	},
+	-- Under the drive floor (stage 4) the halls open out 500 and more across, under roofs that keep the sun off: the
+	-- near is let darker still and the air thinner, so the halls' far walls read lined and the red the Works runs on
+	-- (its lamps, the glow up the throat) carries. Faded in under the drive floor (from to to).
+	deepest = {
+		from = -960, to = -1060,
+		Exposure = 0.9, Density = 0.046, Haze = 0.5, Contrast = 0.32, Saturation = -0.45,
+		Ambient = rgb(200, 200, 200), OutdoorAmbient = rgb(205, 205, 205),
+	},
 }
 
 function Chapters.inProof(position: Vector3?): boolean
@@ -130,13 +138,14 @@ function Chapters.moodFor(y: number, position: Vector3?)
 			local value = mood[key]
 			mood[key] = if typeof(value) == "Color3" then value:Lerp(target, deep) else value + (target - value) * deep
 		end
-		local deeper = Chapters.proof.deeper
-		local down = math.clamp((deeper.from - position.Y) / (deeper.from - deeper.to), 0, 1)
-		if down > 0 then
-			for key, target in deeper do
-				local value = mood[key]
-				if value ~= nil then
-					mood[key] = if typeof(value) == "Color3" then value:Lerp(target, down) else value + (target - value) * down
+		for _, stop in { Chapters.proof.deeper, Chapters.proof.deepest } do
+			local down = math.clamp((stop.from - position.Y) / (stop.from - stop.to), 0, 1)
+			if down > 0 then
+				for key, target in stop do
+					local value = mood[key]
+					if value ~= nil and key ~= "from" and key ~= "to" then
+						mood[key] = if typeof(value) == "Color3" then value:Lerp(target, down) else value + (target - value) * down
+					end
 				end
 			end
 		end

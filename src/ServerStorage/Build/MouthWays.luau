@@ -196,6 +196,104 @@ for name, piece in { Drive = "drive", DriveN = "drive", DriveE = "drive", Suctio
 	S[name].works = not (name == "LiftD" or name == "LiftE" or name == "LiftF" or name == "FeedEast" or name == "FeedNorth" or name == "LoadHouse")
 end
 
+-- Stage 3's lowerings after a play, made into moves: off the lift car on the feed's hoist beam and let go onto
+-- the beam's walkway, down off it to the feed's deck; off the deck across the roofs of a bank of stopped lift cars
+-- to the loading house's roof; down the stock chute off its roof to the drive floor; down the deck chute
+-- off the pump's top deck to the hall's floor.
+S.TowerFoot = box(58, 84, 312, 336, -756, 2)
+-- (the cars of a bank of stock lifts stopped each 8 lower than the last, out from the loading house, either row in
+-- turn; from the last the stock chute that fed the bank goes down to the drive floor)
+local function car(i: number): (number, number, boolean)
+	local x0 = 111 + 11 * (i - 1)
+	return x0, x0 + 19, i % 2 == 1
+end
+MouthWays.liftCar = car
+for i = 1, 5 do
+	local x0, x1, far = car(i)
+	S["LiftStep" .. i] = box(x0, x1, if far then 288 else 258, if far then 312 else 280, -770 - 8 * i, 2)
+end
+S.BankChute = lean(V(164, -810, 312), V(90, -930, 465), 10)
+S.HouseRoofN = box(56, 104, 320, 330, -855, 3)
+S.LoadChute = lean(V(80, -855, 330), V(80, -930, 446), 10)
+S.DeckChute = lean(V(263, -718, 310), V(263, -770, 380), 10)
+local jobB = { TowerFoot = "towerwalk", HouseRoofN = "houseroof", LoadChute = "chute", DeckChute = "chute" }
+for i = 1, 5 do
+	jobB["LiftStep" .. i] = "liftstep"
+end
+jobB.BankChute = "chute"
+for name, piece in jobB do
+	S[name].piece = piece
+	S[name].stage = 3
+	S[name].works = not (name == "HouseRoofN" or name == "LoadChute" or name:sub(1, 5) == "Tower") -- (dispatch's: the feed's and the house's)
+end
+
+-- Stage 4: the Works proper. Under the drive floor the well opens out: the turbine hall cut back into the right wall,
+-- the settling basins into the near wall, the bus bar cathedral under the switch house and on past the far wall. The
+-- five ways go along and across it, by the mains, the cranes and galleries, the generators' tops, the exchanger banks
+-- and the bus galleries, and meet in the throat where the well narrows, at the intake floor.
+MouthWays.INTAKE = -1450 -- the intake floor at the bottom of the throat, where the five ways of stage 4 meet
+MouthWays.INTAKE_PAD = V(150, MouthWays.INTAKE, 100) -- its checkpoint
+MouthWays.ONWARD4 = V(140, MouthWays.INTAKE, 136) -- the head of the stair on down off its far edge (not a way yet)
+MouthWays.THROAT = { x0 = 130, x1 = 220, z0 = 64, z1 = 470, top = -1260 } -- where the well narrows
+-- (m) the main: down the stair seen from the drive floor, the supply main down the vaults' face to the basins, along
+-- the basins' front, the penstock into the turbine hall, its floor, the throat's ramps
+S.OnwardStair = lean(V(-140, -930, 350), V(-140, -1000, 254), 10)
+S.OnwardLanding = box(-160, -134, 226, 255, -1000, 1)
+S.SupplyMain = lean(V(-146, -1000, 226), V(-146, -1090, 0), 10)
+S.BasinWalk = box(-160, 30, -14, 0, -1090, 4)
+S.BasinWalk2 = box(46, 214, -14, 0, -1092, 4)
+S.Penstock = lean(V(207, -1092, -7), V(300, -1120, -7), 8)
+S.TurbineFloor = box(222, 378, -178, 538, -1120, 6)
+S.RampA = lean(V(223, -1120, 440), V(140, -1190, 125), 10)
+S.LandN = box(132, 168, 66, 140, -1190, 3)
+S.RampB = lean(V(160, -1190, 100), V(206, -1260, 450), 10)
+S.LandF = box(194, 218, 444, 470, -1260, 3)
+S.RampC = lean(V(212, -1260, 446), V(190, -1450, 100), 10)
+S.Intake = box(132, 218, 66, 136, MouthWays.INTAKE, 6)
+-- (n) the hall: off the drive floor onto the well crane, along the turbine hall's crane runway, swung across the hall
+-- on the crane's hooks to the control gallery's balcony, over the generators' tops, down their stair to the floor
+S.CraneWell = box(106, 221, 410, 416, -945)
+S.CraneRunway = box(222, 230, 24, 580, -946)
+S.ControlBalcony = box(342, 368, 30, 530, -972)
+S.Gen3 = box(300, 340, 447, 483, -988)
+S.Gen2 = box(300, 340, 395, 431, -992)
+S.Gen1 = box(300, 340, 343, 379, -996)
+S.Gen0 = box(300, 340, 291, 327, -1000)
+S.GenStair = lean(V(320, -1000, 291), V(320, -1120, 120), 10)
+-- (p) the exchangers: down the cable chute off the drive floor onto the exchanger bank, along it, down onto the bank
+-- on the near wall, along the wall past the lift shaft, into the hall's near end, down the second penstock
+S.CableChute = lean(V(-37, -930, 350), V(-37, -1014, 240), 8)
+S.HX1 = box(-46, -28, 30, 250, -1014)
+S.HX2a = box(-150, 71.5, 1, 22, -1024)
+S.HX2b = box(104, 221, 1, 14, -1030)
+S.HX2c = box(221, 300, -20, 40, -1030) -- (where the bank goes on into the hall's near end, wider: past the lift posts)
+S.Penstock2 = lean(V(250, -1030, 8), V(250, -1120, 154), 10)
+-- (r) the vaults: from the stair's landing along the vaults' face into the cathedral, along its far wall, down its
+-- bus chutes to its floor, onto the throat's far landing
+S.VaultGallery = box(-160, -146, 255, 690, -1000)
+S.CathFar1 = box(-146, 24, 684, 700, -1000)
+S.CathFar2 = box(58, 214, 684, 700, -1006)
+S.BusChute = lean(V(206, -1006, 690), V(206, -1130, 512), 10)
+S.BusDeck = box(186, 218, 474, 514, -1130)
+S.BusChute2 = lean(V(188, -1130, 490), V(0, -1260, 490), 10)
+S.CathFloor = box(-158, 218, 470, 698, -1260, 6)
+-- (q) the bus bars: off the crane runway's far end into the cathedral, across it hook to hook among the insulator
+-- strings to the bus bars' junction deck, over onto the far wall's gallery (on with the vaults' way)
+S.CathEast = box(190, 218, 562, 670, -962)
+S.BusIsland = box(42, 90, 624, 670, -990)
+-- (u) the sluice, the harder line: off the basins' front onto the sluice and down it into the throat
+S.Sluice = lean(V(176, -1098, 2), V(173, -1210, 200), 10)
+for name, piece in { OnwardStair = "stair", OnwardLanding = "landing", SupplyMain = "main", BasinWalk = "basinwalk", BasinWalk2 = "basinwalk",
+	Penstock = "penstock", TurbineFloor = "turbinefloor", RampA = "ramp", LandN = "landing", RampB = "ramp", LandF = "landing", RampC = "ramp",
+	Intake = "intake", CraneWell = "wellcrane", CraneRunway = "runway", ControlBalcony = "balcony", Gen3 = "generator", Gen2 = "generator",
+	Gen1 = "generator", Gen0 = "generator", GenStair = "stair", CableChute = "chute", HX1 = "exchanger", HX2a = "exchanger", HX2b = "exchanger", HX2c = "exchanger",
+	Penstock2 = "penstock", VaultGallery = "gallery", CathFar1 = "gallery", CathFar2 = "gallery", BusChute = "chute", BusDeck = "busdeck",
+	BusChute2 = "chute", CathFloor = "cathfloor", CathEast = "gallery", BusIsland = "busdeck", Sluice = "sluice" } do
+	S[name].piece = piece
+	S[name].stage = 4
+	S[name].works = true
+end
+
 -- Holds: what would take a hook. kind is what Build/Proof makes there.
 local H = {}
 MouthWays.holds = H
@@ -230,6 +328,13 @@ H.LF3 = { at = V(100, -512, 72), kind = "davit" } -- a davit on the pump house f
 H.FT1 = { at = V(80, -686, 284), kind = "eye" } -- a hoist beam out of the feed tower's east face, over its deck
 H.FB1 = { at = V(100, -762, 290), kind = "eye" } -- a davit on the feed deck's edge, over the loading house
 H.LH1 = { at = V(80, -847, 244), kind = "eye" } -- the loading house's hoist beam, over the drive floor
+-- stage 4
+H.HT1 = { at = V(280, -930, 60), kind = "hookBlock" } -- the turbine hall crane's first hook
+H.HT2 = { at = V(336, -936, 60), kind = "hookBlock" } -- its second trolley's hook, let down further
+H.HQ1 = { at = V(140, -946, 643), kind = "eye" } -- the yoke of an insulator string in the cathedral
+H.HQ2 = { at = V(86, -950, 643), kind = "eye" }
+H.RW1 = { at = V(240, -944, 20), kind = "eye" } -- a lifting eye under the end of the crane runway
+H.VX1 = { at = V(-88, -946, 232), kind = "eye" } -- under the pipe bridge between the second stack and the caisson
 
 -- What stands in the way that is not a floor (the simulated flights must not pass through it).
 MouthWays.solids = {
@@ -356,7 +461,8 @@ edge("L", "VaultStair", "SwitchGallery", "run")
 edge("J", "Pumps", "BusStair", "run")
 edge("J", "BusStair", "BusGallery", "run")
 edge("J", "BusGallery", "Casing", "swing", { hold = "HC1", jumped = true, start = V(207, -590, 236) })
-edge("J", "Casing", "HallFloor", "lower", { hold = "CL1" })
+edge("J", "Casing", "DeckChute", "run") -- (was a lowering on CL1: down the deck's chute instead)
+edge("J", "DeckChute", "HallFloor", "run")
 edge("J", "HallFloor", "BusBridgeE", "run")
 edge("J", "BusBridgeE", "FeedEast", "run")
 -- (k) the lifts and the feed: down onto a car stopped in the bank, down the cars stopped each a little lower, across to
@@ -364,25 +470,103 @@ edge("J", "BusBridgeE", "FeedEast", "run")
 edge("K", "Pumps", "LiftD", "lower", { hold = "LF3", start = V(100, -520, 64) })
 edge("K", "LiftD", "LiftE", "drop", { start = V(100, -610, 108), aim = V(100, -626, 124) })
 edge("K", "LiftE", "LiftF", "drop", { start = V(100, -626, 184), aim = V(100, -642, 200) })
-edge("K", "LiftF", "FeedEast", "swing", { hold = "FT1", jumped = true })
-edge("K", "FeedEast", "LoadHouse", "lower", { hold = "FB1", also = { "J" } })
-edge("K", "LoadHouse", "DriveE", "lower", { hold = "LH1", also = { "J" } })
+-- (played: the long free fall from the car to the deck, and the two lowerings after it, were waits. Now: let go of
+-- the swing onto the hoist beam's walkway, down off it to the deck, down the lift bank's landings to the house's
+-- roof, down its stock chute)
+edge("K", "LiftF", "TowerFoot", "swing", { hold = "FT1", jumped = true })
+edge("K", "TowerFoot", "FeedEast", "drop", { start = V(70, -756, 312), aim = V(70, -770, 296) })
+edge("K", "FeedEast", "LiftStep1", "jump", { start = V(92, -770, 304), aim = V(120, -778, 304), also = { "J" } })
+for i = 1, 4 do
+	local x0, _, far = car(i)
+	local nx0 = car(i + 1)
+	local y = -770 - 8 * i
+	edge("K", "LiftStep" .. i, "LiftStep" .. (i + 1), "jump", { start = V(x0 + 15, y, if far then 288 else 280),
+		aim = V(nx0 + 9.5, y - 8, if far then 268 else 300), also = { "J" } })
+end
+edge("K", "LiftStep5", "BankChute", "run", { also = { "J" } })
+edge("K", "BankChute", "DriveE", "run", { also = { "J" } })
+-- (the loading house, the last of dispatch, by its davit off the feed's deck: a line of the pump hall's way)
+edge("J", "FeedEast", "LoadHouse", "lower", { hold = "FB1" })
+edge("J", "LoadHouse", "HouseRoofN", "run")
+edge("J", "HouseRoofN", "LoadChute", "run")
+edge("J", "LoadChute", "DriveE", "run")
 edge("K", "DriveE", "DriveN", "run", { also = { "J" } })
 -- the crossing: from the feed's deck round onto its north face, where the bus bridge goes on west to the stacks' way
 edge("Z", "FeedEast", "FeedNorth", "run")
 edge("L", "FeedNorth", "BusBridgeW1", "run")
 edge("L", "BusBridgeW1", "BridgeBay", "run")
 
+-- Stage 4, from the drive floor to the intake floor. The ways branch and merge: the main and the exchangers meet the
+-- hall's way on the turbine hall's floor and go on by the throat's ramps; the sluice leaves the main at the basins
+-- and rejoins it in the throat; the bus bars leave the hall's way at the crane runway and join the vaults' way on the
+-- cathedral's far wall; those two meet the rest at the throat's far landing. W: where one way can be left for another.
+-- (m) the main
+edge("M", "Drive", "OnwardStair", "run", { also = { "R" } })
+edge("M", "OnwardStair", "OnwardLanding", "run", { also = { "R" } })
+edge("M", "OnwardLanding", "SupplyMain", "run")
+edge("M", "SupplyMain", "BasinWalk", "run")
+edge("M", "BasinWalk", "BasinWalk2", "jump", { aim = V(62, -1092, -7) })
+edge("M", "BasinWalk2", "Penstock", "run")
+edge("M", "Penstock", "TurbineFloor", "run")
+edge("M", "TurbineFloor", "RampA", "run", { also = { "N", "P" } })
+edge("M", "RampA", "LandN", "run", { also = { "N", "P" } })
+edge("M", "LandN", "RampB", "run", { also = { "N", "P" } })
+edge("M", "RampB", "LandF", "run", { also = { "N", "P", "U" } })
+edge("M", "LandF", "RampC", "run", { also = { "N", "P", "Q", "R", "U" } })
+edge("M", "RampC", "Intake", "run", { also = { "N", "P", "Q", "R", "U" } })
+-- (n) the hall: from the drive floor's pad across the floor to its east side
+edge("N", "Drive", "DriveN", "run", { also = { "Q" } })
+edge("N", "DriveN", "DriveE", "run", { also = { "Q" } })
+edge("N", "DriveE", "CraneWell", "drop", { start = V(104, -930, 413), aim = V(130, -945, 413), also = { "Q" } })
+edge("N", "CraneWell", "CraneRunway", "run", { also = { "Q" } })
+edge("N", "CraneRunway", "ControlBalcony", "chain", { holds = { "HT1", "HT2" }, jumped = true, start = V(230, -946, 60), aim = V(360, -972, 60) })
+edge("N", "ControlBalcony", "Gen3", "drop", { start = V(342, -972, 465), aim = V(326, -988, 465) })
+edge("N", "Gen3", "Gen2", "jump", { aim = V(320, -992, 413) })
+edge("N", "Gen2", "Gen1", "jump", { aim = V(320, -996, 361) })
+edge("N", "Gen1", "Gen0", "jump", { aim = V(320, -1000, 309) })
+edge("N", "Gen0", "GenStair", "run")
+edge("N", "GenStair", "TurbineFloor", "run")
+-- (p) the exchangers
+edge("P", "Drive", "CableChute", "run")
+edge("P", "CableChute", "HX1", "run")
+edge("P", "HX1", "HX2a", "drop", { start = V(-37, -1014, 30), aim = V(-37, -1024, 12) })
+edge("P", "HX2a", "HX2b", "wallrun", { start = V(71, -1024, 1.8), wall = box(30, 150, -4, 0, -990, 60), normal = V(0, 0, 1) })
+edge("P", "HX2b", "HX2c", "run")
+edge("P", "HX2c", "Penstock2", "run")
+edge("P", "Penstock2", "TurbineFloor", "run")
+-- (r) the vaults
+edge("R", "OnwardLanding", "VaultGallery", "run")
+edge("R", "VaultGallery", "CathFar1", "run")
+edge("R", "CathFar1", "CathFar2", "wallrun", { start = V(23.5, -1000, 698.2), wall = box(-20, 100, 700, 704, -970, 60), normal = V(0, 0, -1) })
+edge("R", "CathFar2", "BusChute", "run", { also = { "Q" } })
+edge("R", "BusChute", "BusDeck", "run", { also = { "Q" } })
+edge("R", "BusDeck", "BusChute2", "run", { also = { "Q" } })
+edge("R", "BusChute2", "CathFloor", "run", { also = { "Q" } })
+edge("R", "CathFloor", "LandF", "run", { also = { "Q" } })
+-- (q) the bus bars
+edge("Q", "CraneRunway", "CathEast", "drop", { start = V(222, -946, 572), aim = V(200, -962, 572) })
+edge("Q", "CathEast", "BusIsland", "chain", { holds = { "HQ1", "HQ2" }, jumped = true, start = V(190, -962, 643), aim = V(70, -990, 643) })
+edge("Q", "BusIsland", "CathFar2", "drop", { start = V(70, -990, 670), aim = V(70, -1006, 690) })
+-- (u) the sluice
+edge("U", "BasinWalk2", "Sluice", "drop", { start = V(175, -1092, 0), aim = V(175, -1106, 14) })
+edge("U", "Sluice", "RampB", "run") -- (the spill lands on the ramp below the landing, going on down it)
+-- where the ways cross: off the crane runway's near end down onto the near wall's bank; from the stair's landing
+-- across to the exchanger bank
+edge("W", "CraneRunway", "HX2c", "lower", { hold = "RW1", start = V(230, -946, 26) })
+edge("W", "OnwardLanding", "HX1", "swing", { hold = "VX1", jumped = true, start = V(-135, -1000, 232), aim = V(-37, -1014, 232) })
+
 MouthWays.WAYS = {
 	A = "the crane line", B = "the racks", C = "the freight floors", D = "the offices",
 	E = "the basement", F = "the feed", G = "the lifts", H = "the main",
 	I = "the mains", J = "the pump hall", K = "the feed's foot", L = "the stacks",
+	M = "the supply main", N = "the turbine hall", P = "the exchangers", Q = "the bus bars", R = "the vaults", U = "the sluice",
 }
 -- Each stage's ways: where they start, where they meet
 MouthWays.STAGES = {
 	{ from = "Apron", to = "Quay", ways = { "A", "B", "C", "D" }, cross = "X" },
 	{ from = "Quay", to = "Pumps", ways = { "E", "F", "G", "H" }, cross = "Y" },
 	{ from = "Pumps", to = "Drive", ways = { "I", "J", "K", "L" }, cross = "Z" },
+	{ from = "Drive", to = "Intake", ways = { "M", "N", "P", "Q", "R" }, cross = "W", harder = "U" },
 }
 -- The eye of someone standing at the apron's edge, and each way's first piece (seen from there)
 MouthWays.EDGE_EYE = V(0, 5.5, -1.5)
@@ -407,6 +591,11 @@ MouthWays.LOGS = {
 		.. "Mara's crew pulled the feed's breakers at the switch house again. It kept turning.\n"
 		.. "Breakers back in before day shift. Don't write that down.\n"
 		.. "They say it goes on down a long way under us. Nobody on this floor has seen the bottom.",
+	"INTAKE · TALLY CHALKED ON THE SCREEN\n"
+		.. "Sluices shut. Valves chained. The supply main cut and capped.\n"
+		.. "Turbines run down to nothing by the third day. The lamps stayed on.\n"
+		.. "It draws from under the intake now, from below anything on our drawings.\n"
+		.. "We are taking the stair down to find where.",
 }
 
 -- Every place to stand and every solid, as boxes the flights must not pass through (the two ends of an edge are
@@ -434,7 +623,7 @@ function MouthWays.prove(edge, Reach)
 	local solids = solidsFor(edge)
 	local kind = edge.kind
 	-- a rope taken from a chosen place on a big floor (start): the step off is made there, not from the floor's middle
-	if edge.start and (kind == "lower" or kind == "swing") then
+	if edge.start and (kind == "lower" or kind == "swing" or kind == "chain") then
 		local p = edge.start
 		from = box(p.X - 0.5, p.X + 0.5, p.Z - 0.5, p.Z + 0.5, p.Y)
 	end
@@ -444,6 +633,12 @@ function MouthWays.prove(edge, Reach)
 		return Reach.wallRun(edge.start, to, edge.wall, edge.normal, solids)
 	elseif kind == "swing" then
 		return Reach.swing(from, to, hold.at, edge.jumped == true, solids, edge.aim)
+	elseif kind == "chain" then
+		local list = {}
+		for _, name in edge.holds do
+			table.insert(list, H[name].at)
+		end
+		return Reach.chain(from, to, list, edge.jumped == true, solids, edge.aim)
 	elseif kind == "lower" then
 		return Reach.lower(from, to, hold.at, solids)
 	elseif kind == "run" then
@@ -487,7 +682,7 @@ function MouthWays.connected(way: string, from: string?, to: string?): boolean
 end
 
 -- How much of a way is running or on the rope (everything but a step off), by edges.
-local MOVING = { jump = true, wallrun = true, swing = true, lower = true, run = true, slide = true }
+local MOVING = { jump = true, wallrun = true, swing = true, chain = true, lower = true, run = true, slide = true }
 function MouthWays.moving(way: string): number
 	local all, moving = 0, 0
 	for _, e in E do

@@ -133,7 +133,7 @@ return function(works, W, floorKeep)
 		end
 	end
 	-- the last stock from dispatch, set down by the loading house and never sent up
-	for _, pile in { { "girders", V(86, DRIVE, 438), 0 }, { "plate", V(84, DRIVE, 404), 0.15 }, { "coil", V(90, DRIVE, 372), 0 } } do
+	for _, pile in { { "girders", V(96, DRIVE, 444), 0 }, { "coil", V(96, DRIVE, 372), 0 } } do -- (clear of the stock chute)
 		if not works:blocked(CFrame.new(pile[2] + V(0, 3, 0)) * CFrame.Angles(0, pile[3], 0), V(11, 6, 18), 3) then
 			works:stock(pile[1], pile[2], pile[3])
 		end

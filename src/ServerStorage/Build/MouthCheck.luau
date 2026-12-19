@@ -128,6 +128,75 @@ return function()
 		end
 	end
 
+	-- Stage 4's slides: a chute steep enough to slide on ends at a speed no run-out of a few studs takes off. Where one
+	-- is run off onto the next place, either there is 30 of that place ahead of the chute's foot, or something solid
+	-- across it before its edge (a cabinet, a screen, a valve house) that stops the slide.
+	local slides, stopped = 0, 0
+	for _, edge in W.edges do
+		local from, to = W.stands[edge.from], W.stands[edge.to]
+		if edge.kind ~= "run" or not from.lean or (from.stage or 1) < 4 or from.cf.LookVector.Y > -0.34 then
+			continue
+		end
+		slides += 1
+		local look = from.cf.LookVector
+		local ahead = Vector3.new(look.X, 0, look.Z).Unit
+		local foot = from.cf.Position + look * (from.size.Z / 2) + from.cf.UpVector * (from.size.Y / 2)
+		local run = 0
+		local half = to.size / 2
+		while run < 30 do
+			local l = to.cf:PointToObjectSpace(foot + ahead * (run + 1))
+			if math.abs(l.X) > half.X or math.abs(l.Z) > half.Z then
+				break
+			end
+			run += 1
+		end
+		if run >= 30 then
+			stopped += 1
+			continue
+		end
+		-- (or the place goes on into another that carries the slide on: the next chute or flight down)
+		local beyond = foot + ahead * (run + 2)
+		local carried = false
+		for name, other in W.stands do
+			local l = other.cf:PointToObjectSpace(beyond)
+			if name ~= edge.from and name ~= edge.to and math.abs(l.X) <= other.size.X / 2 and math.abs(l.Z) <= other.size.Z / 2
+				and l.Y <= other.size.Y / 2 + 1 and l.Y >= other.size.Y / 2 - 4 then
+				carried = true
+			end
+		end
+		local hit = workspace:Raycast(origin + foot + Vector3.new(0, 3, 0), ahead * (run + 3), params)
+		if carried or (hit and hit.Instance ~= stands[edge.to]) then
+			stopped += 1
+		else
+			table.insert(problems, `{edge.way} {edge.from} to {edge.to}: a slide off it runs {run} and off the edge, nothing to stop it`)
+		end
+	end
+
+	-- Stage 4's places: room to stand on them (rays up from points on each top; a few may meet a post or a machine)
+	local roomy, cramped = 0, 0
+	for name, stand in W.stands do
+		if (stand.stage or 1) < 4 then
+			continue
+		end
+		local half = stand.size / 2
+		local total, blocked = 0, 0
+		for _, fx in { -0.8, -0.4, 0, 0.4, 0.8 } do
+			for _, fz in { -0.8, -0.4, 0, 0.4, 0.8 } do
+				local p = origin + (stand.cf * Vector3.new(fx * half.X, half.Y + 0.5, fz * half.Z))
+				total += 1
+				if workspace:Raycast(p, Vector3.new(0, 6.5, 0), params) then
+					blocked += 1
+				end
+			end
+		end
+		if blocked > total * 0.25 then
+			cramped += 1
+			table.insert(problems, `{name}: no room to stand over {blocked} of {total} points`)
+		else
+			roomy += 1
+		end
+	end
+
 	-- What can be seen from the edge: rays to points on each first piece's top
 	local eye = origin + W.EDGE_EYE
 	local seen = {}
@@ -149,7 +218,8 @@ return function()
 			table.insert(problems, `way {way}: its first piece ({name}) cannot be seen from the edge`)
 		end
 	end
-	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; later landings seen from their take-offs: %d of %d",
-		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0, looked - blind, looked)
+	local summary = string.format("%d edges, %d flights (%d points) clear of what was built; seen from the edge (of 25 points): A %d, B %d, C %d, D %d; later landings seen from their take-offs: %d of %d; stage 4 slides stopped: %d of %d; stage 4 places with room: %d of %d",
+		#W.edges, flights, points, seen.A or 0, seen.B or 0, seen.C or 0, seen.D or 0, looked - blind, looked, stopped, slides,
+		roomy, roomy + cramped)
 	return problems, summary
 end

@@ -112,18 +112,143 @@ return function(t)
 		expect.truthy(top >= 6 and low >= 4)
 		expect.truthy(topWorks / top < 3 / 4)
 		expect.truthy(topWorks / top >= 1 / 3)
-		-- at the bottom all of it is the Works but one place, the last of dispatch, chosen
-		expect.equal(low - lowWorks, 1)
-		expect.falsy(W.stands.LoadHouse.works)
+		-- at the bottom all of it is the Works but the last of dispatch, chosen: the loading house, its roof and the
+		-- stock chute off it; whatever leads out of them leads into the Works or on through the house's own pieces
+		local house = { LoadHouse = true, HouseRoofN = true, LoadChute = true }
+		expect.equal(low - lowWorks, 3)
+		for name in house do
+			expect.falsy(W.stands[name].works)
+		end
 		for _, edge in W.edges do
-			if edge.from == "LoadHouse" then
-				expect.truthy(W.stands[edge.to].works)
+			if house[edge.from] then
+				expect.truthy(W.stands[edge.to].works or house[edge.to])
 			end
 		end
+		expect.truthy(W.stands.DriveE.works)
 		expect.truthy(W.stands.Drive.works and W.stands.DriveN.works and W.stands.DriveE.works)
 	end)
 
-	t.test("the ways cross over midway, in both stages", function()
+	t.test("in stage 3 the feed's foot is moved through, not lowered down", function()
+		local lowers, moves = 0, 0
+		for _, edge in W.edges do
+			if edge.way == "K" then
+				if edge.kind == "lower" then
+					lowers += 1
+				elseif edge.kind ~= "run" then
+					moves += 1
+				end
+			end
+		end
+		expect.truthy(lowers <= 1)
+		expect.truthy(moves >= 8)
+	end)
+
+	t.test("from the drive floor five ways down to the intake floor, by every kind of move", function()
+		local stage = W.STAGES[4]
+		expect.equal(stage.from, "Drive")
+		expect.equal(stage.to, "Intake")
+		expect.equal(#stage.ways, 5)
+		for _, way in stage.ways do
+			expect.truthy(W.connected(way, "Drive", "Intake"))
+			expect.falsy(W.connected(way, "Drive", "Pumps"))
+		end
+		expect.truthy(W.connected(stage.harder, "BasinWalk2", "Intake"))
+		-- the kinds of move it asks for, and the plain lowerings few
+		local kinds = { swing = 0, chain = 0, wallrun = 0, jump = 0, drop = 0, lower = 0, slide = 0 }
+		local acted = 0
+		for _, edge in W.edges do
+			local to = W.stands[edge.to]
+			if to.stage == 4 or W.stands[edge.from].stage == 4 then
+				if edge.kind == "run" and W.stands[edge.from].lean and W.stands[edge.from].cf.LookVector.Y < -0.34 then
+					kinds.slide += 1
+				elseif kinds[edge.kind] then
+					kinds[edge.kind] += 1
+				end
+				if edge.kind ~= "run" then
+					acted += 1
+				end
+			end
+		end
+		expect.truthy(kinds.swing + kinds.chain >= 3)
+		expect.truthy(kinds.chain >= 2) -- hook to hook
+		expect.truthy(kinds.wallrun >= 2)
+		expect.truthy(kinds.jump >= 3)
+		expect.truthy(kinds.drop >= 4)
+		expect.truthy(kinds.slide >= 5)
+		expect.truthy(kinds.lower * 6 <= acted)
+	end)
+
+	t.test("in stage 4 the ways branch and merge more than once, and the harder line skips places", function()
+		local stage = W.STAGES[4]
+		local inWays, outWays = {}, {}
+		for _, edge in W.edges do
+			if W.stands[edge.to].stage == 4 then
+				for _, way in { edge.way, table.unpack(edge.also or {}) } do
+					if way ~= stage.cross then
+						inWays[edge.to] = inWays[edge.to] or {}
+						inWays[edge.to][way] = true
+						outWays[edge.from] = outWays[edge.from] or {}
+						outWays[edge.from][edge.to] = true
+					end
+				end
+			end
+		end
+		local merges, branches = 0, 0
+		for _, set in inWays do
+			local n = 0
+			for _ in set do
+				n += 1
+			end
+			merges += if n >= 2 then 1 else 0
+		end
+		for _, set in outWays do
+			local n = 0
+			for _ in set do
+				n += 1
+			end
+			branches += if n >= 2 then 1 else 0
+		end
+		expect.truthy(merges >= 3)
+		expect.truthy(branches >= 3)
+		-- the harder line: from where it leaves the main to where it rejoins it, fewer places than the main's
+		local function count(way: string, from: string, to: string): number
+			local at, n = from, 0
+			while at ~= to and n < 40 do
+				for _, e in W.edges do
+					if e.from == at and W.on(e, way) then
+						at = e.to
+						n += 1
+						break
+					end
+				end
+			end
+			return n
+		end
+		expect.truthy(count(stage.harder, "BasinWalk2", "RampB") < count("M", "BasinWalk2", "RampB"))
+	end)
+
+	t.test("stage 4 opens out wider than the well and narrows to the throat, its floor no pit's", function()
+		local pit = W.PIT
+		local wide = 0
+		for _, stand in W.stands do
+			if stand.stage == 4 then
+				local p = stand.cf.Position
+				if p.X > pit.x1 + 60 or p.Z < pit.z0 - 60 or p.Z > pit.z1 + 60 then
+					wide += 1
+				end
+			end
+		end
+		expect.truthy(wide >= 4)
+		local throat, intake = W.THROAT, W.stands.Intake
+		expect.truthy(intake.cf.X - intake.size.X / 2 >= throat.x0 and intake.cf.X + intake.size.X / 2 <= throat.x1)
+		expect.truthy(W.INTAKE <= -1400 and W.DRIVE - W.INTAKE >= 450)
+		expect.truthy(math.abs(intake.cf.Y + intake.size.Y / 2 - W.INTAKE) < 0.01)
+		-- the Mouth's own light has a stop for the halls, under the drive floor
+		expect.truthy(Chapters.proof.deepest and Chapters.proof.deepest.from < W.DRIVE)
+		expect.truthy(Chapters.proof.min.Y < W.INTAKE - 300)
+	end)
+
+	t.test("the ways cross over midway, in every stage", function()
 		for _, stage in W.STAGES do
 			local crossings = 0
 			for _, edge in W.edges do
