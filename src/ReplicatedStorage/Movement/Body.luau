@@ -2,10 +2,32 @@
 -- for the player's own character visible in first person from the neck down. Client only.
 -- Everything here is built on this client, so each client does it for every character it shows.
 local Pose = require(script.Parent.Pose)
+local Chapters = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Chapters"))
 
 local LEATHER = Color3.fromRGB(46, 38, 32)
 local STEEL = Color3.fromRGB(120, 122, 128)
 local BRASS = Color3.fromRGB(168, 138, 84)
+
+-- In the Mouth (Chapters.proof) the light is made for its dark works: a white ambient and a high exposure. Whatever a
+-- body is wearing there would burn white in it, so there everyone goes in the works' own dark: a canvas jacket and
+-- trousers, gloves, boots, their clothes' prints dulled the same way. Out of it the body is as the avatar made it.
+local WORK = {
+	UpperTorso = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric }, LowerTorso = { Color3.fromRGB(44, 42, 40), Enum.Material.Fabric },
+	Torso = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric },
+	UpperArm = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric }, LowerArm = { Color3.fromRGB(46, 44, 42), Enum.Material.Fabric },
+	Arm = { Color3.fromRGB(50, 48, 45), Enum.Material.Fabric },
+	Hand = { Color3.fromRGB(58, 50, 42), Enum.Material.Leather },
+	UpperLeg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric }, LowerLeg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric },
+	Leg = { Color3.fromRGB(40, 39, 38), Enum.Material.Fabric },
+	Foot = { Color3.fromRGB(30, 28, 27), Enum.Material.Leather },
+	Head = { Color3.fromRGB(92, 84, 78), Enum.Material.SmoothPlastic },
+}
+local CLOTH = Color3.fromRGB(70, 68, 66) -- what a shirt's or trousers' print is multiplied by there
+local LAMP_OUT = { range = 18, brightness = 0.45 }
+local LAMP_IN = { range = 9, brightness = 0.06 } -- a faint pool on the hands; the exposure there does the rest
+local function work(name: string)
+	return WORK[name] or WORK[(name:gsub("^Left", ""):gsub("^Right", ""))]
+end
 
 local Body = {}
 Body.__index = Body
@@ -28,7 +50,7 @@ end
 
 -- The launcher: a body and a barrel along the top of the forearm, two straps round it, and one across the hand.
 -- Returns the place the rope leaves from.
-local function gear(character: Model): Attachment?
+local function gear(character: Model): (Attachment?, Part?, PointLight?)
 	local arm = character:FindFirstChild("RightLowerArm") :: BasePart?
 	local hand = character:FindFirstChild("RightHand") :: BasePart?
 	if not arm or not hand then
@@ -52,14 +74,15 @@ local function gear(character: Model): Attachment?
 	-- A small lamp of the player's own: it lights the hands, and the wall being climbed
 	local glow = Instance.new("PointLight")
 	glow.Color = lamp.Color
-	glow.Range, glow.Brightness = 18, 0.45
+	glow.Range, glow.Brightness = LAMP_OUT.range, LAMP_OUT.brightness
+	glow.Shadows = false
 	glow.Parent = lamp
 	local muzzle = Instance.new("Attachment")
 	muzzle.Name = "Muzzle"
 	muzzle.Position = Vector3.new(0, -size.Y * 0.7, out - 0.02)
 	muzzle.Parent = arm
 	model.Parent = character
-	return muzzle
+	return muzzle, lamp, glow
 end
 
 -- own: this is the local player's character, to be seen from inside its head.
@@ -88,7 +111,9 @@ function Body.new(character: Model, own: boolean)
 			end
 		end
 	end
-	self.muzzle = gear(character)
+	self.muzzle, self.lamp, self.glow = gear(character)
+	self.inMouth = false
+	self.worn = {} -- part or clothing -> what it was before the Mouth's work clothes
 	local head = character:FindFirstChild("Head")
 	local function hide(instance: Instance)
 		for _, part in instance:GetDescendants() do
@@ -133,11 +158,62 @@ function Body:destroy()
 	self.added:Disconnect()
 end
 
+-- Into the Mouth's work clothes (inside) or back out of them, and the launcher's lamp with them
+function Body:dress(inside: boolean)
+	self.inMouth = inside
+	-- (the Mouth's exposure climbs from its roof to its quay: the clothes are dyed down by as much, so that at every
+	-- depth they read as dark cloth, not as a pale figure)
+	local exposure = game:GetService("Lighting").ExposureCompensation
+	self.dressedAt = exposure
+	local dye = math.clamp(2 ^ (0.6 - exposure), 0.4, 1)
+	for _, thing in self.character:GetDescendants() do
+		if thing:IsA("BasePart") and thing:FindFirstAncestor("Gear") and thing.Name ~= "Lamp" then
+			-- the launcher's bright steel and brass go to dull, dirty metal there
+			if inside then
+				self.worn[thing] = self.worn[thing] or { thing.Color, thing.Material }
+				thing.Color = Color3.new():Lerp(self.worn[thing][1], 0.45 * dye)
+			elseif self.worn[thing] then
+				thing.Color = self.worn[thing][1]
+			end
+		elseif thing:IsA("BasePart") and not thing:FindFirstAncestor("Gear") and not thing:FindFirstAncestorOfClass("Accessory") then
+			local look = work(thing.Name)
+			if look then
+				if inside then
+					self.worn[thing] = self.worn[thing] or { thing.Color, thing.Material }
+					thing.Color, thing.Material = Color3.new():Lerp(look[1], dye), look[2]
+				elseif self.worn[thing] then
+					thing.Color, thing.Material = self.worn[thing][1], self.worn[thing][2]
+				end
+			end
+		elseif thing:IsA("Shirt") or thing:IsA("Pants") or thing:IsA("ShirtGraphic") then
+			if inside then
+				self.worn[thing] = self.worn[thing] or { thing.Color3 }
+				thing.Color3 = Color3.new():Lerp(CLOTH, dye)
+			elseif self.worn[thing] then
+				thing.Color3 = self.worn[thing][1]
+			end
+		end
+	end
+	if not inside then
+		table.clear(self.worn)
+	end
+	if self.glow then
+		local lamp = if inside then LAMP_IN else LAMP_OUT
+		self.glow.Range, self.glow.Brightness = lamp.range, lamp.brightness
+		self.lamp.Color = if inside then Color3.fromRGB(120, 92, 60) else self.glow.Color
+	end
+end
+
 -- Call before the physics step. input is what Pose.of takes.
 function Body:update(dt: number, input)
 	self.pose = Pose.blend(self.pose, Pose.of(input), 1 - math.exp(-14 * dt))
 	for name, joint in self.joints do
 		joint.Transform = self.pose[name]
+	end
+	local root = self.character.PrimaryPart
+	local inside = root ~= nil and Chapters.inProof(root.Position)
+	if inside ~= self.inMouth or (inside and math.abs(game:GetService("Lighting").ExposureCompensation - self.dressedAt) > 0.1) then
+		self:dress(inside)
 	end
 end
 

@@ -18,6 +18,7 @@ return function(works, W, ctx)
 	works.random = Random.new(1931)
 	local r = works.random
 	local DRIVE = W.DRIVE
+	local PUMPS_TOP = W.PUMPS
 
 	local function root(part: Part): Part
 		part:SetAttribute("Root", true)
@@ -142,7 +143,7 @@ return function(works, W, ctx)
 	-- the guide posts of its shaft (x 74 and 126), the ropes gone
 	local function stoppedCar(name: string)
 		local stand = S[name]
-		local roof = works:stand(name, "steel", stand)
+		local roof = works:stand(name, "chequer", stand)
 		local c, half = stand.cf.Position, stand.size / 2
 		local top = c.Y + half.Y
 		local under = top - stand.size.Y
@@ -251,7 +252,7 @@ return function(works, W, ctx)
 	root(works:block("HallRoof", "wall", V(260, HALL.ceiling, HALL.z0 - 20), V(HALL.x1 + 20, HALL.ceiling + 30, HALL.z1 + 20)))
 	root(works:block("HallEnd", "wall", V(260, HALL.floor, HALL.z0 - 20), V(HALL.x1, HALL.ceiling, HALL.z0)))
 	root(works:block("HallEnd", "wall", V(260, HALL.floor, HALL.z1), V(HALL.x1, HALL.ceiling, HALL.z1 + 20)))
-	works:stand("HallFloor", "slab", S.HallFloor)
+	works:stand("HallFloor", "cast", S.HallFloor)
 	-- the hall's front: the plate girder the wall above stands on, two columns under it
 	works:block("HallLintel", "steel", V(HALL.x0, HALL.ceiling - 14, HALL.z0), V(HALL.x0 + 7, HALL.ceiling, HALL.z1))
 	works:block("LintelFlange", "rust", V(HALL.x0 - 1, HALL.ceiling - 15, HALL.z0), V(HALL.x0 + 8, HALL.ceiling - 14, HALL.z1), false)
@@ -278,39 +279,62 @@ return function(works, W, ctx)
 	local drum = works:bridge(H.HC1.at.Z, HALL.x0 + 12, HALL.x1 - 3, H.HC1.at.X, base)
 	works:cables(drum, H.HC1.at + V(0, 3, 0), 1.2)
 	works:hold("HC1", H.HC1.at, "hookBlock")
-	-- the machines: six circulating pumps as wide as houses, in two rows; the second is stood on (Casing), its top
-	-- deck out past its casing where its davit is
+	-- each a circulating pump as a works has them: a plinth, a bedplate, the pump's round casing standing on it with
+	-- its flanges and the bolt circle on its cover, the suction branch in on the well's side and the discharge out on
+	-- the other, a stool on the cover carrying the motor over a guarded coupling
 	local function machine(x0: number, z0: number, top: number, deck: boolean)
 		local x1, z1 = x0 + 46, z0 + 36
-		local casing = works:block("MachineCasing", "steel", V(x0, HALL.floor, z0), V(x1, top - 2, z1))
-		casing.CastShadow = true
-		for x = x0 + 4, x1 - 2, 9 do
-			works:block("CasingRib", "rust", V(x - 0.4, HALL.floor + 4, z0 - 0.6), V(x + 0.4, top - 4, z0), false)
-			works:block("CasingRib", "rust", V(x - 0.4, HALL.floor + 4, z1), V(x + 0.4, top - 4, z1 + 0.6), false)
+		local xc, zc = (x0 + x1) / 2, (z0 + z1) / 2
+		local base = HALL.floor + 8 -- (the hall's floor slab stands 6 over the machines' footings)
+		local cover = top - 12
+		works:block("CasingPlinth", "concrete", V(x0 - 2, HALL.floor, z0 - 2), V(x1 + 2, base, z1 + 2))
+		works:block("Bedplate", "rust", V(x0 + 1, base, z0 + 1), V(x1 - 1, base + 2, z1 - 1))
+		works:cylinder("PumpCasing", "sheet", V(xc, base + 2, zc), V(xc, cover, zc), 34).CastShadow = true
+		for _, y in { base + 2, cover - 1.4 } do
+			works:cylinder("CasingFlange", "rust", V(xc, y, zc), V(xc, y + 1.4, zc), 37, false)
 		end
-		works:block("CasingPlinth", "concrete", V(x0 - 2, HALL.floor, z0 - 2), V(x1 + 2, HALL.floor + 4, z1 + 2))
-		works:block("CasingSeam", "soot", V(x0 - 0.1, top - 16, z0), V(x0, top - 15, z1), false)
+		works:cylinder("CasingBelly", "steel", V(xc, base + 9, zc), V(xc, base + 15, zc), 36, false)
+		for k = 0, 7 do -- the bolt circle on the cover's flange
+			local a = k * math.pi / 4
+			local at = V(xc + math.cos(a) * 17.6, cover, zc + math.sin(a) * 17.6)
+			works:cylinder("Bolt", "soot", at, at + V(0, 1, 0), 1.2, false).CastShadow = false
+		end
+		-- the suction branch in from the well's side, flanged where it was broken off
+		local y = base + 12
+		works:cylinder("SuctionBranch", "steel", V(x0 - 3, y, zc), V(xc - 14, y, zc), 9)
+		works:cylinder("BranchFlange", "rust", V(x0 - 3.5, y, zc), V(x0 - 1.8, y, zc), 13, false)
+		works:block("BranchFoot", "concrete", V(x0 - 2, base, zc - 3), V(x0 + 3, y - 4.5, zc + 3))
+		-- the stool on the cover, the coupling guard in it, the motor or the deck over it
+		works:block("MotorStool", "steel", V(xc - 11, cover, zc - 11), V(xc + 11, top - 2, zc + 11))
+		works:block("CouplingGuard", "rust", V(xc - 4, cover + 1, zc - 11.6), V(xc + 4, cover + 7, zc - 11), false)
+		works:block("GuardMesh", "dark", V(xc - 3.2, cover + 1.8, zc - 11.7), V(xc + 3.2, cover + 6.2, zc - 11.6), false).CastShadow = false
 		-- its discharge into the header on the back wall, a valve on it, the gauge still lit
-		local zc = (z0 + z1) / 2
 		if x0 >= 300 then -- the back row: into the headers on the back wall
-			works:cylinder("Discharge", "steel", V(x1, -742, zc), V(HALL.x1 - 8, -742, zc), 7)
+			works:cylinder("Discharge", "steel", V(xc + 12, -742, zc), V(HALL.x1 - 8, -742, zc), 7)
 			works:cylinder("DischargeValve", "rust", V(x1 + 2, -742, zc), V(x1 + 5, -742, zc), 11)
 			works:cylinder("ValveWheel", "rust", V(x1 + 3.5, -734, zc), V(x1 + 3.5, -734, zc + 0.6), 5, false)
 			works:bar("ValveSpindle", "rust", V(x1 + 3.5, -742, zc), V(x1 + 3.5, -734, zc), 0.5, 0.5, false)
 		else -- the front row: down into the culvert under the floor
-			works:cylinder("Discharge", "steel", V(x1, -760, zc), V(x1 + 6, -760, zc), 7)
+			works:cylinder("Discharge", "steel", V(xc + 12, -760, zc), V(x1 + 6, -760, zc), 7)
+			works:cylinder("DischargeFlange", "rust", V(x1 - 0.5, -760, zc), V(x1 + 1, -760, zc), 10.5, false)
 			works:cylinder("Discharge", "steel", V(x1 + 6, -756.5, zc), V(x1 + 6, HALL.floor, zc), 7)
 		end
-		glow("Gauge", CFrame.new(x0 - 0.15, top - 24, zc + 6), V(0.2, 2.4, 2.4), 0.45)
+		works:block("GaugePost", "rust", V(x0 - 1, base, zc + 9), V(x0, top - 22, zc + 10), false)
+		glow("Gauge", CFrame.new(x0 - 1.15, top - 23, zc + 9.5), V(0.2, 2.4, 2.4), 0.45)
 		if deck then
-			works:stand("Casing", "grating", S.Casing)
+			works:stand("Casing", "chequer", S.Casing)
+			works:block("DeckFrame", "steel", V(x0, top - 4, z0), V(x1, top - 2, z1))
 			for x = x0 + 4, x1 - 2, 12 do
 				works:block("DeckBracket", "rust", V(x - 0.6, top - 5, z1), V(x + 0.6, top - 2, S.Casing.cf.Z + S.Casing.size.Z / 2))
 			end
+			for _, cx in { x0 + 1, x1 - 2 } do -- (its corners on posts down to the bedplate)
+				for _, cz in { z0 + 1, z1 - 2 } do
+					works:block("DeckPost", "steel", V(cx, base + 2, cz), V(cx + 1, top - 4, cz + 1))
+				end
+			end
 		else
-			works:block("MachineTop", "steel", V(x0, top - 2, z0), V(x1, top, z1))
-			works:cylinder("Motor", "rust", V((x0 + x1) / 2, top, zc), V((x0 + x1) / 2, top + 14, zc), 26)
-			works:cylinder("MotorBell", "steel", V((x0 + x1) / 2, top + 14, zc), V((x0 + x1) / 2, top + 17, zc), 16)
+			works:cylinder("Motor", "rust", V(xc, top - 2, zc), V(xc, top + 14, zc), 26)
+			works:cylinder("MotorBell", "steel", V(xc, top + 14, zc), V(xc, top + 17, zc), 16)
 		end
 	end
 	machine(240, 264, -718, true)
@@ -383,7 +407,7 @@ return function(works, W, ctx)
 	works:hold("SB2", H.SB2.at, "davit")
 	do
 		local s = S.Flue
-		works:stand("Flue", "grating", s)
+		works:stand("Flue", "sheet", s)
 		local cf, size = s.cf, s.size
 		local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
 		local half = size.Z / 2
@@ -407,8 +431,8 @@ return function(works, W, ctx)
 	-- the feed's foot: its deck on the east face where the bus bridge comes in, the deck on its north face, the hoist
 	-- beam over the lifts, the loading house under the deck
 	local F = Works.FEED
-	works:stand("FeedEast", "grating", S.FeedEast)
-	works:stand("FeedNorth", "grating", S.FeedNorth)
+	works:stand("FeedEast", "chequer", S.FeedEast)
+	works:stand("FeedNorth", "chequer", S.FeedNorth)
 	for _, z in { 266, 290, 314, 338 } do
 		works:block("DeckGirder", "steel", V(F.x1 + 3, -779, z - 1), V(92, -773, z + 1))
 	end
@@ -425,19 +449,42 @@ return function(works, W, ctx)
 	works:hold("FB1", H.FB1.at, "eye")
 	do -- the loading house: walls back from its roof's edge under a canopy, the door into the tower, a lamp
 		local y0, y1 = DRIVE, -858
-		works:block("HouseWall", "concrete", V(56, y0, 262), V(104, y1, 264))
-		works:block("HouseWall", "concrete", V(102, y0, 264), V(104, y1, 330))
-		works:block("HouseWall", "concrete", V(56, y0, 328), V(102, y1, 330))
-		works:block("HouseWall", "concrete", V(F.x1 + 3, y0, 264), V(58, y1, 328))
+		-- its walls of dark brick-faced concrete, on a plinth, a band at each floor; the front is mostly door
+		works:block("HouseWall", "housewall", V(56, y0, 262), V(66, y1, 264))
+		works:block("HouseWall", "housewall", V(94, y0, 262), V(104, y1, 264))
+		works:block("HouseWall", "housewall", V(66, y0 + 22, 262), V(94, y1, 264))
+		works:block("HouseWall", "housewall", V(102, y0, 264), V(104, y1, 330))
+		works:block("HouseWall", "housewall", V(56, y0, 328), V(102, y1, 330))
+		works:block("HouseWall", "housewall", V(F.x1 + 3, y0, 264), V(58, y1, 328))
+		works:block("HousePlinth", "concrete", V(55.4, y0, 261.4), V(66, y0 + 3, 262), false)
+		works:block("HousePlinth", "concrete", V(94, y0, 261.4), V(104.6, y0 + 3, 262), false)
+		for _, y in { -906, -884 } do
+			works:block("HouseBand", "concrete", V(55.4, y - 0.8, 261.4), V(104.6, y + 0.8, 262), false)
+		end
 		works:stand("LoadHouse", "slab", S.LoadHouse)
 		works:block("HouseRoof", "slab", V(56, -858, 320), V(104, -855, 330))
+		-- the doorway: dark inside, a steel frame and lintel, the door slid half across on its track
+		works:block("Doorway", "dark", V(66, y0, 263.4), V(94, y0 + 22, 263.6), false).CastShadow = false
+		for _, x in { 65, 94 } do
+			works:block("DoorJamb", "steel", V(x, y0, 261.2), V(x + 1, y0 + 22, 263.4))
+		end
+		works:block("DoorLintel", "steel", V(64, y0 + 22, 261.2), V(96, y0 + 24, 263.4))
+		works:block("SlidingDoor", "rust", V(78, y0 + 0.4, 260.6), V(96, y0 + 20, 261.2), false)
+		for y = y0 + 4, y0 + 18, 7 do
+			works:block("DoorRail", "steel", V(78, y, 260.4), V(96, y + 0.6, 260.6), false).CastShadow = false
+		end
+		works:block("DoorTrack", "steel", V(62, y0 + 20, 260.4), V(100, y0 + 21, 261.2), false)
+		works:block("Threshold", "worn", V(66, y0, 261.2), V(94, y0 + 0.2, 263.4), false).CastShadow = false
+		-- the canopy: a deck on cantilevers out of the wall, a deep fascia, its stays back to the wall
 		works:block("Canopy", "steel", V(56, -861, 250), V(104, -858, 262))
+		works:block("CanopyFascia", "rust", V(55.6, -866, 249.4), V(104.4, -858.4, 250.2), false)
+		for x = 58, 102, 11 do
+			works:block("Cantilever", "steel", V(x - 0.6, -865, 250.2), V(x + 0.6, -861, 262), false)
+		end
 		for _, x in { 60, 100 } do
 			works:bar("CanopyStay", "rust", V(x, -856, 250.5), V(x, -876, 262), 0.8, 0.8)
 		end
 		glow("HouseWindow", CFrame.new(80, -880, 261.9), V(16, 3, 0.2), 0.55)
-		works:block("SlidingDoor", "rust", V(66, y0, 261.4), V(94, y0 + 18, 262), false)
-		works:block("DoorTrack", "steel", V(62, y0 + 18, 261), V(98, y0 + 19, 262), false)
 		davit(V(86, -855, 250.8), H.LH1.at)
 		works:hold("LH1", H.LH1.at, "eye")
 	end
@@ -478,7 +525,7 @@ return function(works, W, ctx)
 	-- switch house, the tower's columns and a pier; the feed's drive motors on their beds, the switchboards along the
 	-- switch house, the tower and the caissons and the stack coming up through it, the way on down off its edge.
 	for _, name in { "Drive", "DriveN", "DriveE" } do
-		works:stand(name, "slab", S[name])
+		works:stand(name, "cast", S[name])
 	end
 	local fu = DRIVE - 6
 	-- the girders under it
@@ -588,7 +635,6 @@ return function(works, W, ctx)
 		{ V(H.HC1.at.X + 2, drum - 1.1, H.HC1.at.Z), nil }, -- the hall crane's trolley
 		{ V(-158.6, -705, 410), V(-160, -705, 410) }, -- the cable gallery
 		{ V(-158.6, -818, 452), V(-160, -818, 452) }, -- the switch gallery
-		{ V(100, -613.6, 74), V(100, -612, 74) }, -- in the stopped car
 		{ V(58, -764, F.z1), V(F.x1 + 3, -764, F.z1) }, -- the feed deck
 		{ V(66, -862.6, 256), V(66, -861, 256) }, -- under the canopy
 		{ V(-60, DRIVE + 14, 460), V(-60, DRIVE + 14, 470) }, -- over the switchboards
@@ -603,7 +649,44 @@ return function(works, W, ctx)
 		{ V(200, -772.5, 341.5), false }, { V(-110, -772.5, 341.5), false }, { V(-150, DRIVE, 352), false } } do
 		local at = p[1]
 		works:block("LampPost", "rust", at - V(0.4, 0, 0.4), at + V(0.4, 10, 0.4))
-		works:lamp(at + V(0, 10.9, 0), 40, nil, nil, p[2])
+		local bulb = works:lamp(at + V(0, 10.9, 0), 40, nil, nil, p[2])
+		if at == V(-128, -605, 98) then -- the fan deck's lamp, the one the pump house's edge looks down on
+			local light = bulb:FindFirstChildOfClass("PointLight")
+			light.Brightness, light.Range = 3.4, 52
+		end
+	end
+
+	--------------------------------------------------------------------------------------------------------------
+	-- From the pump house's edge, where the four ways go on down: what a works shows of itself there, nothing more.
+	-- The paint of a loading edge worn through where men went over it, at each of the four places.
+	local edgeZ = S.Pumps.cf.Z + S.Pumps.size.Z / 2
+	for _, span in { { -160, -146 }, { -110, -90 }, { 90, 110 }, { 200, 214 } } do
+		local x = span[1]
+		while x < span[2] do
+			local w = math.min(r:NextNumber(2.5, 6), span[2] - x)
+			works:block("WornLip", "lip", V(x, PUMPS_TOP, edgeZ - 2.2), V(x + w, PUMPS_TOP + 0.05, edgeZ - 0.4), false).CastShadow = false
+			x += w + r:NextNumber(0.6, 2.2)
+		end
+	end
+	-- (i) the suction main's gauge board at its head: two posts, the board, its gauges still lit, a lamp over it
+	do
+		local x0, x1, z = -170, -162, edgeZ - 3
+		for _, x in { x0, x1 - 0.6 } do
+			works:block("BoardPost", "rust", V(x, PUMPS_TOP, z - 0.3), V(x + 0.6, PUMPS_TOP + 9, z + 0.3), false)
+		end
+		works:block("GaugeBoard", "steel", V(x0, PUMPS_TOP + 3, z - 0.5), V(x1, PUMPS_TOP + 8.4, z - 0.3), false)
+		for k = 0, 2 do
+			local gauge = works:cylinder("BoardGauge", "glass", V(x0 + 1.6 + k * 2.4, PUMPS_TOP + 6.6, z - 0.5), V(x0 + 1.6 + k * 2.4, PUMPS_TOP + 6.6, z - 0.7), 1.7, false)
+			gauge.Material, gauge.Color, gauge.CastShadow = Enum.Material.Neon, Works.LAMP:Lerp(Color3.new(), 0.6 + k * 0.08), false
+		end
+		works:block("BoardLabel", "lip", V(x0 + 1, PUMPS_TOP + 4, z - 0.55), V(x1 - 1, PUMPS_TOP + 4.8, z - 0.5), false).CastShadow = false
+		works:lamp(V((x0 + x1) / 2, PUMPS_TOP + 9.6, z - 1.8), 40, nil, V((x0 + x1) / 2, PUMPS_TOP + 8.2, z - 0.4))
+	end
+	-- (k) the stopped car's inspection lamp, on its roof's corner post, still burning
+	do
+		local roof = S.LiftD.cf.Y + S.LiftD.size.Y / 2
+		works:block("CarLampPost", "rust", V(117.6, roof, 41.6), V(118.4, roof + 4, 42.4), false)
+		works:lamp(V(118, roof + 4.6, 42), 40)
 	end
 
 	works.random = saved

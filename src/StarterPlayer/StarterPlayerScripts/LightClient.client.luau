@@ -156,14 +156,19 @@ local function choose(eye: Vector3, sunlit: boolean)
 	end
 end
 
+-- In the Mouth (Chapters.proof) the air is thick enough that a lamp's pool further off than this is lost in it while
+-- it still costs the frame; its bulb goes on glowing
+local MOUTH_BASE, MOUTH_PER_RANGE = 60, 2.2
+
 local at, sinceChoice, sinceJudged = 0, 0, 0
 RunService.Heartbeat:Connect(function(dt: number)
 	local eye = workspace.CurrentCamera.CFrame.Position
+	local mouth = Chapters.inProof(eye)
 	for _ = 1, math.min(PER_FRAME, #lights) do
 		at = at % #lights + 1
 		local light = lights[at]
 		local distance = (light.Parent.Position - eye).Magnitude
-		local near = distance < BASE + light.Range * PER_RANGE
+		local near = if mouth then distance < MOUTH_BASE + light.Range * MOUTH_PER_RANGE else distance < BASE + light.Range * PER_RANGE
 		if light.Enabled ~= near then
 			light.Enabled = near
 		end

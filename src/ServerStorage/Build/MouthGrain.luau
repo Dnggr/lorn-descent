@@ -149,19 +149,17 @@ return function(works, W, floorKeep)
 	put("HouseVent", "dark", V(104, -870, 302), V(104.2, -866, 314))
 
 	--------------------------------------------------------------------------------------------------------------
-	-- The pump hall's machines (as MouthDeep places them): bands round the casings, an inspection door on the face
+	-- The pump hall's machines (as MouthDeep places them): a band round the casing, an inspection hatch on its side
 	-- to the well, a nameplate; on the motors a flange ring, cooling fins and a terminal box
-	local floor = -776
 	for _, m in { { 240, 264, -718, true }, { 300, 264, -724 }, { 244, 386, -722 }, { 300, 386, -726 }, { 244, 470, -724 }, { 300, 470, -720 } } do
 		local x0, z0, top = m[1], m[2], m[3]
 		local x1, z1 = x0 + 46, z0 + 36
-		local zc = (z0 + z1) / 2
-		for _, y in { floor + 14, top - 30 } do
-			put("CasingBand", "rust", V(x0 - 0.5, y - 0.6, z0 - 0.5), V(x1 + 0.5, y + 0.6, z1 + 0.5))
-		end
-		put("DoorFrame", "rust", V(x0 - 0.6, floor + 5, zc - 14), V(x0, floor + 19, zc - 5))
-		put("Door", "soot", V(x0 - 0.8, floor + 6, zc - 13), V(x0 - 0.6, floor + 18, zc - 6))
-		put("Nameplate", "lip", V(x0 - 0.3, top - 22, zc - 2), V(x0, top - 19, zc + 3))
+		local xc, zc = (x0 + x1) / 2, (z0 + z1) / 2
+		local band = works:cylinder("CasingBand", "rust", V(xc, top - 30, zc), V(xc, top - 28.8, zc), 35, false)
+		band.CastShadow = false
+		put("HatchFrame", "rust", V(xc - 17.6, top - 27, zc - 4.2), V(xc - 16.4, top - 17, zc + 4.2))
+		put("Hatch", "soot", V(xc - 17.8, top - 26, zc - 3.4), V(xc - 17.6, top - 18, zc + 3.4))
+		put("Nameplate", "lip", V(xc - 17.4, top - 16, zc - 2), V(xc - 17.1, top - 14, zc + 2))
 		if not m[4] then
 			local cx = (x0 + x1) / 2
 			local ring = works:cylinder("MotorFlange", "steel", V(cx, top, zc), V(cx, top + 1.6, zc), 30, false)
@@ -196,6 +194,49 @@ return function(works, W, floorKeep)
 		local top = -398
 		put("HatchRim", "rust", V(x - 5, top, 190), V(x + 5, top + 0.4, 200))
 		put("Hatch", "dark", V(x - 4, top + 0.4, 191), V(x + 4, top + 0.44, 199))
+	end
+
+	--------------------------------------------------------------------------------------------------------------
+	-- The store's basement over the pipe bridge (way E): bays, not a plaza. A pipe trench across, two sumps, stock set
+	-- down and left, a low ceiling of beams hung from the raft with the services run on them, pipes on the pit's wall
+	do
+		local b = S.PipeBridge
+		local top = b.cf.Y + b.size.Y / 2
+		local raftUnder = Works.STORE.top - Works.STORE.levels * Works.STORE.storey - 54
+		trench(V(-214, top, 352), V(-126, top, 352))
+		for _, p in { V(-196, top, 404), V(-140, top, 404) } do
+			put("SumpCurb", "concrete", p - V(3.6, 0, 3.6), p + V(3.6, 0.7, 3.6))
+			put("SumpGrate", "dark", p - V(2.8, -0.7, 2.8), p + V(2.8, 0.74, 2.8))
+		end
+		works.keep = floorKeep
+		for _, pile in { { "coil", V(-202, top, 372), 0 }, { "plate", V(-150, top, 418), 0.1 } } do
+			if not works:blocked(CFrame.new(pile[2] + V(0, 3, 0)) * CFrame.Angles(0, pile[3], 0), V(11, 6, 18), 3) then
+				works:stock(pile[1], pile[2], pile[3])
+			end
+		end
+		works.keep = keep
+		-- the ceiling: beams across on rods from the raft, the services along them
+		local low = top + 26
+		for _, z in { 346, 378, 410 } do
+			put("CeilingBeam", "rust", V(-178, low, z - 0.8), V(-122, low + 2.4, z + 0.8))
+			for _, x in { -176, -124 } do
+				put("CeilingRod", "rust", V(x - 0.3, low + 2.4, z - 0.3), V(x + 0.3, raftUnder, z + 0.3))
+			end
+		end
+		for k, x in { -170, -164, -158 } do
+			local pipe = works:cylinder("ServicePipe", if k == 2 then "steel" else "rust", V(x, low - 1.6, 340), V(x, low - 1.6, 416), 2.8 + k * 0.3, false)
+			pipe.CastShadow = false
+		end
+		put("CableTray", "steel", V(-140, low - 0.8, 340), V(-132, low, 416))
+		-- the pit's wall: three pipes along it on brackets, a valve on one
+		for k, y in { top + 22, top + 17, top + 12 } do
+			local pipe = works:cylinder("WallPipe", "rust", V(-217.6, y, 332), V(-217.6, y, 424), 2.6 + k * 0.4, false)
+			pipe.CastShadow = false
+		end
+		for z = 340, 420, 26 do
+			put("PipeBracket", "steel", V(-220, top + 10, z - 0.5), V(-215.8, top + 24, z + 0.5))
+		end
+		works:cylinder("WallValve", "rust", V(-215.4, top + 17, 384), V(-214.6, top + 17, 384), 4, false)
 	end
 
 	works.random = saved

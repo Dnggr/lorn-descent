@@ -102,6 +102,14 @@ Chapters.proof = {
 		AirColor = rgb(200, 200, 196), AirDecay = rgb(186, 186, 182),
 	},
 	dusk = 14, -- studs under the apron by which the eye has got used to the dark under the pit's roof
+	-- Under the pump house (stage 3) the well is deeper than it is wide, and at deep's exposure and air the whole of
+	-- it went to milk: what is near is let go dark and crisp again, the air thinned so that walls 300 to 450 off still
+	-- read as lined faces, only paler. Faded in over the pump house's last storey (from to to).
+	deeper = {
+		from = -470, to = -560,
+		Exposure = 1.05, Density = 0.058, Haze = 0.7, Contrast = 0.28,
+		Ambient = rgb(225, 225, 225), OutdoorAmbient = rgb(225, 225, 225),
+	},
 }
 
 function Chapters.inProof(position: Vector3?): boolean
@@ -121,6 +129,16 @@ function Chapters.moodFor(y: number, position: Vector3?)
 		for key, target in Chapters.proof.deep do
 			local value = mood[key]
 			mood[key] = if typeof(value) == "Color3" then value:Lerp(target, deep) else value + (target - value) * deep
+		end
+		local deeper = Chapters.proof.deeper
+		local down = math.clamp((deeper.from - position.Y) / (deeper.from - deeper.to), 0, 1)
+		if down > 0 then
+			for key, target in deeper do
+				local value = mood[key]
+				if value ~= nil then
+					mood[key] = if typeof(value) == "Color3" then value:Lerp(target, down) else value + (target - value) * down
+				end
+			end
 		end
 		return mood
 	end

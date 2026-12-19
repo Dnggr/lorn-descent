@@ -92,7 +92,9 @@ RunService.PreRender:Connect(function()
 		dust.Color = ColorSequence.new(Chapters[chapter].mood.AirColor:Lerp(Color3.new(1, 1, 1), 0.25))
 	end
 	local tight = workspace:GetAttribute("Tight") == true
-	fog.Enabled = not tight -- it would fill a corridor
+	-- it would fill a corridor; and in the Mouth (Chapters.proof) the well's own air is the haze: a bank of sprites
+	-- under the player there only filled the drop below with milk, and its overdraw cost a fifth of a millisecond
+	fog.Enabled = not tight and not Chapters.inProof(root.Position)
 	dust.Rate = if onRoof or tight then 0 else strength * 30
 	-- The haze breathes slowly, and thickens while the city moves
 	Chapters.fog = 1 + 0.1 * math.sin(now * 0.17 % (math.pi * 2)) + 0.22 * strength

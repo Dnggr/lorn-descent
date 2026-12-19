@@ -21,7 +21,14 @@ local LOOKS = {
 	wall = { Enum.Material.Concrete, "MegaSlab", rgb(96, 92, 88) },
 	rust = { Enum.Material.Slate, "RustSteel", rgb(112, 86, 70) },
 	steel = { Enum.Material.Slate, "RustSteel", rgb(124, 118, 110) }, -- painted once; the paint is dust now
-	grating = { Enum.Material.Concrete, "DeckFine", rgb(98, 94, 90) }, -- the deck plate's tread, at a walkway's scale
+	-- Each deck by what it is (see VARIANTS): open grating, bearing bars over the dark under them; chequer plate; a
+	-- cast slab with its joints; riveted sheet. (tread: the old deck plate's tread, where a walkway's still has it)
+	grating = { Enum.Material.Concrete, "BarGrating", rgb(72, 70, 68) },
+	chequer = { Enum.Material.Slate, "ChequerPlate", rgb(108, 104, 98) },
+	cast = { Enum.Material.Concrete, "CastSlab", rgb(110, 106, 100) },
+	sheet = { Enum.Material.Slate, "RivetSheet", rgb(118, 112, 104) },
+	tread = { Enum.Material.Concrete, "DeckFine", rgb(98, 94, 90) },
+	housewall = { Enum.Material.Concrete, "PanelConcrete", rgb(84, 80, 76) }, -- dark-faced walls (the loading house)
 	lip = { Enum.Material.Concrete, nil, rgb(172, 168, 160) }, -- pale floor paint: lanes, a column's guard band
 	edge = { Enum.Material.Concrete, nil, rgb(54, 52, 49) }, -- the dark band painted along a loading edge
 	soot = { Enum.Material.SmoothPlastic, nil, rgb(36, 34, 33) },
@@ -41,7 +48,28 @@ Works.STORE = { xs = { -174, -56 }, z0 = 24, bay = 48, z1 = 456, top = 44, store
 Works.ROOF = { zs = { -76, -20, 36, 92, 148, 204, 260, 316, 372, 428, 484, 540, 596 }, under = 44, top = 66 }
 Works.WARN = rgb(255, 150, 70) -- the one warning light
 
+-- The surfaces only the works wears, made here if the place does not have them yet (Kit.prepareMaterials makes the
+-- map's): name -> base, colour map, studs a tile
+local VARIANTS = {
+	BarGrating = { Enum.Material.Concrete, 81625210211030, 2.6 }, -- (the corrugated siding's ribs, fine: bars over the dark)
+	ChequerPlate = { Enum.Material.Slate, 107041962608631, 7 }, -- (plates in a frame of welded strips)
+	CastSlab = { Enum.Material.Concrete, 135382098983169, 22 }, -- (the panel concrete: bays and their joints)
+	RivetSheet = { Enum.Material.Slate, 112078231492373, 14 },
+}
+function Works.prepare()
+	local MaterialService = game:GetService("MaterialService")
+	for name, v in VARIANTS do
+		local variant = MaterialService:FindFirstChild(name) or Instance.new("MaterialVariant")
+		variant.Name = name
+		variant.BaseMaterial = v[1]
+		variant.ColorMap = "rbxassetid://" .. v[2]
+		variant.StudsPerTile = v[3]
+		variant.Parent = MaterialService
+	end
+end
+
 function Works.new(parent: Instance, origin: Vector3, seed: number)
+	Works.prepare()
 	-- grain: a second seeded stream for the fine work (the store's relief and broken ends, the feed), so adding it
 	-- does not move what random already placed
 	return setmetatable({ parent = parent, origin = origin, random = Random.new(seed), grain = Random.new(seed * 131 + 17), parts = 0,
@@ -2282,16 +2310,53 @@ end
 
 -- The store's raft: under its last storey the store stands not on a mass to the pit's floor but on a raft, carried
 -- on caissons that go down into the haze; under it, its basement, open to the pit. Downstand ribs on the pier lines.
-function Works:raft(x0: number, x1: number, z0: number, z1: number, bottom: number, top: number, caissons: { Vector3 }, side: number)
+-- torn (optional): its front broken back, { z = where the full depth ends, x = the line west of which it is whole,
+-- slab = how thick the top slab left over the break is }; the store's wall still stands on that slab.
+function Works:raft(x0: number, x1: number, z0: number, z1: number, bottom: number, top: number, caissons: { Vector3 }, side: number, torn)
 	local V = Vector3.new
-	local raft = self:block("StoreRaft", "wall", V(x0, bottom, z0), V(x1, top, z1))
+	local zFull = if torn then torn.z else z1
+	local zEnd = z1 -- (the whole depth at the west goes on to here, whatever is broken east of it)
+	local raft = self:block("StoreRaft", "wall", V(x0, bottom, z0), V(x1, top, zFull))
 	raft:SetAttribute("Root", true)
+	if torn then
+		-- the whole depth on at the west, where the caisson under it still bears; over the rest only the top slab
+		self:block("StoreRaft", "wall", V(x0, bottom, zFull), V(torn.x, top, z1)):SetAttribute("Root", true)
+		local under = top - torn.slab
+		local front = torn.front or z1
+		self:block("RaftSlab", "wall", V(torn.x, under, zFull), V(x1, top, front)):SetAttribute("Root", true)
+		if front < z1 then
+			-- past the slab's broken edge the store's front wall is carried on a plate girder from the whole raft
+			self:block("TransferGirder", "steel", V(torn.x, top - 6, z1 - 5), V(x1, top + 3, z1)):SetAttribute("Root", true)
+			self:block("GirderFlange", "rust", V(torn.x, top - 7, z1 - 6), V(x1, top - 6, z1 + 1), false)
+			for x = torn.x + 8, x1 - 4, 12 do
+				self:block("Stiffener", "steel", V(x - 0.4, top - 6, z1 - 6), V(x + 0.4, top + 2, z1 - 5), false).CastShadow = false
+			end
+		end
+		z1 = front
+		-- the break: chunks still hanging off the lower edge of the full depth and the slab's underside, rebar out of both
+		local r = Random.new(5107)
+		local function chunks(y: number, z: number, out: number)
+			for x = torn.x + 3, x1 - 3, 7 do
+				local w, h, d = r:NextNumber(4, 7.5), r:NextNumber(2, 6), r:NextNumber(1.5, 3.5)
+				self:part("TornEdge", "broken", CFrame.new(x + r:NextNumber(-1, 1), y - h / 2 + 1, z + out * d / 2)
+					* CFrame.Angles(r:NextNumber(-0.3, 0.3), r:NextNumber(-0.2, 0.2), r:NextNumber(-0.2, 0.2)), V(w, h, d), false)
+				if r:NextNumber() < 0.6 then
+					local root = V(x + r:NextNumber(-2, 2), y - r:NextNumber(0, 2), z)
+					self:bar("Rebar", "rust", root, root + V(r:NextNumber(-1, 1), -r:NextNumber(2, 6), out * r:NextNumber(1.5, 5)), 0.25, 0.25, false)
+				end
+			end
+		end
+		chunks(bottom + 2, zFull, 1)
+		chunks(under + 1, z1, -1)
+		-- the slab's torn underside: the soffit left rough
+		self:block("RaftSoffit", "broken", V(torn.x, under - 0.6, zFull), V(x1, under, z1), false)
+	end
 	local S = Works.STORE
 	for z = S.z0, S.z1, S.bay do
-		self:block("RaftRib", "concrete", V(x0, bottom - 4, z - 1.6), V(x1, bottom, z + 1.6))
+		self:block("RaftRib", "concrete", V(x0, bottom - 4, z - 1.6), V(if torn and z > zFull then torn.x else x1, bottom, z + 1.6))
 	end
-	self:block("RaftEdge", "concrete", V(x0 - 1.2, bottom - 1, z0), V(x0, top - 6, z1), false)
-	self:block("RaftEdge", "concrete", V(x1, bottom - 1, z0), V(x1 + 1.2, top - 6, z1), false)
+	self:block("RaftEdge", "concrete", V(x0 - 1.2, bottom - 1, z0), V(x0, top - 6, zEnd), false)
+	self:block("RaftEdge", "concrete", V(x1, bottom - 1, z0), V(x1 + 1.2, top - 6, zFull), false)
 	local h = side / 2
 	for _, c in caissons do
 		local shaft = self:block("Caisson", "wall", V(c.X - h, Works.FLOOR, c.Z - h), V(c.X + h, bottom - 4, c.Z + h))
@@ -2348,7 +2413,7 @@ end
 -- floor), low sides, hangers up to the raft along its length.
 function Works:chute(name: string, stand, soffit: number)
 	local V = Vector3.new
-	local floor = self:stand(name, "steel", stand)
+	local floor = self:stand(name, "sheet", stand)
 	local cf, size = stand.cf, stand.size
 	local look, right, up = cf.LookVector, cf.RightVector, cf.UpVector
 	local half = size.Z / 2
@@ -2448,9 +2513,15 @@ function Works:hopperRims(name: string, stand, wallZ: number, quayUnder: number,
 	local top = c.Y + half.Y
 	local under = top - stand.size.Y
 	local x0, x1, z1 = c.X - half.X, c.X + half.X, c.Z + half.Z
-	self:block("QuayHeader", "steel", V(x0 - 2, under - 4, z1), V(x1 + 2, quayUnder, wallZ))
+	-- the header it hangs from: up to the quay's underside only at its two ends, a beam under the deck's level between,
+	-- so from the quay's edge the look down past the hoppers is open
+	self:block("QuayHeader", "steel", V(x0 - 2, under - 4, z1), V(x1 + 2, under, wallZ))
+	for _, x in { x0 - 2, x1 - 4 } do
+		self:block("HeaderHanger", "steel", V(x, under, z1), V(x + 6, quayUnder, wallZ))
+	end
+	-- knee braces under the deck, back to the header
 	for x = x0 + 4, x1 - 2, 18 do
-		self:bar("Strut", "rust", V(x, under - 4, c.Z - half.Z + 6), V(x, quayUnder - 1, wallZ - 0.6), 0.8, 0.8)
+		self:bar("Strut", "rust", V(x, under - 0.5, c.Z - half.Z + 8), V(x, under - 4, z1 + 1), 0.8, 0.8, false)
 	end
 	return floor
 end
@@ -2465,7 +2536,7 @@ function Works:stockBridge(names: { string }, stands, x0: number, x1: number)
 	local under = top - first.size.Y
 	local z0, z1 = c.Z - half.Z, c.Z + half.Z
 	for _, name in names do
-		self:stand(name, "grating", stands[name])
+		self:stand(name, "chequer", stands[name])
 	end
 	for _, z in { z0 + 2, z1 - 2 } do
 		self:block("PlateGirder", "steel", V(x0, under - 14, z - 0.8), V(x1, under, z + 0.8))
@@ -2568,7 +2639,7 @@ end
 -- A car stopped in its shaft: the roof (the stand), the car's sides under it, its sling up to the ropes.
 function Works:liftCar(name: string, stand, deep: number, head: number)
 	local V = Vector3.new
-	local roof = self:stand(name, "steel", stand)
+	local roof = self:stand(name, "chequer", stand)
 	local c, half = stand.cf.Position, stand.size / 2
 	local top = c.Y + half.Y
 	local under = top - stand.size.Y
@@ -2623,7 +2694,7 @@ end
 -- them, and the lintel of the house's front cut along the wall face.
 function Works:pumpHouse(name: string, stand, wallZ: number, pumps: { number }, feet: { [number]: number }?)
 	local V = Vector3.new
-	local floor = self:stand(name, "slab", stand)
+	local floor = self:stand(name, "cast", stand)
 	local c, half = stand.cf.Position, stand.size / 2
 	local top = c.Y + half.Y
 	local under = top - stand.size.Y

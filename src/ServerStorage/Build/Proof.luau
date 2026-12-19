@@ -21,6 +21,7 @@ local RUN_RIGHT = { 296, 410 } -- the right wall, kept bare where the valve gall
 
 local function pad(works, name: string, at: Vector3)
 	local part = works:part(name, "paint", CFrame.new(at + V(0, 0.08, 0)), V(12, 0.16, 12), false)
+	part.Color = Color3.fromRGB(64, 60, 54) -- worn floor paint: in the Mouth's high exposure the kit's paint glared white
 	part.CanTouch = true
 	part.CanQuery = false
 	CollectionService:AddTag(part, "Checkpoint")
@@ -538,7 +539,7 @@ return function()
 		local bottom = store.top - store.levels * store.storey
 		works:raft(store.xs[1] - h - 3, store.xs[2] + h + 3, 0, store.z1 + h + 3, bottom - 54, bottom, {
 			V(-174, 0, 72), V(-174, 0, 216), V(-174, 0, 456), V(-56, 0, 72), V(-56, 0, 216), V(-56, 0, 408),
-		}, 16)
+		}, 16, { z = 426, x = -164, slab = 12, front = 440 }) -- (its front broken back, so that from the quay the basement shows)
 	end
 
 	-- (d) The offices in the right wall
@@ -654,7 +655,7 @@ return function()
 		works:lamp(at, 34)
 	end
 	-- the quay's dock plate, let down over the edge for the crane: a steel plate on its hinge
-	works:stand("Bay", "steel", S.Bay)
+	works:stand("Bay", "chequer", S.Bay)
 	for x = 90, 110, 5 do
 		works:cylinder("Hinge", "rust", V(x - 1.2, -222.4, 479.6), V(x + 1.2, -222.4, 479.6), 1.2, false)
 	end
@@ -698,14 +699,14 @@ return function()
 	-- (f) the feed: the hopper rims under the quay's front, the stock bridge, its davit over the loading platform,
 	-- the loading platform against the feed, the valve floor, the stair down the near wall
 	works:hopperRims("Hopper", S.Hopper, S.Quay.cf.Z - S.Quay.size.Z / 2, W.QUAY - 6, 3)
-	works:lamp(V(20, -229, 472.6), 34, nil, V(20, -229, 474))
+	works:lamp(V(29, -229, 472.6), 34, nil, V(29, -229, 474)) -- (on the header's hanger)
 	works:stockBridge({ "StockBridge", "BridgeMid", "BridgeEnd" }, S, Works.STORE.xs[2] + Works.STORE.pier / 2 + 3, pit.x1)
 	for _, x in { -30, 90, 190 } do
 		works:lamp(V(x, -268, 312.4), 36, nil, V(x, -268, 315.2))
 	end
 	works:edgeDavit(H.SB1.at, -255, 314, -1)
 	works:hold("SB1", H.SB1.at, "eye")
-	works:platform("LoadPlatform", S.LoadPlatform, "slab", 40, "brackets")
+	works:platform("LoadPlatform", S.LoadPlatform, "cast", 40, "brackets")
 	for _, z in { 272, 310 } do
 		works:block("PlatformTie", "steel", V(-10.4, -356, z - 1), V(-5, -353, z + 1))
 		-- (built out from the feed's tower: knee braces down to its columns carry it)
@@ -717,7 +718,7 @@ return function()
 	works:edgeDavit(H.LP1.at, -350, 236, -1, -36)
 	works:hold("LP1", H.LP1.at, "eye")
 	works:lamp(V(-8.6, -340, 274), 34, nil, V(-5, -340, 274))
-	works:platform("ValveFloor", S.ValveFloor, "slab", 48, "piers", { 120, 205 })
+	works:platform("ValveFloor", S.ValveFloor, "cast", 48, "piers", { 120, 205 })
 	works:block("FloorSeat", "concrete", V(-46, -455, pit.z0), V(4, -449, 9.4))
 	for z = 40, 200, 32 do -- the valves on the coolant mains under the floor, their spindles up through it
 		works:cylinder("ValveStem", "rust", V(-40, -446, z), V(-40, -441, z), 0.5, false)
@@ -779,7 +780,7 @@ return function()
 	end
 	do -- the bus duct: a long casing of bus bars, four wide, down from under the bridge to the lift landing
 		local s = S.BusDuct
-		works:stand("BusDuct", "steel", s)
+		works:stand("BusDuct", "sheet", s)
 		local cf, size = s.cf, s.size
 		works:part("DuctBody", "steel", cf * CFrame.new(0, -2.4, 0), V(size.X, 2.8, size.Z), true)
 		for k = -size.Z / 2 + 8, size.Z / 2 - 4, 16 do
